@@ -2,6 +2,7 @@
 import React, { useState } from 'react';
 import { Text, TextInput, Button, View, StyleSheet } from 'react-native';
 //import { checkIfUserExists } from '../firebase/firestore';  // Firebase database function
+import { GlobalStyles } from '@/constants/theme';
 
 
 const checkIfUserExists = (email: string): boolean => {
@@ -39,14 +40,14 @@ const LoginScreen = () => {
       <Text style={styles.heading}>Login</Text>
       
       <TextInput
-        style={styles.input}
+        style={GlobalStyles.input}
         placeholder="Email"
         value={email}
         onChangeText={setEmail}
       />
       
       <TextInput
-        style={styles.input}
+        style={GlobalStyles.input}
         placeholder="Password"
         value={password}
         onChangeText={setPassword}
@@ -81,6 +82,7 @@ const styles = StyleSheet.create({
     color: 'red',
     marginBottom: 10,
   },
+
 });
 
 export default LoginScreen;

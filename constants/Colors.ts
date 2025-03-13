@@ -1,3 +1,4 @@
+import { StyleSheet } from 'react-native';
 /**
  * Below are the colors that are used in the app. The colors are defined in the light and dark mode.
  * There are many other ways to style your app. For example, [Nativewind](https://www.nativewind.dev/), [Tamagui](https://tamagui.dev/), [unistyles](https://reactnativeunistyles.vercel.app), etc.
@@ -23,4 +24,18 @@ export const Colors = {
     tabIconDefault: '#9BA1A6',
     tabIconSelected: tintColorDark,
   },
+  
 };
+
+export const cardStyles = StyleSheet.create({
+  card: {
+    position: 'absolute',
+    top: 16,
+    left: 16,
+    width: 343,
+    height: 331,
+    backgroundColor: '#a9a9a9',
+    borderRadius: 12,
+    padding: 16, // optional inner spacing
+  }
+})

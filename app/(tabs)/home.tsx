@@ -1,14 +1,18 @@
 
-import React from 'react';
+import React, { useState, useEffect }  from 'react';
 import {
   View,
   Text,
   Image,
   TouchableOpacity,
   StyleSheet,
-  SafeAreaView,
+  SafeAreaView,ScrollView,
 } from 'react-native';
+import { auth } from '@/config/firebase'; 
+import { onAuthStateChanged } from 'firebase/auth';
 import { cardStyles } from '../../constants/Colors';
+
+import { Colors, GlobalStyles } from '@/constants/Theme';
 
 interface HomeScreenProps {
   image?: string;
@@ -17,13 +21,54 @@ interface HomeScreenProps {
 
 
 
-const defaultText = {
-  text: 'Efficient Management',
-};
-
 const HomeScreen: React.FC = () => {
+
+  //State for user information
+  const [user, setUser] = useState<any>(null);
+  const [loading, setLoading] = useState(true);
+
+  //This needs to be changed to database information based on user, temp for now
+  const lastShiftDate = 'Tuesday March 5th, 5:00PM';
+  const totalHoursWorked = 10.5;
+  const currentMonth = 'January 2023';
+  const shiftsWork = [6, 7, 15];
+  const calanderDays = Array.from({ length: 31 }, (_, i ) => i + 1).filter(day => day <= 29);
+
+
+  //State Change events 
+  useEffect(() => {
+    const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
+      setUser(currentUser);
+      setLoading(false);
+    });
+
+    // Cleanup subscription on unmount
+    return () => unsubscribe();
+  }, []);
+
+  const displayName = user?.displayName
+  ? user.displayName.split(' ')[0]// Only the first name
+  : "Employee";
+
+  //Profile image from placeholder 
+  const profilePicture = user?.photoURL
+  ? { uri: user.photoURL }
+  : require('../assets/images/dafault-profile.jpeg');//profile pic
+
+  if (loading) {
     return (
       <SafeAreaView style={styles.safeArea}>
+        <View style={styles.loadingContainer}>
+          <Text>Loading.....</Text>
+        </View>
+      </SafeAreaView>
+    );
+  }
+    return (
+      <SafeAreaView style={styles.safeArea}>
+        <ScrollView contentContainerStyle={styles.scrollContent}>
+          
+        </ScrollView>
         {/* Top Navigation Row */}
         <View style={styles.navBar}>
           {/* Placeholder home icon (replace with an actual icon if desired) */}
@@ -76,6 +121,11 @@ const HomeScreen: React.FC = () => {
     safeArea: {
       flex: 1,
       backgroundColor: '#141414', // Dark background for the whole screen
+    },
+    loadingContainer: {
+      flex: 1,
+      justifyContent: 'center',
+      alignItems: 'center',
     },
     navBar: {
       flexDirection: 'row',

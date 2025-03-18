@@ -1,16 +1,20 @@
 // components/Button.tsx
 import React from 'react';
-import { TouchableOpacity, Text, StyleSheet } from 'react-native';
+import { TouchableOpacity, Text, StyleSheet, ViewStyle, TextStyle } from 'react-native';
+import { Colors, Fonts } from '../constants/Theme';
 
 interface ButtonProps {
   title: string;
   onPress: () => void;
   color?: string;
+  style?: ViewStyle;
+  textStyle?: TextStyle;
+  width?: number | string;
 }
 
-const Button: React.FC<ButtonProps> = ({ title, onPress, color = '#4a90e2' }) => {
+const Button: React.FC<ButtonProps> = ({ title, onPress, color = Colors.light.buttonPrimary, style, textStyle }) => {
   return (
-    <TouchableOpacity style={[styles.button, { backgroundColor: color }]} onPress={onPress}>
+    <TouchableOpacity style={[styles.button, { backgroundColor: color }, style ]} onPress={onPress}>
       <Text style={styles.text}>{title}</Text>
     </TouchableOpacity>
   );
@@ -18,15 +22,19 @@ const Button: React.FC<ButtonProps> = ({ title, onPress, color = '#4a90e2' }) =>
 
 const styles = StyleSheet.create({
   button: {
-    padding: 12,
-    borderRadius: 8,
+    height: 48,
+    paddingHorizontal: 8,
+    borderRadius: 25,
+    justifyContent: 'center',
     alignItems: 'center',
     width: '80%',
   },
   text: {
-    color: '#fff',
-    fontSize: 16,
-    fontWeight: 'bold',
+    color: '#f9f4ee',
+    fontSize: 18,
+    fontWeight: '500',
+    letterSpacing: 0.3,
+    lineHeight: 22,
   },
 });
 

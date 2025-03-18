@@ -52,7 +52,7 @@ export const CardStyles = StyleSheet.create({
     left: 16,
     width: 343,
     height: 331,
-    backgroundColor: Colors.light.cardBackground,
+    backgroundColor: '#eef3f9',
     borderRadius: 12,
     padding: 16, // Optional inner spacing
   },
@@ -62,7 +62,7 @@ export const CardStyles = StyleSheet.create({
 export const GlobalStyles = StyleSheet.create({
   screen: {
     flex: 1,
-    backgroundColor: Colors.light.background,
+    backgroundColor: '#eef3f9',
     alignItems: 'center',
     justifyContent: 'center',
   },

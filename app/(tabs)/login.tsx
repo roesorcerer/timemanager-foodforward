@@ -2,7 +2,7 @@
 import React, { useState } from 'react';
 import { Text, TextInput, Button, View, StyleSheet } from 'react-native';
 //import { checkIfUserExists } from '../firebase/firestore';  // Firebase database function
-import { GlobalStyles } from '@/constants/theme';
+import { GlobalStyles } from '@/constants/Theme';
 
 
 const checkIfUserExists = (email: string): boolean => {

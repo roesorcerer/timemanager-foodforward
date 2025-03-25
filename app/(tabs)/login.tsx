@@ -9,8 +9,6 @@ const checkIfUserExists = (email: string): boolean => {
     return !!email;
 }
 
-
-
 const LoginScreen = () => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');

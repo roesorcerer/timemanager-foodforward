@@ -1,86 +1,92 @@
 // screens/LoginScreen.tsx
-import React, { useState, useEffect } from 'react';
-import { View, Text, Image, StyleSheet, TouchableOpacity, Platform  } from 'react-native';
+import React, { useState } from 'react';
+import { View, Text, Image, StyleSheet } from 'react-native';
 import Screen from '../components/Screen';
 import Button from '../components/Button';
-import { signInWithPopup, GoogleAuthProvider, signInWithCredential } from 'firebase/auth';
-import { GoogleSignin, statusCodes } from '@react-native-google-signin/google-signin';
+import { GoogleAuthProvider, signInWithCredential } from 'firebase/auth';
 import { auth } from '../config/firebase';
-import { GlobalStyles, Colors, Fonts } from '../constants/Theme';
+import { GlobalStyles, Colors } from '../constants/Theme';
+import * as WebBrowser from 'expo-web-browser';
+import * as Google from 'expo-auth-session/providers/google';
+import { router } from 'expo-router'; 
 
-const LoginScreen: React.FC = () => {
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
+// Initialize web browser
+WebBrowser.maybeCompleteAuthSession();
+
+const LoginScreen = () => {
   const [error, setError] = useState('');
+  const [loading, setLoading] = useState(false);
 
-  useEffect(() => {
-    GoogleSignin.configure({
-      webClientId: 'YOUR_WEB_CLIENT_ID', 
-      offlineAccess: true,// Replace with your Firebase web client ID
-    });
-  }, []);
+  // Set up Google Auth with BOTH client IDs
+  const [request, response, promptAsync] = Google.useAuthRequest({
+    androidClientId: '939560089642-add_android_client_id_here.apps.googleusercontent.com', 
+    webClientId: '939560089642-add_web_client_id_here.apps.googleusercontent.com',
+    // The IDs above are placeholders - you need to get the real values from Google Cloud Console
+  });
 
-  const handleGoogleSignIn = async () => {
+  // Handle the auth response
+  React.useEffect(() => {
+    if (response?.type === 'success') {
+      setLoading(true);
+      const { id_token } = response.params;
+      
+      // Sign in to Firebase
+      const credential = GoogleAuthProvider.credential(id_token);
+      signInWithCredential(auth, credential)
+        .then(() => {
+          console.log('✅ Sign-in successful!');
+          setLoading(false);
+          router.replace('/(tabs)/home');
+        })
+        .catch((error) => {
+          console.error('❌ Sign-in error:', error);
+          setError('Authentication failed. Please try again.');
+          setLoading(false);
+        });
+    }
+  }, [response]);
+
+  const handleSignIn = async () => {
+    setError('');
     try {
-      if (Platform.OS === 'web') {
-        //  Use Firebase Popup for authentication
-        const provider = new GoogleAuthProvider();
-        await signInWithPopup(auth, provider);
-        console.log('✅ Google sign-in successful (Web)');
-      } else {
-        // Use Google Sign-In SDK
-        await GoogleSignin.hasPlayServices();
-        const userInfo = await GoogleSignin.signIn(); 
-        const { idToken } = await GoogleSignin.getTokens(); 
-  
-        if (!idToken) {
-          throw new Error('No ID token received from Google Sign-In.');
-        }
-  
-        const googleCredential = GoogleAuthProvider.credential(idToken);
-        await signInWithCredential(auth, googleCredential);
-        console.log('✅ Google sign-in successful (Native)');
-      }
-    } catch (error) {
-      console.error('❌ Google Sign-In Error:', error);
+      setLoading(true);
+      await promptAsync();
+    } catch (err) {
+      console.error('Sign-in error:', err);
       setError('Google Sign-In failed. Please try again.');
+      setLoading(false);
     }
   };
 
-  const handleNewAccount = () => {
-    console.log('Navigate to New Account screen');
-  }
-  
   return (
-
-    
     <Screen>
-      {/** Sscreen Container needs to move to Theme for Global Styles*/}
       <View style={styles.container}>
         <View style={styles.logoContainer}>
-      <Image source={require('../assets/images/logo.jpeg')} style={styles.logo} resizeMode='contain'/>{/**Change to better image later*/}
-      </View>
+          <Image source={require('../assets/images/logo.jpeg')} style={styles.logo} resizeMode='contain'/>
+        </View>
 
+        <View style={styles.titleContainer}>
+          <Text style={[GlobalStyles.headingText, styles.titleText]}>🍳FoodForward TimeManagement</Text>
+        </View>  
+        
+        <Text style={[GlobalStyles.bodyText]}>Log your work hours effortlessly</Text>
+        
+        {error ? <Text style={styles.errorText}>{error}</Text> : null}
 
-    {/**Container for Title and Desc text */}
-    <View style={styles.titleContainer}>
-      <Text style={[GlobalStyles.headingText, styles.titleText]}>🍳FoodForward TimeManagement</Text>
-      </View>  
-      
-    <Text style={[GlobalStyles.bodyText]}>Log your work hours effortlessly</Text>{/**Description Text */}
-    
+        <View style={styles.buttonContainer}>
+          <Button 
+            title={loading ? "Signing in..." : "Sign in with Google"} 
+            onPress={handleSignIn}
+            
+          />
+        </View>
 
-    {/**Login Button */}
-    <View style={styles.buttonContainer}>
-      <Button title="Log in" onPress={handleGoogleSignIn}  />
-      
-      </View>
-
-      <Button
-        title="New Account"
-        onPress={handleNewAccount}
-        color={Colors.light.buttonSecondary}
-        width="80%"/>
+        <Button
+          title="New Account"
+          onPress={() => console.log("Navigate to new account")}
+          color={Colors.light.buttonSecondary}
+          width="80%"
+        />
       </View>
     </Screen>
   );
@@ -98,19 +104,17 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginBottom: 20,
   },
-
   logo: {
-    width: 400,
-    height: 400,
+    width: 200,
+    height: 200,
     borderRadius: 8,
   },
   titleContainer: {
     marginBottom: 8,
   },
-
   titleText: {
-    fontSize: 36,
-    lineHeight: 42,
+    fontSize: 28,
+    lineHeight: 34,
   },
   buttonContainer: {
     flexDirection: 'row',
@@ -119,6 +123,11 @@ const styles = StyleSheet.create({
     width: '100%',
     position: 'relative',
     marginVertical: 20,
+  },
+  errorText: {
+    color: 'red',
+    marginVertical: 10,
+    textAlign: 'center',
   }
 });
 

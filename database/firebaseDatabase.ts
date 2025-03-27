@@ -28,7 +28,7 @@ export class FirestoreDatabase implements IDatabase {
    */
   public async setItem(collection: string, docId: string, value: any): Promise<void> {
     try {
-      await firestore().collection(collection).doc(docId).set(value);
+      return await firestore().collection(collection).doc(docId).set(value);
     } catch (error) {
       console.error("Firestore setItem error:", error);
     }
@@ -42,7 +42,7 @@ export class FirestoreDatabase implements IDatabase {
    */
   public async removeItem(collection: string, docId: string): Promise<void> {
     try {
-      await firestore().collection(collection).doc(docId).delete();
+      return await firestore().collection(collection).doc(docId).delete();
     } catch (error) {
       console.error("Firestore removeItem error:", error);
     }

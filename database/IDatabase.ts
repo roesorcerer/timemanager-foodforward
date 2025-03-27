@@ -5,8 +5,8 @@
 */
 export interface IDatabase {
 
-    getItem(collection: string, key: string): Promise<any | null>;
-    setItem(collection: string, key: string, value: any): Promise<void>;
-    removeItem(collection: string, key: string): Promise<void>;
+    getItem (...args: any[]): Promise<any | null>;
+    setItem (...args: any[]): Promise<void>;
+    removeItem (...args: any[]): Promise<void>;
   }
   

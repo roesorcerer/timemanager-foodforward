@@ -6,10 +6,15 @@ class DatabaseService {
   private static instance: DatabaseService;
   private database: IDatabase;
 
+  // constructer - defines database type
   private constructor(databaseType: "firestore" | "someOtherType") {
     this.database = databaseType === "firestore" ? new FirestoreDatabase() : new PlaceholderDatabseObject();
   }
 
+  /**
+   * Retrieve the desired database instance
+   * @default firestore
+   */
   public static getInstance(databaseType: "firestore" | "someOtherType" = "firestore"): DatabaseService {
     if (!DatabaseService.instance) {
       DatabaseService.instance = new DatabaseService(databaseType);

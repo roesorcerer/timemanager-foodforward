@@ -3,51 +3,48 @@
  * 
  */
 
-import firestore from "@react-native-firebase/firestore";
+
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { IDatabase } from "./IDatabase";
 
 export class PlaceholderDatabseObject implements IDatabase {
 
   /**
-   * Retrieve a document from Firestore.
-   * @param collection - The Firestore collection name.
-   * @param docId - The document ID to retrieve.
+   * retrieve a document value in Async storage.
+   * @param key - document key
    * @returns Document (if found, else null and logs error)
    */
-  public async getItem(collection: string, docId: string): Promise<any | null> {
-    try {
-      const doc = await firestore().collection(collection).doc(docId).get();
-      return doc.exists ? doc.data() : null;
-    } catch (error) {
-      console.error("Firestore getItem error:", error);
-      return null;
-    }
+    public async getItem(key: string, value: string): Promise<any | null> {
+        try {
+            return await AsyncStorage.getItem(key);
+        } catch (error) {
+            console.error("async getItem error:", error);
+            return null;
+        }
   }
 
   /**
-   * Store a document in Firestore.
-   * @param collection - The Firestore collection name.
-   * @param docId - The document ID.
-   * @param value - The data object to store.
+   * Set or store a value in async storage
+   * @param key - document key
+   * @param value - desired value.
    * @returns void, but logs error if occurs
    */
-  public async setItem(collection: string, docId: string, value: any): Promise<void> {
+  public async setItem(key: string, value: string): Promise<void> {
     try {
-      await firestore().collection(collection).doc(docId).set(value);
+      return await AsyncStorage.setItem(key, value);
     } catch (error) {
       console.error("Firestore setItem error:", error);
     }
   }
 
   /**
-   * Remove a document from Firestore.
-   * @param collection - The Firestore collection name.
-   * @param docId - The document ID to remove.
+   * Remove a key-value pair from async storage
+   * @param key - The Firestore collection name.
    * @returns void, but logs error if occurs.
    */
-  public async removeItem(collection: string, docId: string): Promise<void> {
+  public async removeItem(key: string): Promise<void> {
     try {
-      await firestore().collection(collection).doc(docId).delete();
+      return await AsyncStorage.removeItem(key);
     } catch (error) {
       console.error("Firestore removeItem error:", error);
     }

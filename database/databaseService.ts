@@ -1,6 +1,6 @@
 import { IDatabase } from "./IDatabase";
 import { FirestoreDatabase } from "./firebaseDatabase";
-import { PlaceholderDatabseObject } from "./placeholderDatabase";
+import { AsyncDatabase } from "./asyncDatabase";
 
 class DatabaseService {
   private static instance: DatabaseService;
@@ -8,7 +8,7 @@ class DatabaseService {
 
   // constructer - defines database type
   private constructor(databaseType: "firestore" | "async") {
-    this.database = databaseType === "firestore" ? new FirestoreDatabase() : new PlaceholderDatabseObject();
+    this.database = databaseType === "firestore" ? new FirestoreDatabase() : new AsyncDatabase();
   }
 
   /**

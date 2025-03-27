@@ -1,13 +1,7 @@
-/**
- * Placeholder object for what I assume would eventually be a sql or sqlite instance
- * 
- */
-
-
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { IDatabase } from "./IDatabase";
 
-export class PlaceholderDatabseObject implements IDatabase {
+export class AsyncDatabase implements IDatabase {
 
   /**
    * retrieve a document value in Async storage.

@@ -10,6 +10,7 @@ import * as WebBrowser from 'expo-web-browser';
 import * as Google from 'expo-auth-session/providers/google';
 import { router } from 'expo-router'; 
 
+
 // Initialize web browser
 WebBrowser.maybeCompleteAuthSession();
 
@@ -21,7 +22,7 @@ const LoginScreen = () => {
   const [request, response, promptAsync] = Google.useAuthRequest({
     androidClientId: '939560089642-add_android_client_id_here.apps.googleusercontent.com', 
     webClientId: '939560089642-add_web_client_id_here.apps.googleusercontent.com',
-    // The IDs above are placeholders - you need to get the real values from Google Cloud Console
+    // The IDs above are placeholders
   });
 
   // Handle the auth response
@@ -60,20 +61,27 @@ const LoginScreen = () => {
 
   return (
     <Screen>
-      <View style={styles.container}>
-        <View style={styles.logoContainer}>
-          <Image source={require('../assets/images/logo.jpeg')} style={styles.logo} resizeMode='contain'/>
+      {/* Container */}
+      <View  className='flex-1 w-full'>
+        
+        {/* Image - HeroCard */}
+        <View className='heroImageContainer'>
+          <Image source={require('../assets/images/logo.jpeg')} style={{ width: '100%', aspectRatio: 1.25 }} />
         </View>
 
-        <View style={styles.titleContainer}>
-          <Text style={[GlobalStyles.headingText, styles.titleText]}>🍳FoodForward TimeManagement</Text>
-        </View>  
+       {/* Title */}
+        <Text className="titlePrimary mb-2">
+            🍳FoodForward TimeManagement
+          </Text>
         
-        <Text style={[GlobalStyles.bodyText]}>Log your work hours effortlessly</Text>
+        {/* Subtitle */}
+        <Text className="bodyText">Log your work hours effortlessly</Text>
         
-        {error ? <Text style={styles.errorText}>{error}</Text> : null}
+        {/* Error */}
+        {error ? <Text className="errorText">{error}</Text> : null}
 
-        <View style={styles.buttonContainer}>
+        {/* Google Sign-In Button */}
+        <View className="buttonContainer">
           <Button 
             title={loading ? "Signing in..." : "Sign in with Google"} 
             onPress={handleSignIn}
@@ -81,54 +89,19 @@ const LoginScreen = () => {
           />
         </View>
 
+        {/* New Account Button */}
+        <View className="buttonContainer">
         <Button
           title="New Account"
           onPress={() => console.log("Navigate to new account")}
           color={Colors.light.buttonSecondary}
           width="80%"
         />
+        </View>
       </View>
     </Screen>
   );
 };
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    padding: 20,
-    justifyContent: 'center',
-    alignItems: 'center',
-    width: '100%',
-  },
-  logoContainer: {
-    alignItems: 'center',
-    marginBottom: 20,
-  },
-  logo: {
-    width: 200,
-    height: 200,
-    borderRadius: 8,
-  },
-  titleContainer: {
-    marginBottom: 8,
-  },
-  titleText: {
-    fontSize: 28,
-    lineHeight: 34,
-  },
-  buttonContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    width: '100%',
-    position: 'relative',
-    marginVertical: 20,
-  },
-  errorText: {
-    color: 'red',
-    marginVertical: 10,
-    textAlign: 'center',
-  }
-});
 
 export default LoginScreen;

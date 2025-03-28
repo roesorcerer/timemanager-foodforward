@@ -1,0 +1,34 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer components {
+    /* Screen style*/
+    .screen {
+      @apply flex-1 bg-[#eef3f9] items-center justify-center;
+    }
+    /* A custom class for title*/
+    .titlePrimary {
+      @apply text-4xl font-bold text-center text-titlePrimary pt-6;
+    }
+  
+    /* A custom class for body text */
+    .bodyText {
+      @apply text-base text-secondary leading-5 text-center pt-3;
+    }
+  
+    /* A custom class for error messages */
+    .errorText {
+      @apply text-red-600 text-center my-3;
+    }
+  
+    /* Container for the buttons */
+    .buttonContainer {
+      @apply flex flex-row items-center justify-center w-full relative my-5 ;
+    }
+    /* Container for the image */
+    .heroImageContainer {
+      @apply w-full; /* 16rem tall, for example */
+    }
+
+  }

@@ -30,15 +30,15 @@ const UserHomeScreen = () => {
 
   // Placeholder navigation functions - update with your app structure
   const handleViewReport = () => {
-    router.push('/');
+    router.push('/(tabs)/home');
   };
 
   const handleLogTime = () => {
-    router.push('/');
+    router.push('/home');
   };
 
   const handleSelectEntry = () => {
-    router.push('/');
+    router.push('/home');
   };
 
   // Calculate progress percentage for the progress bar

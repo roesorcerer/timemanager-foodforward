@@ -1,50 +1,35 @@
-import firestore from "@react-native-firebase/firestore";
-import { IDatabase } from "./IDatabase";
+// database/firebaseDatabase.ts
+import { doc, getDoc, setDoc, deleteDoc } from 'firebase/firestore';
+import { db } from '../config/firebase';
+import { IDatabase } from './IDatabase';
 
 export class FirestoreDatabase implements IDatabase {
-
-  /**
-   * Retrieve a document from Firestore.
-   * @param collection - The Firestore collection name.
-   * @param docId - The document ID to retrieve.
-   * @returns Document (if found, else null and logs error)
-   */
-  public async getItem(collection: string, docId: string): Promise<any | null> {
+  public async getItem(collection: string, docId: string) {
     try {
-      const doc = await firestore().collection(collection).doc(docId).get();
-      return doc.exists ? doc.data() : null;
+      const docRef = doc(db, collection, docId);
+      const docSnap = await getDoc(docRef);
+      return docSnap.exists() ? docSnap.data() : null;
     } catch (error) {
-      console.error("Firestore getItem error:", error);
+      console.error('Firestore getItem error:', error);
       return null;
     }
   }
 
-  /**
-   * Store a document in Firestore.
-   * @param collection - The Firestore collection name.
-   * @param docId - The document ID.
-   * @param value - The data object to store.
-   * @returns void, but logs error if occurs
-   */
-  public async setItem(collection: string, docId: string, value: any): Promise<void> {
+  public async setItem(collection: string, docId: string, value: any) {
     try {
-      return await firestore().collection(collection).doc(docId).set(value);
+      const docRef = doc(db, collection, docId);
+      await setDoc(docRef, value);
     } catch (error) {
-      console.error("Firestore setItem error:", error);
+      console.error('Firestore setItem error:', error);
     }
   }
 
-  /**
-   * Remove a document from Firestore.
-   * @param collection - The Firestore collection name.
-   * @param docId - The document ID to remove.
-   * @returns void, but logs error if occurs.
-   */
-  public async removeItem(collection: string, docId: string): Promise<void> {
+  public async removeItem(collection: string, docId: string) {
     try {
-      return await firestore().collection(collection).doc(docId).delete();
+      const docRef = doc(db, collection, docId);
+      await deleteDoc(docRef);
     } catch (error) {
-      console.error("Firestore removeItem error:", error);
+      console.error('Firestore removeItem error:', error);
     }
   }
 }

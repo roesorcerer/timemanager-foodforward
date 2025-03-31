@@ -1,10 +1,14 @@
 // screens/UserHomeScreen.tsx
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, Image, SafeAreaView } from 'react-native';
-import { router } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import { FontAwesome5 } from '@expo/vector-icons';
 import { auth } from '../config/firebase';
 import { Colors, GlobalStyles, Fonts } from '../constants/Theme';
+import Screen from '../components/Screen';
+import Header from '@/components/Header';
+import DatabaseService from '../database/databaseService';
+import { JsonDatabase, AppData } from '../database/JsonDatabase';
 
 const UserHomeScreen = () => {
   const [userName, setUserName] = useState('Lisa');
@@ -13,17 +17,47 @@ const UserHomeScreen = () => {
   const [weekRange, setWeekRange] = useState('Week of March 7th to March 14th');
   const [hoursWorked, setHoursWorked] = useState(8);
   const [totalHoursTarget, setTotalHoursTarget] = useState(10);
-  
+  const [userProfile, setUserProfile] = useState<AppData['userProfile']>();
+
+
+  const loadUserProfile = useCallback(async () => {
+    const db = DatabaseService.getInstance("json").getDatabase();
+    if (db instanceof JsonDatabase) {
+      const profile = await db.getUserProfile();
+      setUserProfile(profile);
+    }
+  }, []);
+
+
   useEffect(() => {
-    // Get user name from Firebase auth
+    // Get user name from Firebase auth (synchronous)
     const currentUser = auth.currentUser;
     if (currentUser?.displayName) {
       const firstName = currentUser.displayName.split(' ')[0];
       setUserName(firstName);
     }
-  }, []);
+  
+    // Asynchronously load the user profile from the JSON database
+    (async () => {
+      const db = DatabaseService.getInstance("json").getDatabase();
+      if (db instanceof JsonDatabase) {
+        const profile = await db.getUserProfile();
+        setUserProfile(profile);
+      }
+    })();
+  },
+   []);
 
-  const handleClockInOut = () => {
+  
+  const handleClockInOut = async () => {
+    const now = new Date().toISOString();
+    const db = DatabaseService.getInstance('json').getDatabase();
+    if (db instanceof JsonDatabase){
+      if(isClockingIn) {
+        //Clock in, new session
+        await db.addClockLog({ clockIn: now, clockOut: null})
+      }
+    }
     setIsClockingIn(!isClockingIn);
     console.log(`User ${isClockingIn ? 'clocked in' : 'clocked out'} at ${new Date()}`);
   };
@@ -44,33 +78,32 @@ const UserHomeScreen = () => {
   // Calculate progress percentage for the progress bar
   const progressPercentage = Math.min((hoursWorked / totalHoursTarget) * 100, 100);
 
+
+  const handleProfilePress = () => {
+    // TODO: Navigate to profile screen
+    console.log("Profile pressed");
+  };
+
+  useFocusEffect(
+    useCallback(() => {
+      loadUserProfile();
+    }, [loadUserProfile])
+  );
+
+
   return (
-    <SafeAreaView style={styles.container}>
-      {/* Header */}
-      <View style={styles.header}>
-        <TouchableOpacity style={styles.menuButton}>
-          <Text style={styles.menuText}>Menu</Text>
-        </TouchableOpacity>
-        
-        <Text style={styles.greeting}>Hello, {userName}!</Text>
-        
-        <TouchableOpacity style={styles.profileButton}>
-          <Image 
-            source={require('../assets/images/logo.jpeg')} 
-            style={styles.profileImage}
-          />
-        </TouchableOpacity>
-      </View>
+    <Screen>
+
 
       {/* Main Card */}
-      <View style={styles.card}>
+   
         {/* App Title */}
-        <View style={styles.appTitleContainer}>
+        <View>
           <FontAwesome5 name="home" size={20} color={Colors.light.buttonPrimary} style={styles.homeIcon} />
           <Text style={styles.appTitle}>FoodForward</Text>
-        </View>
+        
         <Text style={styles.appSubtitle}>TimeManager</Text>
-
+        </View>
         {/* Main Action Buttons */}
         <View style={styles.actionButtons}>
           <TouchableOpacity 
@@ -135,16 +168,13 @@ const UserHomeScreen = () => {
             </TouchableOpacity>
           </TouchableOpacity>
         </View>
-      </View>
-    </SafeAreaView>
+      
+    </Screen>
   );
 };
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: Colors.light.background,
-  },
+
   header: {
     flexDirection: 'row',
     alignItems: 'center',

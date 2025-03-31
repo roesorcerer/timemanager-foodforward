@@ -25,7 +25,7 @@ const AppMenu = ({ isVisible, onClose, userName, userEmail, profileImage }: AppM
     console.log('User logged out');
     onClose();
     // Navigate to login screen
-    router.replace('/');
+    router.replace('/user');
   };
 
   return (

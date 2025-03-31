@@ -1,8 +1,7 @@
 // components/InputField.tsx
 import React from 'react';
 import { TextInput, StyleSheet } from 'react-native';
-import { GlobalStyles  } from '../constants/theme';
-
+import { GlobalStyles  } from '../constants/Theme';
 interface InputFieldProps {
   placeholder: string;
   value: string;

@@ -3,6 +3,8 @@ import { IDatabase } from "./IDatabase";
 
 export class AsyncDatabase implements IDatabase {
 
+  //need more than data saving at runtime so that I can test functionality like multiple users. 
+  //Not using this for now. 
   /**
    * retrieve a document value in Async storage.
    * @param key - document key

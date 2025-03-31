@@ -1,0 +1,19 @@
+{
+    "userProfile": {
+      "id": "user123",
+      "name": "Suzanne",
+      "email": "lisa@example.com",
+      "role": "employee"
+    },
+    "clockLogs": [
+      {
+        "type": "in",
+        "timestamp": "2025-03-27T08:00:00Z"
+      },
+      {
+        "type": "out",
+        "timestamp": "2025-03-27T16:00:00Z"
+      }
+    ]
+  }
+  

@@ -1,7 +1,7 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
+/*Working on this stinky file later
 import { IDatabase } from "./IDatabase";
-
-// Import the static JSON file
+import * as FileSystem from 'expo-file-system';
+import { Asset } from 'expo-asset';
 import initialData from '../assets/data/data.json';
 
 export interface AppData {
@@ -13,94 +13,99 @@ export interface AppData {
     
   };
   clockLogs: Array<{
-    clockIn: string;
-    clockOut: string | null;
+    type: "in" | "out";
+    timestamp: string;
   }>;
 }
 
-const DATA_KEY = 'appData';
+
+const FILE_NAME = 'data.json';
+const FILE_URI = FileSystem.documentDirectory + FILE_NAME;
 
 export class JsonDatabase implements IDatabase {
 
-  /**
-   * Load app data from AsyncStorage.
-   * If no data exists, initialize it with initialData.
-   */
-  async getAppData(): Promise<AppData> {
-    try {
-      const json = await AsyncStorage.getItem(DATA_KEY);
-      if (json) {
-        return JSON.parse(json);
-      } else {
-        // If no data, initialize with static JSON data
-        await AsyncStorage.setItem(DATA_KEY, JSON.stringify(initialData));
-        return initialData as unknown as AppData;
+
+  async initDataFile(): Promise<void> {
+    const fileInfo = await FileSystem(FILE_URI);
+    if (!fileInfo.exists) {
+      try {
+        
+        const asset = Asset.fromModule(require('../assets/data/data.json'));
+        await asset.downloadAsync();
+        
+        if (asset.localUri) {
+          await FileSystem.copyAsync({
+            from: asset.localUri,
+            to: FILE_URI,
+          });
+          console.log('Copied bundled JSON to', FILE_URI);
+        } else {
+          
+          await FileSystem.writeAsStringAsync(FILE_URI, JSON.stringify(initialData));
+          console.log('Wrote initial data to', FILE_URI);
+        }
+      } catch (error) {
+        console.error('Error initializing data file:', error);
       }
+    }
+  }
+
+
+  async getAppData(): Promise<AppData> {
+    await this.initDataFile();
+    try {
+      const json = await FileSystem.readAsStringAsync(FILE_URI);
+      return JSON.parse(json);
     } catch (error) {
-      console.error("JsonDatabase getAppData error:", error);
+      console.error('JsonDatabase getAppData error:', error);
       return { clockLogs: [] };
     }
   }
 
-  /**
-   * Save app data to AsyncStorage.
-   */
+
   async setAppData(data: AppData): Promise<void> {
     try {
-      await AsyncStorage.setItem(DATA_KEY, JSON.stringify(data));
+      await FileSystem.writeAsStringAsync(FILE_URI, JSON.stringify(data));
     } catch (error) {
-      console.error("JsonDatabase setAppData error:", error);
+      console.error('JsonDatabase setAppData error:', error);
     }
   }
 
+  
   // IDatabase interface methods
   async getItem(key: string): Promise<any | null> {
-    try {
-      const json = await AsyncStorage.getItem(key);
-      return json ? JSON.parse(json) : null;
-    } catch (error) {
-      console.error("JsonDatabase getItem error:", error);
-      return null;
-    }
+    
+    return null;
   }
 
   async setItem(key: string, value: any): Promise<void> {
-    try {
-      await AsyncStorage.setItem(key, JSON.stringify(value));
-    } catch (error) {
-      console.error("JsonDatabase setItem error:", error);
-    }
+    
   }
 
   async removeItem(key: string): Promise<void> {
-    try {
-      await AsyncStorage.removeItem(key);
-    } catch (error) {
-      console.error("JsonDatabase removeItem error:", error);
-    }
+    
   }
 
   // --- Custom helper methods ---
-
-  async getUserProfile(): Promise<AppData["userProfile"]> {
+  async getUserProfile(): Promise<AppData['userProfile']> {
     const data = await this.getAppData();
     return data.userProfile;
   }
 
-  async setUserProfile(profile: AppData["userProfile"]): Promise<void> {
+  async setUserProfile(profile: AppData['userProfile']): Promise<void> {
     const data = await this.getAppData();
     data.userProfile = profile;
     await this.setAppData(data);
   }
 
-  async addClockLog(log: { clockIn: string; clockOut: string | null }): Promise<void> {
+  async addClockLog(log: { type: "in" | "out"; timestamp: string }): Promise<void> {
     const data = await this.getAppData();
     data.clockLogs.push(log);
     await this.setAppData(data);
   }
 
-  async getClockLogs(): Promise<Array<{ clockIn: string; clockOut: string | null}>> {
+  async getClockLogs(): Promise<Array<{ type: "in" | "out"; timestamp: string }>> {
     const data = await this.getAppData();
     return data.clockLogs;
-  }
-}
+  }  
+} */

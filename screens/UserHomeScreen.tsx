@@ -8,7 +8,10 @@ import { Colors, GlobalStyles, Fonts } from '../constants/Theme';
 import Screen from '../components/Screen';
 import Header from '@/components/Header';
 import DatabaseService from '../database/databaseService';
-import { JsonDatabase, AppData } from '../database/JsonDatabase';
+//import { JsonDatabase, AppData } from '../database/JsonDatabase';
+import Button from '../components/Button' //passing in button component 
+import { calculateLastShiftFromLogs, calculateTotalHoursFromLogs } from '../utils/calculateLastShift';
+
 
 const UserHomeScreen = () => {
   const [userName, setUserName] = useState('Lisa');
@@ -17,16 +20,24 @@ const UserHomeScreen = () => {
   const [weekRange, setWeekRange] = useState('Week of March 7th to March 14th');
   const [hoursWorked, setHoursWorked] = useState(8);
   const [totalHoursTarget, setTotalHoursTarget] = useState(10);
-  const [userProfile, setUserProfile] = useState<AppData['userProfile']>();
+ // const [userProfile, setUserProfile] = useState<AppData['userProfile']>();
 
 
-  const loadUserProfile = useCallback(async () => {
+  /*const loadUserData = useCallback(async () => {
     const db = DatabaseService.getInstance("json").getDatabase();
     if (db instanceof JsonDatabase) {
-      const profile = await db.getUserProfile();
-      setUserProfile(profile);
+      const data = await db.getAppData();
+      setUserProfile(data.userProfile);
+      if (data.clockLogs && data.clockLogs.length > 0) {
+        // Calculate the last shift details
+        const lastShiftDetails = calculateLastShiftFromLogs(data.clockLogs);
+        setLastShiftDate(lastShiftDetails.shiftDate);
+        // Calculate total hours worked for the week
+        const totalHours = calculateTotalHoursFromLogs(data.clockLogs);
+        setHoursWorked(totalHours);
+      }
     }
-  }, []);
+  }, []);*/
 
 
   useEffect(() => {
@@ -37,29 +48,24 @@ const UserHomeScreen = () => {
       setUserName(firstName);
     }
   
-    // Asynchronously load the user profile from the JSON database
     (async () => {
-      const db = DatabaseService.getInstance("json").getDatabase();
-      if (db instanceof JsonDatabase) {
-        const profile = await db.getUserProfile();
-        setUserProfile(profile);
-      }
+      //await loadUserData();
     })();
-  },
-   []);
+  },[]);// [loadUserData]);
 
   
   const handleClockInOut = async () => {
     const now = new Date().toISOString();
     const db = DatabaseService.getInstance('json').getDatabase();
-    if (db instanceof JsonDatabase){
+    if (db){
       if(isClockingIn) {
+        //go to clock in screen 
+        router.push('/(tabs)/clockin');
         //Clock in, new session
-        await db.addClockLog({ clockIn: now, clockOut: null})
+        //await db.addClockLog({ clockIn: now, clockOut: null})
       }
     }
-    setIsClockingIn(!isClockingIn);
-    console.log(`User ${isClockingIn ? 'clocked in' : 'clocked out'} at ${new Date()}`);
+
   };
 
   // Placeholder navigation functions - update with your app structure
@@ -75,9 +81,13 @@ const UserHomeScreen = () => {
     router.push('/home');
   };
 
-  // Calculate progress percentage for the progress bar
-  const progressPercentage = Math.min((hoursWorked / totalHoursTarget) * 100, 100);
+  const handleManualTimeEntry = () => {
+    router.push('/home');
+  };
 
+  // Calculate progress percentage for the progress bar
+  const progressPercentage = Math.min((totalHoursTarget / totalHoursTarget) * 100, 100);
+  const currentDateTime = new Date().toLocaleString();
 
   const handleProfilePress = () => {
     // TODO: Navigate to profile screen
@@ -86,25 +96,86 @@ const UserHomeScreen = () => {
 
   useFocusEffect(
     useCallback(() => {
-      loadUserProfile();
-    }, [loadUserProfile])
+     // loadUserData();
+    }, [])
   );
 
-
+  
   return (
-    <Screen>
+      
+        <View className='flex-1 bg-[#eef3f9] items-center p-4'>
+          <Text className='titleUserHome'>Welcome to FoodForward Time Manager⌚</Text>
+          
+          {/**Clock In Button that takes the user into the ClockIn page */}
+            <View className='flex-row mt-6 space-x-12 pt-24 right-20'>
+              <Button 
+              onPress={handleClockInOut}
+              title={'Clock In' }
+              color={'#537692'}
+              //accessibilityLabel='Clock in to the Time Management System' need to add this as a prop
+              ></Button>
 
+            <Button
+            onPress={handleViewReport}
+            title='View Report'
+            color={'#925356'}
+            ></Button>
 
-      {/* Main Card */}
+          </View>
+
+          {/**Container for shifts */}
+          <View className='bg-[#f9f4ee] rounded-lg px-6 py-8 mt-8 w-[90%] shadow-xl ring-gray-900/5'>
+          <Text className='bodyText'>Last Shift Worked</Text>
+          <Text className=''>Today is {new Date().toLocaleDateString()}</Text>{/**Todays date? */}          
+          <Text className='bodyText'>Week: {weekRange}</Text>         
+         
+          <View className='h-2 bg-gray-300 rounded-full mb-2 overflow-hidden'>
+            <View             
+            style={{ width: `${progressPercentage}%` }}
+            className="h-full bg-[#1d3f58]" />
+          </View>
+          
+          <Text style={styles.hoursText}>{hoursWorked.toFixed(2)}/{totalHoursTarget} Total Hours Worked</Text>
+        </View>
+
+        {/*Bottom card buttons*/ }
+        <View className="flex-row space-x-4 mt-4">
+          <View className="flex-1 bg-[#f9f9ee] rounded-lg px-6 py-8 ring shadow-xl ring-gray-900/5">
+                <FontAwesome5
+                name="clock"
+                size={24}
+                color="#6c5ce7"
+                className="absolute top-2 left-2"
+              />
+            <Text className="bodyText">Log Time</Text>
+            <Text className='px-5 py-5'>Clock In Or Out</Text>
+            <Button title="Log Time" onPress={handleClockInOut} />
+        </View>
+
+        <View className="flex-1 bg-[#f9f9ee] rounded-lg px-6 py-8 ring shadow-xl ring-gray-900/5">
+              <FontAwesome5
+              name="calendar-alt"
+              size={24}
+              color="#6c5ce7"
+              className="absolute top-2 left-2"
+            />
+          <Text className="bodyText">Select Entry</Text>
+            <Text className='px-5 py-3'>Manual Entry of time</Text>
+              <Button title="Log Time" onPress={handleManualTimeEntry} />
+                </View>
+        </View>
+      </View>
+ );
+ };
    
-        {/* App Title */}
+        /* App Title 
         <View>
           <FontAwesome5 name="home" size={20} color={Colors.light.buttonPrimary} style={styles.homeIcon} />
           <Text style={styles.appTitle}>FoodForward</Text>
         
         <Text style={styles.appSubtitle}>TimeManager</Text>
-        </View>
-        {/* Main Action Buttons */}
+       
+      
         <View style={styles.actionButtons}>
           <TouchableOpacity 
             style={styles.clockButton}
@@ -123,14 +194,14 @@ const UserHomeScreen = () => {
           </TouchableOpacity>
         </View>
 
-        {/* Last Shift Info */}
+        
         <View style={styles.shiftContainer}>
           <Text style={styles.shiftTitle}>Last Shift Worked</Text>
           <Text style={styles.shiftDate}>Today is {lastShiftDate}</Text>
           
           <Text style={styles.weekRange}>{weekRange}</Text>
           
-          {/* Progress Bar */}
+         
           <View style={styles.progressContainer}>
             <View style={[styles.progressBar, { width: `${progressPercentage}%` }]} />
           </View>
@@ -138,7 +209,7 @@ const UserHomeScreen = () => {
           <Text style={styles.hoursText}>{hoursWorked}/{totalHoursTarget} Total Hours Worked</Text>
         </View>
 
-        {/* Bottom Action Buttons */}
+        
         <View style={styles.bottomButtons}>
           <TouchableOpacity 
             style={styles.bottomButton}
@@ -168,10 +239,10 @@ const UserHomeScreen = () => {
             </TouchableOpacity>
           </TouchableOpacity>
         </View>
-      
-    </Screen>
-  );
-};
+        */
+   
+  
+
 
 const styles = StyleSheet.create({
 

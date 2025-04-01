@@ -31,4 +31,15 @@
       @apply w-full; /* 16rem tall, for example */
     }
 
+
+
+    /*Start of styles for the user home screen */
+        /* A custom class for title for user screen */
+
+      .titleUserHome {
+      @apply text-4xl font-bold text-titlePrimary pt-1 top-0 absolute text-center;
+        }
+      .buttonClockinColor {
+          @apply bg-[#537692]
+            }
   }

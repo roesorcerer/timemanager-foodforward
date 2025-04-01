@@ -75,7 +75,7 @@ const ClockInScreen = () => {
 
   const handleManualEntry = () => {
     // Navigate to welcome screen for now 
-    router.push('/welcomeScreen');
+    router.push('/');
   };
 
   const handleBack = () => {

@@ -1,15 +1,24 @@
 // screens/ClockInScreen.tsx
 import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, Image, SafeAreaView } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, 
+         Image, SafeAreaView} from 'react-native';
 import { FontAwesome5 } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { Colors, Fonts } from '../constants/Theme';
+import Screen from '../components/Screen';
+import Button from '../components/Button';
+import ManualEntryModal from '@/components/ManualEntryModal';
+
 
 const ClockInScreen = () => {
   const [isClockedIn, setIsClockedIn] = useState(false);
   const [timer, setTimer] = useState(0); // Time in seconds
-  const [clockInTime, setClockInTime] = useState('');
   const [intervalId, setIntervalId] = useState<NodeJS.Timeout | null>(null);
+  const [clockInTime, setClockInTime] = useState('');
+  const [isModalVisible, setIsModalVisible] = useState(false);
+
+
+
 
   // Format time as HH:MM:SS
   const formatTime = (timeInSeconds: number) => {
@@ -39,7 +48,8 @@ const ClockInScreen = () => {
       setIsClockedIn(true);
       const now = new Date();
       setClockInTime(formatDate(now));
-      
+
+
       // Start timer
       const id = setInterval(() => {
         setTimer(prev => prev + 1);
@@ -73,34 +83,34 @@ const ClockInScreen = () => {
     };
   }, [intervalId]);
 
-  const handleManualEntry = () => {
-    // Navigate to welcome screen for now 
-    router.push('/welcomeScreen');
-  };
+
 
   const handleBack = () => {
     // Navigate back to home screen 
     router.push('/home');
   };
 
+
+  const handleSaveManualEntry = () => {
+  };
+
+  const handleManualEntry = () => {
+    setIsModalVisible(true);
+  };
+
+
   return (
-    <SafeAreaView style={styles.container}>
-      <View style={styles.content}>
-        {/* Header */}
-        <View style={styles.header}>
-          <TouchableOpacity style={styles.menuButton}>
-            <Text style={styles.menuButtonText}>Menu</Text>
-          </TouchableOpacity>
-          
-          <Text style={styles.appTitle}>FoodForward</Text>
-          
-          <TouchableOpacity style={styles.profileButton}>
-            <Image 
-              source={require('../assets/images/logo.jpeg')} 
-              style={styles.profileImage}
-            />
-          </TouchableOpacity>
-        </View>
+    
+    <Screen>
+
+        <Text style={styles.appTitle}>FoodForward</Text>
+        
+        <TouchableOpacity style={styles.profileButton}>
+          <Image 
+            source={require('../assets/images/logo.jpeg')} 
+            style={styles.profileImage}
+          />
+        </TouchableOpacity>
 
         {/* Clock Section */}
         <View style={styles.clockSection}>
@@ -112,48 +122,35 @@ const ClockInScreen = () => {
             <Text style={styles.timeLabel}>Time Worked Today:</Text>
             <Text style={styles.timeDisplay}>{formatTime(timer)}</Text>
           </View>
-          
-          <TouchableOpacity 
-            style={[
-              styles.actionButton, 
+
+          <Button 
+            style={
               isClockedIn ? styles.clockOutButton : styles.clockInButton
-            ]}
+            }
             onPress={handleClockAction}
+            title={isClockedIn ? 'Clock Out' : 'Clock In'}
           >
-            <Text style={styles.actionButtonText}>
-              {isClockedIn ? 'Clock Out' : 'Clock In'}
-            </Text>
-          </TouchableOpacity>
+          </Button>
           
           {isClockedIn && (
             <Text style={styles.clockInTimestamp}>
-              Clock in at: {clockInTime}
+              Clock in at: {clockInTime.toString()}
             </Text>
           )}
           
-          {isClockedIn ? (
-            <TouchableOpacity 
-              style={styles.editButton}
-              onPress={handleManualEntry}
-            >
-              <Text style={styles.editButtonText}>Edit Time Entry</Text>
-            </TouchableOpacity>
-          ) : (
-            <>
-              <View style={styles.markerContainer}>
-                <View style={styles.markerCircle}>
-                  <Text style={styles.markerText}>RS</Text>
-                </View>
-              </View>
-              
-              <TouchableOpacity 
-                style={styles.manualEntryButton}
-                onPress={handleManualEntry}
-              >
-                <Text style={styles.manualEntryText}>Manual Time Entry</Text>
-              </TouchableOpacity>
-            </>
-          )}
+          <Button 
+            style={styles.manualEntryButton} 
+            onPress={handleManualEntry} 
+            title="Manual Time Entry"
+          />
+
+          {/* Manual Entry Modal */}
+          <ManualEntryModal
+            visible={isModalVisible}
+            onClose={() => setIsModalVisible(false)}
+            onSave={handleSaveManualEntry}
+          />
+         
         </View>
 
         {/* Back Button */}
@@ -163,8 +160,8 @@ const ClockInScreen = () => {
         >
           <FontAwesome5 name="arrow-left" size={20} color="#FFF" />
         </TouchableOpacity>
-      </View>
-    </SafeAreaView>
+
+    </Screen>
   );
 };
 
@@ -254,9 +251,29 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   clockInButton: {
-    backgroundColor: '#d6efc7', // Light green
+    width: 200, // Diameter of the circle
+    height: 200, // Diameter of the circle
+    borderRadius: 100, // Half of width/height to make it a circle
+    justifyContent: 'center', // Center text inside button
+    alignItems: 'center', // Center text inside button
+    shadowColor: '#000', // Optional: Adds shadow for depth
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.3,
+    shadowRadius: 4,
+    elevation: 5, // Android shadow
+    backgroundColor: '#0000FF', // Light green
   },
   clockOutButton: {
+    width: 200, // Diameter of the circle
+    height: 200, // Diameter of the circle
+    borderRadius: 100, // Half of width/height to make it a circle
+    justifyContent: 'center', // Center text inside button
+    alignItems: 'center', // Center text inside button
+    shadowColor: '#000', // Optional: Adds shadow for depth
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.3,
+    shadowRadius: 4,
+    elevation: 5, // Android shadow
     backgroundColor: '#f0cece', // Light red
   },
   actionButtonText: {
@@ -294,6 +311,11 @@ const styles = StyleSheet.create({
     marginTop: 10,
     width: '80%',
     alignItems: 'center',
+    shadowColor: '#000', // Optional: Adds shadow for depth
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.3,
+    shadowRadius: 4,
+    elevation: 5 // Android shadow
   },
   manualEntryText: {
     color: '#fff',
@@ -305,6 +327,10 @@ const styles = StyleSheet.create({
     paddingVertical: 14,
     paddingHorizontal: 24,
     borderRadius: 20,
+    shadowColor: '#000', // Optional: Adds shadow for depth
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.3,
+    shadowRadius: 4,
     marginTop: 10,
     width: '80%',
     alignItems: 'center',

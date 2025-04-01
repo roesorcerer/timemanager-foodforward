@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Modal, View, Text, StyleSheet } from 'react-native';
 import Button from '../components/Button';
 import DatePicker from 'react-datepicker';
-import 'react-datepicker/dist/react-datepicker.css';  // Import styles for the date picker
+import 'react-datepicker/dist/react-datepicker.css';  // date picker styles
 
 interface ManualEntryModalProps {
   visible: boolean;
@@ -47,7 +47,9 @@ const ManualEntryModal: React.FC<ManualEntryModalProps> = ({ visible, onClose, o
           <DatePicker
             selected={selectedDate}
             dateFormat="MM/dd/yyyy"
-
+            onChange={(date) => setSelectedDate(date)}
+            placeholderText='Click here'
+            className="form-control w-100 text-center"
           />
           
         {/* Clock In Time Picker */}  
@@ -56,9 +58,11 @@ const ManualEntryModal: React.FC<ManualEntryModalProps> = ({ visible, onClose, o
             selected={clockInTime}
             showTimeSelect
             showTimeSelectOnly
-            
+            onChange={(date) => setClockInTime(date)}
             timeIntervals={15}
             dateFormat="h:mm aa"
+            placeholderText='Click here'
+            className="form-control w-100 text-center"
         />
 
           {/* Clock Out Time Picker */}
@@ -67,9 +71,11 @@ const ManualEntryModal: React.FC<ManualEntryModalProps> = ({ visible, onClose, o
             selected={clockOutTime}
             showTimeSelect
             showTimeSelectOnly
+            onChange={(date) => setClockOutTime(date)}
             timeIntervals={15}
-            placeholderText='Click here'
             dateFormat="h:mm aa"
+            placeholderText='Click here'
+            className="form-control w-100 text-center"
           />
           
 

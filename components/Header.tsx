@@ -28,19 +28,19 @@ export default function CustomHeaderLeft() {
           <View className="w-4/5 bg-white p-4 mt-12 ml-4 rounded-lg">
             <Text className="text-xl font-bold mb-3">Navigation</Text>
             <TouchableOpacity
-              onPress={() => { router.push('/(tabs)'); setMenuVisible(false); }}
+              onPress={() => { router.push('/(tabs)/home'); setMenuVisible(false); }}
               className="py-2"
             >
-              <Text className="text-base text-gray-800">Welcome Screen</Text>
+              <Text className="text-base text-gray-800">Home Screen</Text>
             </TouchableOpacity>
             <TouchableOpacity
-              onPress={() => { router.push('/home'); setMenuVisible(false); }}
+              onPress={() => { router.push('/(tabs)/clockin'); setMenuVisible(false); }}
               className="py-2"
             >
-              <Text className="text-base text-gray-800">Home</Text>
+              <Text className="text-base text-gray-800">Clock In</Text>
             </TouchableOpacity>
             <TouchableOpacity
-              onPress={() => { router.push('/user'); setMenuVisible(false); }}
+              onPress={() => { router.push('/(tabs)/user'); setMenuVisible(false); }}
               className="py-2"
             >
               <Text className="text-base text-gray-800">User Profile</Text>

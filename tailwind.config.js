@@ -7,6 +7,7 @@ module.exports = {
       colors: { //all colors for the design we are working with 
         titlePrimary: '#001B2E',
         secondary: '#002037',
+        screenBg: '#eef3f9',
         accent: '#F59E0B'
       },
       fontFamily: {//the styles for the text 

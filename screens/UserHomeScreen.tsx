@@ -74,7 +74,7 @@ const UserHomeScreen = () => {
   };
 
   const handleLogTime = () => {
-    router.push('/home');
+    router.push('/(tabs)/clockin');
   };
 
   const handleSelectEntry = () => {
@@ -104,12 +104,12 @@ const UserHomeScreen = () => {
   return (
       
         <View className='flex-1 bg-[#eef3f9] items-center p-4'>
-          <Text className='titleUserHome'>Welcome to FoodForward Time Manager⌚</Text>
+          <Text className='text-2xl font-semibold text-gray-800 text-center mb-2'>Welcome to FoodForward Time Manager 👋</Text>
           
           {/**Clock In Button that takes the user into the ClockIn page */}
-            <View className='flex-row mt-6 space-x-12 pt-24 right-20'>
+            <View className='flex flex-row justify-center space-x-4 my-4'>
               <Button 
-              onPress={handleClockInOut}
+              onPress={handleLogTime}
               title={'Clock In' }
               color={'#537692'}
               //accessibilityLabel='Clock in to the Time Management System' need to add this as a prop
@@ -125,9 +125,9 @@ const UserHomeScreen = () => {
 
           {/**Container for shifts */}
           <View className='bg-[#f9f4ee] rounded-lg px-6 py-8 mt-8 w-[90%] shadow-xl ring-gray-900/5'>
-          <Text className='bodyText'>Last Shift Worked</Text>
-          <Text className=''>Today is {new Date().toLocaleDateString()}</Text>{/**Todays date? */}          
-          <Text className='bodyText'>Week: {weekRange}</Text>         
+          <Text className='text-center text-gray-600 text-base mb-1'>Last Shift Worked</Text>
+          <Text className="text-center text-gray-700 font-medium mb-2">Today is {new Date().toLocaleDateString()}</Text>{/**Todays date? */}          
+          <Text className='text-center text-gray-600 text-base mb-1'>Week: {weekRange}</Text>         
          
           <View className='h-2 bg-gray-300 rounded-full mb-2 overflow-hidden'>
             <View             
@@ -135,295 +135,44 @@ const UserHomeScreen = () => {
             className="h-full bg-[#1d3f58]" />
           </View>
           
-          <Text style={styles.hoursText}>{hoursWorked.toFixed(2)}/{totalHoursTarget} Total Hours Worked</Text>
+          <Text className='text-center text-sm text-gray-500'>{hoursWorked.toFixed(2)}/{totalHoursTarget} Total Hours Worked</Text>
         </View>
 
         {/*Bottom card buttons*/ }
         <View className="flex-row space-x-4 mt-4">
-          <View className="flex-1 bg-[#f9f9ee] rounded-lg px-6 py-8 ring shadow-xl ring-gray-900/5">
+          <View className="flex-1 bg-[#f9f9ee] rounded-lg px-6 py-10 min-w-[220px] shadow-xl ring ring-gray-900/5">
                 <FontAwesome5
                 name="clock"
                 size={24}
                 color="#6c5ce7"
                 className="absolute top-2 left-2"
               />
-            <Text className="bodyText">Log Time</Text>
-            <Text className='px-5 py-5'>Clock In Or Out</Text>
-            <Button title="Log Time" onPress={handleClockInOut} />
+            <Text className="text-center font-extrabold mb-1">Log Time</Text>
+            <Text className='text-center font-medium mb-1 py-3'>Clock In Or Out</Text>
+            <View className="items-center">
+            <Button title="Log Time" onPress={handleLogTime} />
+            </View>
         </View>
 
-        <View className="flex-1 bg-[#f9f9ee] rounded-lg px-6 py-8 ring shadow-xl ring-gray-900/5">
+        <View className="flex-1 bg-[#f9f9ee] rounded-lg px-6 py-10 min-w-[220px] shadow-xl ring ring-gray-900/5">
               <FontAwesome5
               name="calendar-alt"
               size={24}
               color="#6c5ce7"
               className="absolute top-2 left-2"
             />
-          <Text className="bodyText">Select Entry</Text>
-            <Text className='px-5 py-3'>Manual Entry of time</Text>
-              <Button title="Log Time" onPress={handleManualTimeEntry} />
+          <Text className="text-center font-extrabold mb-1">Select Entry</Text>
+            <Text className='text-center font-medium mb-1 py-3'>Manual Entry of time</Text>
+            <View className="items-center">
+              <Button title="Log Time" onPress={handleManualTimeEntry} className='items-center'/>
                 </View>
+                </View>
+                
         </View>
       </View>
  );
  };
    
-        /* App Title 
-        <View>
-          <FontAwesome5 name="home" size={20} color={Colors.light.buttonPrimary} style={styles.homeIcon} />
-          <Text style={styles.appTitle}>FoodForward</Text>
-        
-        <Text style={styles.appSubtitle}>TimeManager</Text>
-       
-      
-        <View style={styles.actionButtons}>
-          <TouchableOpacity 
-            style={styles.clockButton}
-            onPress={handleClockInOut}
-          >
-            <Text style={styles.buttonText}>
-              {isClockingIn ? 'Clock In' : 'Clock Out'}
-            </Text>
-          </TouchableOpacity>
 
-          <TouchableOpacity 
-            style={styles.reportButton}
-            onPress={handleViewReport}
-          >
-            <Text style={styles.buttonText}>View Report</Text>
-          </TouchableOpacity>
-        </View>
-
-        
-        <View style={styles.shiftContainer}>
-          <Text style={styles.shiftTitle}>Last Shift Worked</Text>
-          <Text style={styles.shiftDate}>Today is {lastShiftDate}</Text>
-          
-          <Text style={styles.weekRange}>{weekRange}</Text>
-          
-         
-          <View style={styles.progressContainer}>
-            <View style={[styles.progressBar, { width: `${progressPercentage}%` }]} />
-          </View>
-          
-          <Text style={styles.hoursText}>{hoursWorked}/{totalHoursTarget} Total Hours Worked</Text>
-        </View>
-
-        
-        <View style={styles.bottomButtons}>
-          <TouchableOpacity 
-            style={styles.bottomButton}
-            onPress={handleLogTime}
-          >
-            <View style={styles.iconCircle}>
-              <FontAwesome5 name="clock" size={20} color="#FFF" />
-            </View>
-            <Text style={styles.bottomButtonTitle}>Log Time</Text>
-            <Text style={styles.bottomButtonSubtitle}>Clock In or Out</Text>
-            <TouchableOpacity style={styles.smallButton}>
-              <Text style={styles.smallButtonText}>Clock Now</Text>
-            </TouchableOpacity>
-          </TouchableOpacity>
-          
-          <TouchableOpacity 
-            style={styles.bottomButton}
-            onPress={handleSelectEntry}
-          >
-            <View style={styles.iconCircle}>
-              <FontAwesome5 name="calendar-alt" size={20} color="#FFF" />
-            </View>
-            <Text style={styles.bottomButtonTitle}>Select Entry</Text>
-            <Text style={styles.bottomButtonSubtitle}>Manually Enter</Text>
-            <TouchableOpacity style={styles.smallButton}>
-              <Text style={styles.smallButtonText}>Open Time Picker</Text>
-            </TouchableOpacity>
-          </TouchableOpacity>
-        </View>
-        */
-   
-  
-
-
-const styles = StyleSheet.create({
-
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    padding: 16,
-    backgroundColor: '#333', // Dark header as shown in your design
-  },
-  menuButton: {
-    padding: 8,
-  },
-  menuText: {
-    color: '#fff',
-    fontWeight: Fonts.weightMedium,
-    fontFamily: Fonts.primary,
-  },
-  greeting: {
-    color: '#fff',
-    fontSize: 16,
-    fontWeight: Fonts.weightMedium,
-    fontFamily: Fonts.primary,
-  },
-  profileButton: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    overflow: 'hidden',
-    backgroundColor: '#fff',
-  },
-  profileImage: {
-    width: '100%',
-    height: '100%',
-    borderRadius: 16,
-  },
-  card: {
-    backgroundColor: '#fff',
-    marginHorizontal: 16,
-    marginVertical: 20,
-    borderRadius: 12,
-    padding: 20,
-    // Add shadow
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 6,
-    elevation: 3,
-  },
-  appTitleContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 4,
-  },
-  homeIcon: {
-    marginRight: 8,
-  },
-  appTitle: {
-    fontSize: Fonts.sizeMedium,
-    fontWeight: Fonts.weightBold,
-    color: Colors.light.text,
-    fontFamily: Fonts.primary,
-  },
-  appSubtitle: {
-    fontSize: 16,
-    color: Colors.light.secondaryText,
-    textAlign: 'center',
-    marginBottom: 20,
-    fontFamily: Fonts.primary,
-  },
-  actionButtons: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    marginBottom: 20,
-  },
-  clockButton: {
-    backgroundColor: Colors.light.buttonPrimary,
-    paddingVertical: 10,
-    paddingHorizontal: 20,
-    borderRadius: 6,
-    flex: 1,
-    marginRight: 10,
-    alignItems: 'center',
-  },
-  reportButton: {
-    backgroundColor: '#6c757d', // Grey as shown in your design
-    paddingVertical: 10,
-    paddingHorizontal: 20,
-    borderRadius: 6,
-    flex: 1,
-    marginLeft: 10,
-    alignItems: 'center',
-  },
-  buttonText: {
-    color: Colors.light.buttonText,
-    fontWeight: Fonts.weightMedium,
-    fontFamily: Fonts.primary,
-  },
-  shiftContainer: {
-    marginBottom: 20,
-  },
-  shiftTitle: {
-    fontSize: 16,
-    fontWeight: Fonts.weightBold,
-    marginBottom: 4,
-    color: Colors.light.text,
-    fontFamily: Fonts.primary,
-  },
-  shiftDate: {
-    fontSize: 14,
-    color: Colors.light.secondaryText,
-    marginBottom: 10,
-    fontFamily: Fonts.primary,
-  },
-  weekRange: {
-    fontSize: 14,
-    color: Colors.light.secondaryText,
-    marginBottom: 6,
-    fontFamily: Fonts.primary,
-  },
-  progressContainer: {
-    height: 10,
-    backgroundColor: '#e9ecef', // Light grey progress background
-    borderRadius: 5,
-    marginBottom: 6,
-    overflow: 'hidden',
-  },
-  progressBar: {
-    height: '100%',
-    backgroundColor: '#ffc107', // Yellow progress bar as in your design
-  },
-  hoursText: {
-    fontSize: 14,
-    color: Colors.light.secondaryText,
-    fontFamily: Fonts.primary,
-  },
-  bottomButtons: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-  },
-  bottomButton: {
-    backgroundColor: Colors.light.background, // Light background for button cards
-    padding: 12,
-    borderRadius: 8,
-    width: '48%',
-    alignItems: 'center',
-  },
-  iconCircle: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: '#6c5ce7', // Purple circle for icons
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 8,
-  },
-  bottomButtonTitle: {
-    fontSize: 16,
-    fontWeight: Fonts.weightBold,
-    marginBottom: 4,
-    color: Colors.light.text,
-    fontFamily: Fonts.primary,
-  },
-  bottomButtonSubtitle: {
-    fontSize: 12,
-    color: Colors.light.secondaryText,
-    marginBottom: 8,
-    fontFamily: Fonts.primary,
-  },
-  smallButton: {
-    backgroundColor: '#e9ecef', // Light grey for small buttons
-    paddingVertical: 4,
-    paddingHorizontal: 8,
-    borderRadius: 4,
-  },
-  smallButtonText: {
-    fontSize: 10,
-    color: Colors.light.text,
-    fontFamily: Fonts.primary,
-  },
-});
 
 export default UserHomeScreen;

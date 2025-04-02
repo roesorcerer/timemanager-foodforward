@@ -62,26 +62,30 @@ const LoginScreen = () => {
   return (
     <Screen>
       {/* Container */}
-      <View  className='flex-1 w-full'>
+      <View className="flex-1 w-full items-center justify-center px-6">
         
         {/* Image - HeroCard */}
-        <View className='heroImageContainer'>
-          <Image source={require('../assets/images/logo.jpeg')} style={{ width: '100%', aspectRatio: 1.25 }} />
+        <View className="w-full mb-4">
+        <Image
+            source={require('../assets/images/logo.jpeg')}
+            className="w-full aspect-[1.25] rounded-xl"
+            resizeMode="contain"
+          />
         </View>
 
        {/* Title */}
-        <Text className="titlePrimary mb-2">
+       <Text className="text-4xl font-bold text-center text-gray-800 mb-2">
             🍳FoodForward TimeManagement
           </Text>
         
         {/* Subtitle */}
-        <Text className="bodyText">Log your work hours effortlessly</Text>
+        <Text className="text-base text-gray-600 text-center mb-4">Log your work hours effortlessly</Text>
         
         {/* Error */}
-        {error ? <Text className="errorText">{error}</Text> : null}
+        {error ? <Text className="text-red-600 text-center mb-3">{error}</Text> : null}
 
         {/* Google Sign-In Button */}
-        <View className="buttonContainer">
+        <View className="w-full items-center mb-4">
           <Button 
             title={loading ? "Signing in..." : "Sign in with Google"} 
             onPress={handleSignIn}
@@ -90,7 +94,7 @@ const LoginScreen = () => {
         </View>
 
         {/* New Account Button */}
-        <View className="buttonContainer">
+        <View className="w-full items-center">
         <Button
           title="New Account"
           onPress={() => console.log("Navigate to new account")}

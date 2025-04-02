@@ -5,11 +5,15 @@
 @layer components {
     /* Screen style*/
     .screen {
-      @apply flex-1 bg-[#eef3f9] items-center justify-center;
+      @apply flex flex-col items-center justify-center bg-[#eef3f9] relative h-screen;
     }
     /* A custom class for title*/
     .titlePrimary {
       @apply text-4xl font-bold text-center text-titlePrimary pt-6;
+    }
+        /* A custom class for title being on the top of the screen */
+    .titleTopscreen{
+      @apply absolute top-0 left-1/2 transform -translate-x-1/2;
     }
   
     /* A custom class for body text */
@@ -42,4 +46,31 @@
       .buttonClockinColor {
           @apply bg-[#537692]
             }
+
+    /*Styles for Clock InScreen*/
+    .clockSection {
+      @apply px-6 pt-10 items-center
+      }
+
+      .statusTitle {
+        @apply text-2xl font-semibold mb-6 text-gray-800 bg-[#f9f9e0] py-2.5 px-5 rounded-lg overflow-hidden w-full text-center
+        }
+
+    .timeRow {
+      @apply flex flex-row justify-between w-full mb-6
+        }
+
+    .timeLabel {
+      @apply text-base text-gray-600
+        }
+
+    .timeDisplay {
+      @apply text-xl font-bold text-gray-800
+        }
+        .clockOutButton {
+          @apply w-[200px] h-[200px] rounded-full flex items-center justify-center bg-red-200 shadow-lg;
+        }
+        .clockInButton {
+          @apply w-[200px] h-[200px] rounded-full flex items-center justify-center bg-blue-600 shadow-lg;
+        }
   }

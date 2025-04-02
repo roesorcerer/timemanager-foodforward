@@ -4,20 +4,29 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, Image, SafeAreaView } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
 import { FontAwesome5 } from '@expo/vector-icons';
-import { auth } from '../config/firebase';
 import { Colors, GlobalStyles, Fonts } from '../constants/Theme';
 import Screen from '../components/Screen';
 import Header from '@/components/Header';
 import DatabaseService from '../database/databaseService';
 import { JsonDatabase, AppData } from '../database/JsonDatabase';
 
+import mockData from '../json(manager)/data.json';
+
+
+
 const ManagerHomeScreen = () => {
-  // Placeholder employee data
-  const employees = [
-    { id: 1, name: 'Sarah Smith', hours: '9/10 Hours' },
-    { id: 2, name: 'Courtney Collins', hours: '1/10 Hours' },
-    { id: 3, name: 'Kim Timmy', hours: '8/10 Hours' },
-  ];
+  // Extracting recent shifts (limit to 3)
+  const recentShifts = mockData.shifts.slice(0, 3).map((shift) => {
+    const employee = mockData.employees.find(
+      (employee) => employee.id === shift.employee_id
+    );
+    
+    return {
+      id: shift.id,
+      name: employee ? employee.name : "Unknown",
+      hours: `${employee?.hours_worked_this_week || 0}/${employee?.max_hours_per_week || 0} Hours`,
+    };
+  });
 
   // Navigation placeholders
   const handleReportsPress = () => {
@@ -31,6 +40,8 @@ const ManagerHomeScreen = () => {
   const handleBottomButtonPress = () => {
     router.push('/(tabs)/manager');
   };
+
+  
 
   
 
@@ -60,9 +71,9 @@ const ManagerHomeScreen = () => {
         <Text style={styles.shiftSubtitle}>Employees Recently Clocked In & Out</Text>
 
         {/* Employee List */}
-        {employees.map((employee) => (
-            <View key={employee.id} style={styles.employeeRow}>
-              {/* Profile Picture */}
+        {recentShifts.map((shift) => (
+            <View key={shift.id} style={styles.employeeRow}>
+              {/* Employee Profile Picture */}
               <View style={styles.profilePicture}>
                 <FontAwesome5 name="user-circle" size={40} />
               </View>
@@ -70,8 +81,8 @@ const ManagerHomeScreen = () => {
 
               {/* Employee Info */}
               <View style={styles.employeeInfo}>
-                <Text style={styles.employeeName}>{employee.name}</Text>
-                <Text style={styles.employeeHours}>{employee.hours}</Text>
+                <Text style={styles.employeeName}>{shift.name}</Text>
+                <Text style={styles.employeeHours}>{shift.hours}</Text>
               </View>
 
 
@@ -92,7 +103,7 @@ const ManagerHomeScreen = () => {
 
       </View>
 
-      {/* Bottom Buttons in a 2x2 Grid */}
+      {/* Bottom Buttons*/}
       <View style={styles.bottomButtons}>
         <TouchableOpacity
           style={styles.bottomButton}
@@ -298,6 +309,7 @@ const styles = StyleSheet.create({
 
   bottomButtons: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     justifyContent: 'space-between',
   },
   bottomButton: {

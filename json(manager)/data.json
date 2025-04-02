@@ -38,7 +38,7 @@
         "clock_in_time": "2025-03-26T08:00:00Z",
         "clock_out_time": "2025-03-26T12:00:00Z",
         "tasks": [1],
-        "description": "Assisted customers with inquiries.",
+        "description": "Prepared X amount of Y meals.",
         "status": "pending"
       },
       {
@@ -47,7 +47,7 @@
         "clock_in_time": "2025-03-28T07:00:00Z",
         "clock_out_time": "2025-03-28T10:00:00Z",
         "tasks": [1, 2],
-        "description": "Checked inventory and restocked shelves.",
+        "description": "Prepared Y meal, delivered Y meal.",
         "status": "pending"
       },
       {

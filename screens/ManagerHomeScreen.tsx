@@ -18,7 +18,7 @@ const ManagerHomeScreen = () => {
   // Extracting recent shifts (limit to 3)
   const recentShifts = mockData.shifts.slice(0, 3).map((shift) => {
     const employee = mockData.employees.find(
-      (employee) => employee.id === shift.employee_id
+      (employee) => employee.id == shift.employee_id
     );
     
     return {
@@ -52,7 +52,6 @@ const ManagerHomeScreen = () => {
       <View style={styles.appTitleContainer}>
         <FontAwesome5 name="home" size={20} color={Colors.light.text} style={styles.homeIcon} />
         <Text style={styles.appTitle}>FoodForward</Text>
-        <Text style={styles.appSubtitle}>TimeManager</Text>
       </View>
 
       {/* Top Action Buttons */}
@@ -216,10 +215,11 @@ const styles = StyleSheet.create({
   },
 
   appTitle: {
-    fontSize: Fonts.sizeMedium,
+    fontSize: 36,
     fontWeight: Fonts.weightBold,
     color: Colors.light.text,
     fontFamily: Fonts.primary,
+    lineHeight: 100,
   },
 
   appSubtitle: {

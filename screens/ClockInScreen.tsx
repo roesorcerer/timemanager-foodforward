@@ -43,12 +43,22 @@ const ClockInScreen = () => {
 
   // Handle clock in/out
   const handleClockAction = () => {
+    const now = new Date();
     if (!isClockedIn) {
       // Clock In
       setIsClockedIn(true);
       const now = new Date();
       setClockInTime(formatDate(now));
 
+      fetch('http://localhost:3000/time/log', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          userId: 1, 
+          type: 'clock-in',
+          timestamp: now.toISOString(),
+        }),
+      }).then(res => res.json()).then(console.log).catch(console.error);
 
       // Start timer
       const id = setInterval(() => {
@@ -67,6 +77,20 @@ const ClockInScreen = () => {
       // Here you would save the clock-out data to your database
       console.log(`Clocked out. Worked for ${formatTime(timer)}`);
       
+      const duration = timer; // seconds
+
+      fetch('http://localhost:3000/time/log', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          userId: 1, // Replace with actual user ID
+          type: 'clock-out',
+          timestamp: now.toISOString(),
+          duration: duration,
+        }),
+      }).then(res => res.json()).then(console.log).catch(console.error);
+
+
       // Reset timer after saving data
       setTimeout(() => {
         setTimer(0);

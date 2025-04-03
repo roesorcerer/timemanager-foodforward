@@ -38,15 +38,6 @@ export default function TabLayout() {
       }}
     >
 
-
-       
-      <Tabs.Screen //Login Screen Via Firebase
-        name="login"
-        options={({
-          title: 'Login',
-        } 
-        )}
-      />
        
       <Tabs.Screen //Welcome to the Appplication Screen Either Login or Create New Account
         name="index"

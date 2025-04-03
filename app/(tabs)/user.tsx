@@ -1,22 +1,14 @@
 import React from 'react';
 import { Text, TextInput, Button, View, StyleSheet } from 'react-native';
+import UserPage from '../../screens/UserProfile'
 
-export default function UserScreen() {
+
   
-const TestColorText = () => {
+  const UserScreen = () => {
     return (
-      <View style={{padding: 20, margin: 10, backgroundColor: 'white'}}>
-        <Text className="text-red-500">THIS SHOULD BE RED TEXT</Text>
-        <Text style={{color: 'blue'}}>THIS SHOULD BE BLUE TEXT</Text>
-      </View>
+      <UserPage/>
     );
   };
-  
- 
-  return (
-    
-      <TestColorText />
-   
- 
-  );
-};
+
+  export default UserScreen;
+

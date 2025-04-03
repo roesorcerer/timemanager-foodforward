@@ -23,21 +23,7 @@ const UserHomeScreen = () => {
  // const [userProfile, setUserProfile] = useState<AppData['userProfile']>();
 
 
-  /*const loadUserData = useCallback(async () => {
-    const db = DatabaseService.getInstance("json").getDatabase();
-    if (db instanceof JsonDatabase) {
-      const data = await db.getAppData();
-      setUserProfile(data.userProfile);
-      if (data.clockLogs && data.clockLogs.length > 0) {
-        // Calculate the last shift details
-        const lastShiftDetails = calculateLastShiftFromLogs(data.clockLogs);
-        setLastShiftDate(lastShiftDetails.shiftDate);
-        // Calculate total hours worked for the week
-        const totalHours = calculateTotalHoursFromLogs(data.clockLogs);
-        setHoursWorked(totalHours);
-      }
-    }
-  }, []);*/
+
 
 
   useEffect(() => {
@@ -48,12 +34,61 @@ const UserHomeScreen = () => {
       setUserName(firstName);
     }
   
-    (async () => {
-      //await loadUserData();
-    })();
-  },[]);// [loadUserData]);
+    const fetchShiftData = async () => {
+      try {
+        const userId = 1;
+        const res = await fetch(`http://localhost:3000/time/entries/user/${userId}`);
+        const data = await res.json();
+    
+        const now = new Date();
+        const startOfWeek = new Date(now);
+        startOfWeek.setDate(now.getDate() - now.getDay() + 1); 
+        startOfWeek.setHours(0, 0, 0, 0);
+        const endOfWeek = new Date(startOfWeek);
+        endOfWeek.setDate(startOfWeek.getDate() + 7);
+    
+        
+        const weeklyLogs = data.entries.filter((entry: any) => {
+          if (!entry.clockOut) return false;
+          const shiftEnd = new Date(entry.clockOut);
+          return (
+            entry.userId === userId &&
+            shiftEnd >= startOfWeek &&
+            shiftEnd < endOfWeek
+          );
+        });
+    
+        
+        const totalSeconds = weeklyLogs.reduce((sum: number, log: any) => sum + log.duration, 0);
+        setHoursWorked(totalSeconds / 3600);
+    
+       
+        if (weeklyLogs.length > 0) {
+          const lastShift = weeklyLogs.reduce((latest: any, current: any) =>
+            new Date(current.clockOut) > new Date(latest.clockOut) ? current : latest
+          );
+    
+          const dateStr = new Date(lastShift.clockOut).toLocaleString('en-US', {
+            weekday: 'long',
+            month: 'long',
+            day: 'numeric',
+            hour: '2-digit',
+            minute: '2-digit',
+            hour12: true,
+          });
+    
+          setLastShiftDate(dateStr);
+        } else {
+          setLastShiftDate('No recent shifts');
+        }
+      } catch (error) {
+        console.error('Failed to fetch shift data:', error);
+      }
+    };
+    fetchShiftData();
+  }, []);
 
-  
+
   const handleClockInOut = async () => {
     const now = new Date().toISOString();
     const db = DatabaseService.getInstance('json').getDatabase();
@@ -125,7 +160,7 @@ const UserHomeScreen = () => {
 
           {/**Container for shifts */}
           <View className='bg-[#f9f4ee] rounded-lg px-6 py-8 mt-8 w-[90%] shadow-xl ring-gray-900/5'>
-          <Text className='text-center text-gray-600 text-base mb-1'>Last Shift Worked</Text>
+          <Text className='text-center text-gray-600 text-base mb-1'>Last Shift: {lastShiftDate}</Text>
           <Text className="text-center text-gray-700 font-medium mb-2">Today is {new Date().toLocaleDateString()}</Text>{/**Todays date? */}          
           <Text className='text-center text-gray-600 text-base mb-1'>Week: {weekRange}</Text>         
          
@@ -135,7 +170,7 @@ const UserHomeScreen = () => {
             className="h-full bg-[#1d3f58]" />
           </View>
           
-          <Text className='text-center text-sm text-gray-500'>{hoursWorked.toFixed(2)}/{totalHoursTarget} Total Hours Worked</Text>
+          <Text className='text-center text-sm text-gray-500'> {hoursWorked.toFixed(2)}/{totalHoursTarget} Total Hours Worked</Text>
         </View>
 
         {/*Bottom card buttons*/ }

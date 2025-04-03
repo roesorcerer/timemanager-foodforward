@@ -1,7 +1,11 @@
 // fileName : server.js 
 // Example using the http module
 const express = require('express');
+const cors = require('cors');
 const app = express();
+
+app.use(express.json());
+app.use(cors());
 
 app.get('/', (req, res) => {
     res.send('<h1>Hello, Express.js Server!</h1>');

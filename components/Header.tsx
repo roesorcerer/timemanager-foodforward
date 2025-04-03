@@ -28,7 +28,7 @@ export default function CustomHeaderLeft({ userName, profilePicUrl }: HeaderProp
   return (
     <>
       {/* HEADER BAR */}
-      <View className="flex-row items-center justify-between bg-blue-600 p-4">
+      <View className="flex-row items-center justify-between bg-blue-600 px-4 h-16">
         
         {/* LEFT: Menu Button */}
         <TouchableOpacity onPress={toggleMenu} className="p-2">
@@ -39,16 +39,18 @@ export default function CustomHeaderLeft({ userName, profilePicUrl }: HeaderProp
         <Text className="flex-1 text-center text-white font-bold text-lg">
           Welcome {userName ?? 'User'}
         </Text>
-
-        {/* RIGHT: Profile Picture */}
         <TouchableOpacity className="p-2">
+        <View className="w-8 h-8 rounded-full overflow-hidden bg-white">
+        {/* RIGHT: Profile Picture */}        
           <Image
             source={profilePicUrl ? { uri: profilePicUrl } : woman}
-            className="w-8 h-8 rounded-full"
-            resizeMode="cover"
+            style={{ width: '100%', height: '100%' }}
+            resizeMode="contain"
           />
+          </View>
         </TouchableOpacity>
-      </View>
+        </View>
+      
 
       {/* MODAL MENU */}
       <Modal

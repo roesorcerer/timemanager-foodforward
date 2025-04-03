@@ -1,5 +1,5 @@
 import { Tabs } from 'expo-router';
-import React from 'react';
+
 import { Platform } from 'react-native';
 
 import { HapticTab } from '@/components/HapticTab';
@@ -8,62 +8,70 @@ import { Colors } from '@/constants/Colors';
 import { useColorScheme } from '@/hooks/useColorScheme';
 import '../../global.css'
 import Header from '../../components/Header'
+import React, { useEffect, useState } from 'react';
 
 
 export default function TabLayout() {
   const colorScheme = useColorScheme();
 
+  const [user, setUser] = useState({ name: 'User', profilePicUrl: '' });
   return (
     
     <Tabs
       screenOptions={{
+       
+        header: () => (
+          <Header
+            userName={user.name}
+            profilePicUrl={user.profilePicUrl}
+          />
+        ),
+
+       
         tabBarActiveTintColor: Colors[colorScheme ?? 'light'].tint,
-        headerShown: true,
-        headerLeft: () => <Header />,
         tabBarButton: HapticTab,
         tabBarBackground: TabBarBackground,
         tabBarStyle: Platform.select({
-          ios: {
-            // Use a transparent background on iOS to show the blur effect
-            position: 'absolute',
-          },
+          ios: { position: 'absolute' },
           default: {},
         }),
-      }}>
+      }}
+    >
 
 
-        {/** 
+       
       <Tabs.Screen //Login Screen Via Firebase
         name="login"
         options={({
           title: 'Login',
         } 
         )}
-      />*/}
+      />
        
       <Tabs.Screen //Welcome to the Appplication Screen Either Login or Create New Account
         name="index"
         options={({
-          title: 'Welcome',
+            headerShown: false, // or some other header config
+
           
         })}
       />
-      {/** 
+     
         <Tabs.Screen //User HomeScreen 
         name="home"
         options={({
           title: 'Home',
          
         })}
-      />*/}
-      {/** 
+      />
+   
               <Tabs.Screen //User HomeScreen 
         name="user"
         options={({
           title: 'User',
           
         })}
-      />*/}
+      />
     
     </Tabs>
 

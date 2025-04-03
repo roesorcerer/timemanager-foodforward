@@ -10,7 +10,7 @@ import Button from '../components/Button';
 import ManualEntryModal from '@/components/ManualEntryModal';
 import { TimeEntry } from '@/constants/types/TimeEntry';
 import uuid from 'react-native-uuid';
-import {addTimeEntry, updateClockOut} from '../database/JsonDatabase'
+import {addTimeEntry, updateClockOut} from '../database/NewJsonDatabase'
 
 
 const ClockInScreen = () => {
@@ -65,8 +65,8 @@ const ClockInScreen = () => {
         clockIn: clockInTime,
         isClockedIn: true,
       }
-      const db_entry = await addTimeEntry(newEntry);
-      setCurrentEntryId(db_entry.id)
+      //const db_entry = await addTimeEntry(newEntry);
+      //setCurrentEntryId(db_entry.id)
 
     } else {
       // Clock Out
@@ -80,7 +80,7 @@ const ClockInScreen = () => {
       
       // Here you would save the clock-out data to your database
       console.log(`Clocked out. Worked for ${formatTime(timer)}`);
-      const db_entry = await updateClockOut(currentEntryId, false, formatDate(now), 'taskID123')
+      //const db_entry = await updateClockOut(currentEntryId, false, formatDate(now), 'taskID123')
 
       // Reset timer after saving data
       setTimeout(() => {

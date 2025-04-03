@@ -1,0 +1,102 @@
+[
+  {
+    "userId": 1,
+    "type": "clock-out",
+    "timestamp": "2025-04-03T04:32:47.499Z",
+    "duration": 84
+  },
+  {
+    "userId": 1,
+    "type": "clock-in",
+    "timestamp": "2025-04-03T04:32:51.544Z",
+    "duration": null
+  },
+  {
+    "userId": 1,
+    "type": "clock-out",
+    "timestamp": "2025-04-03T04:32:53.606Z",
+    "duration": 2
+  },
+  {
+    "userId": 1,
+    "type": "clock-in",
+    "timestamp": "2025-04-03T04:32:55.279Z",
+    "duration": null
+  },
+  {
+    "userId": 1,
+    "type": "clock-out",
+    "timestamp": "2025-04-03T04:33:55.316Z",
+    "duration": 60
+  },
+  {
+    "userId": 1,
+    "type": "clock-in",
+    "timestamp": "2025-04-03T04:34:38.302Z",
+    "duration": null
+  },
+  {
+    "userId": 1,
+    "type": "clock-out",
+    "timestamp": "2025-04-03T04:34:39.183Z",
+    "duration": 0
+  },
+  {
+    "userId": 1,
+    "type": "clock-in",
+    "timestamp": "2025-04-03T04:34:42.379Z",
+    "duration": null
+  },
+  {
+    "userId": 1,
+    "type": "clock-out",
+    "timestamp": "2025-04-03T04:34:43.181Z",
+    "duration": 0
+  },
+  {
+    "shiftId": "5d7812cc-e069-440d-9801-a31eea3e3c7a",
+    "userId": 1,
+    "clockIn": "2025-04-03T04:40:42.583Z",
+    "clockOut": null,
+    "duration": null
+  },
+  {
+    "shiftId": "e63487a5-bfbe-4908-8384-3ab60c9a835b",
+    "userId": 1,
+    "clockIn": "2025-04-03T04:40:47.235Z",
+    "clockOut": null,
+    "duration": null
+  },
+  {
+    "shiftId": "bbebe7f4-cf73-4146-a5f2-e4c7ecefdcb9",
+    "userId": 1,
+    "clockIn": "2025-04-03T04:40:56.423Z",
+    "clockOut": null,
+    "duration": null
+  },
+  {
+    "shiftId": "a817cc09-b0db-44ad-a157-c5bb84c9e15e",
+    "userId": 1,
+    "clockIn": "2025-04-03T04:41:00.768Z",
+    "clockOut": null,
+    "duration": null
+  },
+  {
+    "shiftId": "18350a78-af0e-4a4b-9f8e-75b65ddf20ba",
+    "userId": 1,
+    "type": "clock-out",
+    "timestamp": "2025-04-03T04:45:07.688Z",
+    "clockIn": "2025-04-03T04:45:07.688Z",
+    "clockOut": "2025-04-03T04:45:10.381Z",
+    "duration": 2
+  },
+  {
+    "shiftId": "a0022111-308e-4285-8f56-355fd6c9e47a",
+    "userId": 1,
+    "type": "clock-out",
+    "timestamp": "2025-04-03T04:45:18.592Z",
+    "clockIn": "2025-04-03T04:45:18.592Z",
+    "clockOut": "2025-04-03T04:45:38.252Z",
+    "duration": 19
+  }
+]

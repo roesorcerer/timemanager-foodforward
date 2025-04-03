@@ -10,9 +10,10 @@ interface ButtonProps {
   style?: ViewStyle;
   textStyle?: TextStyle;
   width?: number | string;
+  className?: string;
 }
 
-const Button: React.FC<ButtonProps> = ({ title, onPress, color = Colors.light.buttonPrimary, style, textStyle }) => {
+const Button: React.FC<ButtonProps> = ({ title, onPress, color = Colors.light.buttonPrimary, style, textStyle, className }) => {
   return (
     <TouchableOpacity style={[styles.button, { backgroundColor: color }, style ]} onPress={onPress}>
       <Text style={styles.text}>{title}</Text>

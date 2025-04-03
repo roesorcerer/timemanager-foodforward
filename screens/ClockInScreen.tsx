@@ -1,16 +1,16 @@
 // screens/ClockInScreen.tsx
 import React, { useState, useEffect } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, 
-         Image, SafeAreaView} from 'react-native';
+         Image, SafeAreaView, Pressable} from 'react-native';
 import { FontAwesome5 } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { Colors, Fonts } from '../constants/Theme';
 import Screen from '../components/Screen';
 import Button from '../components/Button';
-import ManualEntryModal from '@/components/ManualEntryModal';
+import ManualEntryModal from '@/screens/ManualEntryModal';
 import { TimeEntry } from '@/constants/types/TimeEntry';
-import uuid from 'react-native-uuid';
-import {addTimeEntry, updateClockOut} from '../database/NewJsonDatabase'
+import { uuid } from 'expo-modules-core';
+
 
 
 const ClockInScreen = () => {
@@ -52,6 +52,15 @@ const ClockInScreen = () => {
       const now = new Date();
       setClockInTime(formatDate(now));
 
+      fetch('http://localhost:3000/time/log', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          userId: 1, 
+          type: 'clock-in',
+          timestamp: now.toISOString(),
+        }),
+      }).then(res => res.json()).then(console.log).catch(console.error);
 
       // Start timer
       const id = setInterval(() => {
@@ -80,8 +89,24 @@ const ClockInScreen = () => {
       
       // Here you would save the clock-out data to your database
       console.log(`Clocked out. Worked for ${formatTime(timer)}`);
-      //const db_entry = await updateClockOut(currentEntryId, false, formatDate(now), 'taskID123')
+      
+      const duration = timer; // seconds
 
+      /**
+       * fetch('http://localhost:3000/time/log', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          userId: 1, // Replace with actual user ID
+          type: 'clock-out',
+          timestamp: now.toISOString(),
+          duration: duration,
+        }),
+      }).then(res => res.json()).then(console.log).catch(console.error);
+
+
+       */
+      
       // Reset timer after saving data
       setTimeout(() => {
         setTimer(0);
@@ -98,6 +123,10 @@ const ClockInScreen = () => {
     };
   }, [intervalId]);
 
+  //const handleManualEntry = () => {
+    // Navigate to welcome screen for now 
+ //   router.push('/');
+ // };
 
 
   const handleBack = () => {
@@ -117,48 +146,45 @@ const ClockInScreen = () => {
 
   return (
     
-    <Screen>
+    <Screen >
+        <Text className='text-4xl font-bold text-center text-titlePrimary pt-6 absolute top-0  -translate-x-1/2n'>✍️Log Your Hours Worked</Text>        
 
-        <Text style={styles.appTitle}>FoodForward</Text>
-        
-        <TouchableOpacity style={styles.profileButton}>
-          <Image 
-            source={require('../assets/images/logo.jpeg')} 
-            style={styles.profileImage}
-          />
-        </TouchableOpacity>
 
         {/* Clock Section */}
-        <View style={styles.clockSection}>
-          <Text style={styles.statusTitle}>
+        <View className="px-6 pt-10 items-center">
+          <Text className='text-2xl font-semibold mb-6 text-gray-800 bg-[#f9f9e0] py-2.5 px-5 rounded-lg w-full text-center'>
             {isClockedIn ? 'You are Clocked In' : 'Clock in to Start Shift'}
           </Text>
           
-          <View style={styles.timeRow}>
-            <Text style={styles.timeLabel}>Time Worked Today:</Text>
-            <Text style={styles.timeDisplay}>{formatTime(timer)}</Text>
+          <View className='px-6 pt-10 items-center'>
+            <Text className='text-2xl font-semibold mb-6 text-gray-800 bg-[#e0f9e7] py-2.5 px-5 rounded-lg w-full text-center'>Time Worked Today:</Text>
+            <Text className='text-xl font-bold text-gray-800 py-3'>{formatTime(timer)}</Text>
           </View>
 
-          <Button 
-            style={
-              isClockedIn ? styles.clockOutButton : styles.clockInButton
-            }
-            onPress={handleClockAction}
-            title={isClockedIn ? 'Clock Out' : 'Clock In'}
-          >
-          </Button>
+          {/**Button for clock in and out with styles */}
+          <Pressable
+              className={isClockedIn
+                ? 'w-[200px] h-[200px] rounded-full items-center justify-center bg-red-200 shadow-lg'
+                : 'w-[200px] h-[200px] rounded-full items-center justify-center bg-blue-600 shadow-lg'}
+              onPress={handleClockAction}
+            >
+              <Text className="text-white text-xl font-bold">
+                {isClockedIn ? 'Clock Out' : 'Clock In'}
+              </Text>
+            </Pressable>
           
           {isClockedIn && (
-            <Text style={styles.clockInTimestamp}>
+            <Text className='text-sm text-gray-600 mt-4'>
               Clock in at: {clockInTime.toString()}
             </Text>
           )}
           
-          <Button 
-            style={styles.manualEntryButton} 
-            onPress={handleManualEntry} 
-            title="Manual Time Entry"
-          />
+          <Pressable
+          className="bg-[#4b5563] py-3.5 px-6 rounded-2xl mt-6 w-[80%] items-center shadow-md"
+          onPress={handleManualEntry}
+        >
+          <Text className="text-white text-base font-semibold">Manual Time Entry</Text>
+        </Pressable>
 
           {/* Manual Entry Modal */}
           <ManualEntryModal
@@ -170,203 +196,16 @@ const ClockInScreen = () => {
         </View>
 
         {/* Back Button */}
-        <TouchableOpacity 
-          style={styles.backButton}
-          onPress={handleBack}
-        >
-          <FontAwesome5 name="arrow-left" size={20} color="#FFF" />
-        </TouchableOpacity>
-
+        <TouchableOpacity
+        className="absolute bottom-6 left-6 w-12 h-12 rounded-full bg-gray-500 items-center justify-center"
+        onPress={handleBack}
+      >
+        <FontAwesome5 name="arrow-left" size={20} color="#FFF" />
+      </TouchableOpacity>
     </Screen>
   );
 };
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#1a1a1a',
-  },
-  content: {
-    flex: 1,
-    backgroundColor: '#f2f2f7',
-    margin: 10,
-    borderRadius: 25,
-    position: 'relative',
-  },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    padding: 16,
-  },
-  menuButton: {
-    backgroundColor: '#333',
-    paddingVertical: 8,
-    paddingHorizontal: 16,
-    borderRadius: 20,
-  },
-  menuButtonText: {
-    color: '#fff',
-    fontWeight: '600',
-  },
-  appTitle: {
-    fontSize: 18,
-    fontWeight: 'bold',
-    color: '#000',
-  },
-  profileButton: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    overflow: 'hidden',
-  },
-  profileImage: {
-    width: '100%',
-    height: '100%',
-    borderRadius: 18,
-  },
-  clockSection: {
-    paddingHorizontal: 24,
-    paddingTop: 40,
-    alignItems: 'center',
-  },
-  statusTitle: {
-    fontSize: 20,
-    fontWeight: '600',
-    marginBottom: 24,
-    color: '#333',
-    backgroundColor: '#f9f9e0', // Light yellow background
-    paddingVertical: 10,
-    paddingHorizontal: 20,
-    borderRadius: 8,
-    overflow: 'hidden',
-    width: '100%',
-    textAlign: 'center',
-  },
-  timeRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    width: '100%',
-    marginBottom: 24,
-  },
-  timeLabel: {
-    fontSize: 16,
-    color: '#666',
-  },
-  timeDisplay: {
-    fontSize: 20,
-    fontWeight: 'bold',
-    color: '#333',
-  },
-  actionButton: {
-    paddingVertical: 16,
-    paddingHorizontal: 40,
-    borderRadius: 24,
-    marginBottom: 20,
-    width: '80%',
-    alignItems: 'center',
-  },
-  clockInButton: {
-    width: 200, // Diameter of the circle
-    height: 200, // Diameter of the circle
-    borderRadius: 100, // Half of width/height to make it a circle
-    justifyContent: 'center', // Center text inside button
-    alignItems: 'center', // Center text inside button
-    shadowColor: '#000', // Optional: Adds shadow for depth
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 4,
-    elevation: 5, // Android shadow
-    backgroundColor: '#0000FF', // Light green
-  },
-  clockOutButton: {
-    width: 200, // Diameter of the circle
-    height: 200, // Diameter of the circle
-    borderRadius: 100, // Half of width/height to make it a circle
-    justifyContent: 'center', // Center text inside button
-    alignItems: 'center', // Center text inside button
-    shadowColor: '#000', // Optional: Adds shadow for depth
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 4,
-    elevation: 5, // Android shadow
-    backgroundColor: '#f0cece', // Light red
-  },
-  actionButtonText: {
-    fontSize: 18,
-    fontWeight: '600',
-    color: '#333',
-  },
-  clockInTimestamp: {
-    fontSize: 14,
-    color: '#666',
-    marginBottom: 24,
-  },
-  markerContainer: {
-    marginVertical: 20,
-    alignItems: 'center',
-  },
-  markerCircle: {
-    width: 50,
-    height: 50,
-    borderRadius: 25,
-    backgroundColor: '#6b4c70', // Purple
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  markerText: {
-    color: '#fff',
-    fontSize: 18,
-    fontWeight: 'bold',
-  },
-  manualEntryButton: {
-    backgroundColor: '#4b5563', // Dark gray
-    paddingVertical: 14,
-    paddingHorizontal: 24,
-    borderRadius: 20,
-    marginTop: 10,
-    width: '80%',
-    alignItems: 'center',
-    shadowColor: '#000', // Optional: Adds shadow for depth
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 4,
-    elevation: 5 // Android shadow
-  },
-  manualEntryText: {
-    color: '#fff',
-    fontSize: 16,
-    fontWeight: '600',
-  },
-  editButton: {
-    backgroundColor: '#5a795b', // Green
-    paddingVertical: 14,
-    paddingHorizontal: 24,
-    borderRadius: 20,
-    shadowColor: '#000', // Optional: Adds shadow for depth
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 4,
-    marginTop: 10,
-    width: '80%',
-    alignItems: 'center',
-  },
-  editButtonText: {
-    color: '#fff',
-    fontSize: 16,
-    fontWeight: '600',
-  },
-  backButton: {
-    position: 'absolute',
-    bottom: 24,
-    left: 24,
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    backgroundColor: '#6b7280',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-});
+
 
 export default ClockInScreen;

@@ -10,7 +10,7 @@ type ScreenProps = {
 
 const Screen: React.FC<ScreenProps> = ({ children }) => {
   return (
-    <View className="screen">
+    <View className="flex-1 flex-col items-center justify-center bg-screenBg relative">
       {children}
     </View>
   );

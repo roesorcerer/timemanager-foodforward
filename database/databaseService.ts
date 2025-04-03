@@ -1,7 +1,7 @@
 import { IDatabase } from "./IDatabase";
 import { FirestoreDatabase } from "./firebaseDatabase";
 import { AsyncDatabase } from "./asyncDatabase";
-import { JsonDatabase } from "./JsonDatabase";
+
 
 class DatabaseService {
   private static instance: DatabaseService;
@@ -11,8 +11,7 @@ class DatabaseService {
   private constructor(databaseType: "firestore" | "async" | "json") {
     if (databaseType === "firestore") {
       this.database = new FirestoreDatabase();
-    } else if (databaseType === "json") {
-      this.database = new JsonDatabase();
+    
     } else {
       this.database = new AsyncDatabase();
     }

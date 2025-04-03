@@ -8,6 +8,9 @@ import { Colors, Fonts } from '../constants/Theme';
 import Screen from '../components/Screen';
 import Button from '../components/Button';
 import ManualEntryModal from '@/components/ManualEntryModal';
+import { TimeEntry } from '@/constants/types/TimeEntry';
+import uuid from 'react-native-uuid';
+import {addTimeEntry, updateClockOut} from '../database/JsonDatabase'
 
 
 const ClockInScreen = () => {
@@ -16,7 +19,7 @@ const ClockInScreen = () => {
   const [intervalId, setIntervalId] = useState<NodeJS.Timeout | null>(null);
   const [clockInTime, setClockInTime] = useState('');
   const [isModalVisible, setIsModalVisible] = useState(false);
-
+  const [currentEntryId, setCurrentEntryId] = useState<string>('');
 
 
 
@@ -42,7 +45,7 @@ const ClockInScreen = () => {
   };
 
   // Handle clock in/out
-  const handleClockAction = () => {
+  const handleClockAction = async () => {
     if (!isClockedIn) {
       // Clock In
       setIsClockedIn(true);
@@ -55,9 +58,20 @@ const ClockInScreen = () => {
         setTimer(prev => prev + 1);
       }, 1000);
       setIntervalId(id);
+
+      const newEntry: TimeEntry = {
+        id: uuid.v4() as string,
+        employeeId: 'employee123',
+        clockIn: clockInTime,
+        isClockedIn: true,
+      }
+      const db_entry = await addTimeEntry(newEntry);
+      setCurrentEntryId(db_entry.id)
+
     } else {
       // Clock Out
       setIsClockedIn(false);
+      const now = new Date();
       // Stop timer
       if (intervalId) {
         clearInterval(intervalId);
@@ -66,7 +80,8 @@ const ClockInScreen = () => {
       
       // Here you would save the clock-out data to your database
       console.log(`Clocked out. Worked for ${formatTime(timer)}`);
-      
+      const db_entry = await updateClockOut(currentEntryId, false, formatDate(now), 'taskID123')
+
       // Reset timer after saving data
       setTimeout(() => {
         setTimer(0);
@@ -92,6 +107,7 @@ const ClockInScreen = () => {
 
 
   const handleSaveManualEntry = () => {
+
   };
 
   const handleManualEntry = () => {

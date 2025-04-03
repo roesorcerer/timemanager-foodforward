@@ -10,6 +10,7 @@ import Button from '../components/Button';
 import ManualEntryModal from '@/screens/ManualEntryModal';
 import { TimeEntry } from '@/constants/types/TimeEntry';
 import { uuid } from 'expo-modules-core';
+import { postTimeEntry } from '@/database/NewJsonDatabase';
 
 
 
@@ -52,15 +53,7 @@ const ClockInScreen = () => {
       const now = new Date();
       setClockInTime(formatDate(now));
 
-      fetch('http://localhost:3000/time/log', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          userId: 1, 
-          type: 'clock-in',
-          timestamp: now.toISOString(),
-        }),
-      }).then(res => res.json()).then(console.log).catch(console.error);
+
 
       // Start timer
       const id = setInterval(() => {
@@ -68,12 +61,9 @@ const ClockInScreen = () => {
       }, 1000);
       setIntervalId(id);
 
-      const newEntry: TimeEntry = {
-        id: uuid.v4() as string,
-        employeeId: 'employee123',
-        clockIn: clockInTime,
-        isClockedIn: true,
-      }
+
+      let curId = await postTimeEntry(clockInTime, true);
+      setCurrentEntryId(curId);
       //const db_entry = await addTimeEntry(newEntry);
       //setCurrentEntryId(db_entry.id)
 

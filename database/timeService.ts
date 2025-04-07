@@ -18,7 +18,7 @@ export const clockIn = async (clockInTime: string) => {
           userId: e_id, 
           clockInTime: clockInTime,
           isClockedIn: true,
-          clockOut: null,
+          clockOutTime: null,
           hours_worked: null
         }),
       }).then(res => res.json()).then(data => {
@@ -36,9 +36,8 @@ export const clockIn = async (clockInTime: string) => {
 
 export const clockOut = async(entryId: string, clockOutTime: string, duration: number) => {
 
-
   if (!clockOutTime || clockOutTime.trim() === '') {
-    console.log("missing entry id to update");
+    console.log("missing clock out time to update");
   }
   if (!entryId || entryId.trim() === '') {
     console.log("missing entry id to update");
@@ -68,6 +67,62 @@ export const clockOut = async(entryId: string, clockOutTime: string, duration: n
   }).catch(console.error);
 
 };
+
+export const manualEntry = async(clockInTime: Date, clockOutTime: Date, selectedDate: Date) => {
+
+  if (!clockOutTime) {
+    console.log("missing clock in time to update");
+  }
+  if (!clockInTime) {
+    console.log("missing clock in time to update");
+  }
+  if (!selectedDate) {
+    console.log("missing selected date");
+  }
+
+  let duration = clockOutTime.getTime() - clockInTime.getTime();
+  const duration_hours = Math.floor(duration / 3600000);
+
+  clockInTime.setFullYear(selectedDate.getFullYear(), selectedDate.getMonth(), selectedDate.getDate());
+  clockOutTime.setFullYear(selectedDate.getFullYear(), selectedDate.getMonth(), selectedDate.getDate());
+
+  await fetch('http://localhost:3000/time/createtime', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      userId: e_id, 
+      clockInTime: formatDate(clockInTime),
+      isClockedIn: false,
+      clockOutTime: formatDate(clockOutTime),
+      hours_worked: duration_hours
+    }),
+  }).then(res => res.json()).then(data => {
+    console.log('Received from server:', data);
+    if (data?.entry?.shiftId) {
+
+    } else {
+      console.error('No shiftId returned from server', data);
+    }
+  }).catch(console.error);
+
+
+}
+
+
+
+
+ // Format date for clock-in timestamp
+ const formatDate = (date: Date) => {
+  return date.toLocaleString('en-US', {
+    month: '2-digit',
+    day: '2-digit',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: true
+  });
+};
+
 
 // Update clock-out time for an entry
 // This logic is straight from chatGPT and needs to be updated 

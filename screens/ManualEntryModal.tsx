@@ -7,7 +7,8 @@ import 'react-datepicker/dist/react-datepicker.css';  // date picker styles
 interface ManualEntryModalProps {
   visible: boolean;
   onClose: () => void;
-  onSave: (clockIn: Date, clockOut: Date) => void;
+  onSave: (clockIn: Date, clockOut: Date, selectedDate: Date) => void;
+   
 }
 
 const ManualEntryModal: React.FC<ManualEntryModalProps> = ({ visible, onClose, onSave }) => {
@@ -28,9 +29,10 @@ const ManualEntryModal: React.FC<ManualEntryModalProps> = ({ visible, onClose, o
   };
 
   const handleSave = () => {
-    if (clockInTime && clockOutTime) {
-      onSave(clockInTime, clockOutTime);
+    if (clockInTime && clockOutTime && selectedDate) {
+      onSave(clockInTime, clockOutTime, selectedDate);
     } else {
+      console.log("missing fields for manual entry");
         // handle empty fields
     }
   };

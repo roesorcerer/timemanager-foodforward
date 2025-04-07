@@ -10,7 +10,7 @@ import Button from '../components/Button';
 import ManualEntryModal from '@/screens/ManualEntryModal';
 import { TimeEntry } from '@/constants/types/TimeEntry';
 import { uuid } from 'expo-modules-core';
-import { clockIn, clockOut } from '@/database/timeService';
+import { clockIn, clockOut, manualEntry } from '@/database/timeService';
 
 
 
@@ -53,20 +53,15 @@ const ClockInScreen = () => {
       const now = new Date();
       setClockInTime(formatDate(now));
 
-
-
       // Start timer
       const id = setInterval(() => {
         setTimer(prev => prev + 1);
       }, 1000);
       setIntervalId(id);
 
-
-
+      //send to database
       let curId = await clockIn(clockInTime);
       setCurrentEntryId(curId);
-      //const db_entry = await addTimeEntry(newEntry);
-      //setCurrentEntryId(db_entry.id)
 
     } else {
       // Clock Out
@@ -81,9 +76,9 @@ const ClockInScreen = () => {
       // Here you would save the clock-out data to your database
       console.log(`Clocked out. Worked for ${formatTime(timer)}`);
       
+      //update clockin entry
       const duration = timer; // seconds
       clockOut(currentEntryId, formatDate(now), duration);
-      
       
       // Reset timer after saving data
       setTimeout(() => {
@@ -113,8 +108,8 @@ const ClockInScreen = () => {
   };
 
 
-  const handleSaveManualEntry = () => {
-
+  const handleSaveManualEntry = async(clockIn: Date, clockOut: Date, selectedDate: Date) => {
+    await manualEntry(clockIn,clockOut,selectedDate);
   };
 
   const handleManualEntry = () => {

@@ -230,5 +230,45 @@
     "clockOut": "04/07/2025, 12:30 PM",
     "hours_worked": null,
     "hoursWorked": 0.0019444444444444444
+  },
+  {
+    "shiftId": "7083b6f0-50e3-414e-b6ac-3379961ab552",
+    "userId": "employee123",
+    "clockIn": "2025-04-07T18:45:00.181Z",
+    "isClockedIn": false,
+    "clockOut": "2025-04-07T19:45:00.217Z",
+    "hours_worked": 1
+  },
+  {
+    "shiftId": "ee8fb572-3c6f-45f1-a59c-5e247c2a566e",
+    "userId": "employee123",
+    "clockIn": "04/07/2025, 01:45 PM",
+    "isClockedIn": false,
+    "clockOut": "04/07/2025, 02:45 PM",
+    "hours_worked": 1
+  },
+  {
+    "shiftId": "13788854-123e-46f3-b743-2c5db2e459eb",
+    "userId": "employee123",
+    "clockIn": "04/07/2025, 01:45 PM",
+    "isClockedIn": false,
+    "clockOut": "04/07/2025, 02:45 PM",
+    "hours_worked": 0
+  },
+  {
+    "shiftId": "7375cf75-e938-4d75-bbf6-30e6d3c013c0",
+    "userId": "employee123",
+    "clockIn": "04/10/2025, 01:45 PM",
+    "isClockedIn": false,
+    "clockOut": "04/10/2025, 02:45 PM",
+    "hours_worked": 0
+  },
+  {
+    "shiftId": "db4313ba-daee-4972-a48e-dc80a427d89e",
+    "userId": "employee123",
+    "clockIn": "04/24/2025, 01:45 PM",
+    "isClockedIn": false,
+    "clockOut": "04/24/2025, 02:45 PM",
+    "hours_worked": 0
   }
 ]

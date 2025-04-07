@@ -1,4 +1,3 @@
-// routes/time.js
 const express = require('express');
 const router = express.Router();
 const { v4: uuidv4 } = require('uuid');
@@ -59,15 +58,45 @@ const loadEntries = () => {
     if(!userId || !shiftId) {
       return res.status(400).json({ error: 'Missing required get fields' });
     }
+    else if (type === 'manual-entry') {
+      // Handle manual entry
+      if (!clockIn || !clockOut || !duration) {
+        return res.status(400).json({ error: 'Manual entries require clockIn, clockOut, and duration' });
+      }
+  
+      const newManualEntry = {
+        shiftId: uuidv4(),
+        userId,
+        type: 'manual-entry',
+        timestamp,
+        clockIn,
+        clockOut,
+        duration,
+        taskId: taskId || null,
+        description: description || ''
+      };
+  
+      entries.push(newManualEntry);
+      saveEntries(entries);
+  
+      return res.status(201).json({ message: 'Manual entry saved', entry: newManualEntry });
+    }
+  
+   
+    return res.status(400).json({ error: 'Invalid type' });
 
-    const entries = loadEntries();
+  
+    /**
+     * const entries = loadEntries();
     const timeEntry = [...entries].reverse().find(
       e => e.userId === userId && e.shiftId === shiftId
     );
 
     return res.json({ timeEntry });
-
-  });
+     */
+   
+   
+    
 
   router.put('/updatetime', (req, res) => {
     const { shiftId, userId, clockInTime, isClockedIn, clockOutTime, hours_worked} = req.body;
@@ -127,7 +156,12 @@ router.get('/get_time', (req, res) => {
     return res.json({ entries });
   });
 
-
+  router.get('/entries/user/:userId', (req, res) => {
+    const userId = parseInt(req.params.userId);
+    const entries = loadEntries();
+    const userEntries = entries.filter(entry => entry.userId === userId);
+    return res.json({ entries: userEntries });
+  });
 
 router.get('/101', (req, res) => {
     res.send('this is time 101 route');// this gets executed when user visit http://localhost:3000/time/101
@@ -137,5 +171,5 @@ router.get('/102', (req, res) => {
     res.send('this is time 102 route');// this gets executed when user visit http://localhost:3000/time/102
 });
 
-// export the router module so that server.js file can use it
+
 module.exports = router;

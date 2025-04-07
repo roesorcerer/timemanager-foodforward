@@ -57,29 +57,33 @@
     "shiftId": "5d7812cc-e069-440d-9801-a31eea3e3c7a",
     "userId": 1,
     "clockIn": "2025-04-03T04:40:42.583Z",
-    "clockOut": null,
-    "duration": null
+    "clockOut": "2025-04-05T21:15:56.138Z",
+    "duration": 232513,
+    "type": "clock-out"
   },
   {
     "shiftId": "e63487a5-bfbe-4908-8384-3ab60c9a835b",
     "userId": 1,
     "clockIn": "2025-04-03T04:40:47.235Z",
-    "clockOut": null,
-    "duration": null
+    "clockOut": "2025-04-05T21:15:55.474Z",
+    "duration": 232512,
+    "type": "clock-out"
   },
   {
     "shiftId": "bbebe7f4-cf73-4146-a5f2-e4c7ecefdcb9",
     "userId": 1,
     "clockIn": "2025-04-03T04:40:56.423Z",
-    "clockOut": null,
-    "duration": null
+    "clockOut": "2025-04-05T21:15:54.802Z",
+    "duration": 232512,
+    "type": "clock-out"
   },
   {
     "shiftId": "a817cc09-b0db-44ad-a157-c5bb84c9e15e",
     "userId": 1,
     "clockIn": "2025-04-03T04:41:00.768Z",
-    "clockOut": null,
-    "duration": null
+    "clockOut": "2025-04-05T21:15:50.557Z",
+    "duration": 232507,
+    "type": "clock-out"
   },
   {
     "shiftId": "18350a78-af0e-4a4b-9f8e-75b65ddf20ba",

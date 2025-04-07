@@ -1,4 +1,4 @@
-// screens/ClockInScreen.tsx
+
 import React, { useState, useEffect } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, 
          Image, SafeAreaView, Pressable} from 'react-native';
@@ -8,15 +8,15 @@ import { Colors, Fonts } from '../constants/Theme';
 import Screen from '../components/Screen';
 import Button from '../components/Button';
 import ManualEntryModal from '@/screens/ManualEntryModal';
-import { TimeEntry } from '@/constants/types/TimeEntry';
 import { uuid } from 'expo-modules-core';
 import { clockIn, clockOut, manualEntry } from '@/database/timeService';
 
+import { TimeEntry } from '../models/TimeEntry';
 
 
 const ClockInScreen = () => {
   const [isClockedIn, setIsClockedIn] = useState(false);
-  const [timer, setTimer] = useState(0); // Time in seconds
+  const [timer, setTimer] = useState(0);
   const [intervalId, setIntervalId] = useState<NodeJS.Timeout | null>(null);
   const [clockInTime, setClockInTime] = useState('');
   const [isModalVisible, setIsModalVisible] = useState(false);
@@ -24,7 +24,7 @@ const ClockInScreen = () => {
 
 
 
-  // Format time as HH:MM:SS
+
   const formatTime = (timeInSeconds: number) => {
     const hours = Math.floor(timeInSeconds / 3600);
     const minutes = Math.floor((timeInSeconds % 3600) / 60);
@@ -33,7 +33,7 @@ const ClockInScreen = () => {
     return `${hours.toString().padStart(2, '0')}:${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
   };
 
-  // Format date for clock-in timestamp
+ 
   const formatDate = (date: Date) => {
     return date.toLocaleString('en-US', {
       month: '2-digit',
@@ -45,12 +45,12 @@ const ClockInScreen = () => {
     });
   };
 
-  // Handle clock in/out
+
   const handleClockAction = async () => {
+    const now = new Date();
     if (!isClockedIn) {
-      // Clock In
+    
       setIsClockedIn(true);
-      const now = new Date();
       setClockInTime(formatDate(now));
 
       // Start timer
@@ -64,16 +64,15 @@ const ClockInScreen = () => {
       setCurrentEntryId(curId);
 
     } else {
-      // Clock Out
+   
       setIsClockedIn(false);
-      const now = new Date();
       // Stop timer
       if (intervalId) {
         clearInterval(intervalId);
         setIntervalId(null);
       }
       
-      // Here you would save the clock-out data to your database
+      
       console.log(`Clocked out. Worked for ${formatTime(timer)}`);
       
       //update clockin entry
@@ -87,7 +86,7 @@ const ClockInScreen = () => {
     }
   };
 
-  // Clean up interval on component unmount
+
   useEffect(() => {
     return () => {
       if (intervalId) {
@@ -96,14 +95,10 @@ const ClockInScreen = () => {
     };
   }, [intervalId]);
 
-  //const handleManualEntry = () => {
-    // Navigate to welcome screen for now 
- //   router.push('/');
- // };
 
 
   const handleBack = () => {
-    // Navigate back to home screen 
+
     router.push('/home');
   };
 
@@ -117,65 +112,41 @@ const ClockInScreen = () => {
   };
 
 
-  return (
-    
-    <Screen >
-        <Text className='text-4xl font-bold text-center text-titlePrimary pt-6 absolute top-0  -translate-x-1/2n'>✍️Log Your Hours Worked</Text>        
+  return (   
+    <>
 
+      <Text className='text-2xl font-semibold mb-6 text-gray-800 bg-[#f9f9e0] py-2.5 px-5 rounded-lg w-full text-center'>
+        {isClockedIn ? 'You are Clocked In' : 'Clock in to Start Shift'}
+      </Text>
 
-        {/* Clock Section */}
-        <View className="px-6 pt-10 items-center">
-          <Text className='text-2xl font-semibold mb-6 text-gray-800 bg-[#f9f9e0] py-2.5 px-5 rounded-lg w-full text-center'>
-            {isClockedIn ? 'You are Clocked In' : 'Clock in to Start Shift'}
-          </Text>
-          
-          <View className='px-6 pt-10 items-center'>
-            <Text className='text-2xl font-semibold mb-6 text-gray-800 bg-[#e0f9e7] py-2.5 px-5 rounded-lg w-full text-center'>Time Worked Today:</Text>
-            <Text className='text-xl font-bold text-gray-800 py-3'>{formatTime(timer)}</Text>
-          </View>
+      <View className='px-6 pt-10 items-center'>
+        <Text className='text-2xl font-semibold mb-6 text-gray-800 bg-[#e0f9e7] py-2.5 px-5 rounded-lg w-full text-center'>Time Worked Today:</Text>
+        <Text className='text-xl font-bold text-gray-800 py-3'>{formatTime(timer)}</Text>
+      </View>
 
-          {/**Button for clock in and out with styles */}
-          <Pressable
-              className={isClockedIn
-                ? 'w-[200px] h-[200px] rounded-full items-center justify-center bg-red-200 shadow-lg'
-                : 'w-[200px] h-[200px] rounded-full items-center justify-center bg-blue-600 shadow-lg'}
-              onPress={handleClockAction}
-            >
-              <Text className="text-white text-xl font-bold">
-                {isClockedIn ? 'Clock Out' : 'Clock In'}
-              </Text>
-            </Pressable>
-          
-          {isClockedIn && (
-            <Text className='text-sm text-gray-600 mt-4'>
-              Clock in at: {clockInTime.toString()}
-            </Text>
-          )}
-          
-          <Pressable
-          className="bg-[#4b5563] py-3.5 px-6 rounded-2xl mt-6 w-[80%] items-center shadow-md"
-          onPress={handleManualEntry}
-        >
-          <Text className="text-white text-base font-semibold">Manual Time Entry</Text>
-        </Pressable>
-
-          {/* Manual Entry Modal */}
-          <ManualEntryModal
-            visible={isModalVisible}
-            onClose={() => setIsModalVisible(false)}
-            onSave={handleSaveManualEntry}
-          />
-         
-        </View>
-
-        {/* Back Button */}
-        <TouchableOpacity
-        className="absolute bottom-6 left-6 w-12 h-12 rounded-full bg-gray-500 items-center justify-center"
-        onPress={handleBack}
+      {/**Button for clock in and out with styles */}
+      <Pressable
+        className={isClockedIn
+          ? 'w-[200px] h-[200px] rounded-full items-center justify-center bg-red-200 shadow-lg'
+          : 'w-[200px] h-[200px] rounded-full items-center justify-center bg-blue-600 shadow-lg'}
+        onPress={handleClockAction}
       >
-        <FontAwesome5 name="arrow-left" size={20} color="#FFF" />
-      </TouchableOpacity>
-    </Screen>
+        <Text className="text-white text-xl font-bold">
+          {isClockedIn ? 'Clock Out' : 'Clock In'}
+        </Text>
+      </Pressable>
+
+      {isClockedIn && (
+        <Text className='text-sm text-gray-600 mt-4'>
+          Clock in at: {clockInTime.toString()}
+        </Text>
+      )}
+
+    </>
+
+    
+
+    
   );
 };
 

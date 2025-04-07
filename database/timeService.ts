@@ -1,66 +1,79 @@
-import * as FileSystem from 'expo-file-system';
-import { Platform } from 'react-native';
-import { TimeEntry } from '@/constants/types/TimeEntry';
-import { uuid } from 'expo-modules-core';
-
 const e_id = "employee123" // get this elsewhere
 
 
 // Add new time entry
 // Prolly need some null/empty string checks
-export const clockIn = async (_clockInTime: string) => {
+export const clockIn = async (clockInTime: string) => {
 
   let entryID = '';
 
-  if (!_clockInTime ) {
+  if (!clockInTime || clockInTime.trim() === '') {
     console.log("missing clock-in time to clock-in");
   }
 
-  await fetch('http://localhost:3000/time/post_time', {
+  await fetch('http://localhost:3000/time/createtime', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          userId: 123, 
-          clockIn: _clockInTime,
+          userId: e_id, 
+          clockInTime: clockInTime,
+          isClockedIn: true,
+          clockOut: null,
+          hours_worked: null
         }),
       }).then(res => res.json()).then(data => {
-        entryID = data.id
+        console.log('Received from server:', data);
+        if (data?.entry?.shiftId) {
+          entryID = data.entry.shiftId;
+        } else {
+          console.error('No shiftId returned from server', data);
+        }
       }).catch(console.error);
 
 
     return entryID;
 };
 
-export const clockOut = async(entryId: string, clockOutTime: string, clockInTime: Date) => {
-
-  const differenceInMs = (new Date(clockOutTime).getTime()) 
-                       - (new Date(clockInTime).getTime()); // Difference in milliseconds
-  const hoursWorked = differenceInMs / (1000 * 60 * 60); // Convert to hours
+export const clockOut = async(entryId: string, clockOutTime: string, duration: number) => {
 
 
+  if (!clockOutTime || clockOutTime.trim() === '') {
+    console.log("missing entry id to update");
+  }
+  if (!entryId || entryId.trim() === '') {
+    console.log("missing entry id to update");
+  }
+  if(duration < 0 ) {
+    console.log("bad duration: value is less than 0")
+  }
 
-  await fetch('http://localhost:3000/time/update_time', {
+  // duration is in seconds - so seconds to hours
+  let duration_hours = duration/60/60;
+
+
+  await fetch('http://localhost:3000/time/updatetime', {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
-      _shiftId: entryId,
+      shiftId: entryId,
       userId: e_id, 
-      _clockOutTime: clockOutTime,
-      _isClockedIn: false,
-      _hours_worked: hoursWorked
+      clockInTime: null,
+      isClockedIn: false,
+      clockOutTime: clockOutTime,
+      hours_worked: duration_hours,
+
     }),
   }).then(res => res.json()).then(data => {
 
   }).catch(console.error);
 
-
-
-  
 };
 
 // Update clock-out time for an entry
 // This logic is straight from chatGPT and needs to be updated 
-export const updateTimeEntry = async (id: string, _isClockedIn: boolean, _clockOut: string, _taskId: string) => {
+/**
+ * 
+ * export const updateTimeEntry = async (id: string, _isClockedIn: boolean, _clockOut: string, _taskId: string) => {
     let entries = await readDatabase();
     entries = entries.map(entry => 
     entry.id === id ? { ...entry, isClockedIn: _isClockedIn, clockout: _clockOut, taskId: _taskId } : entry
@@ -74,3 +87,7 @@ export const deleteEntry = async (id: string) => {
     entries = entries.filter(entry => entry.id !== id);
     await writeDatabase(entries);
 };
+ * 
+ * 
+ */
+

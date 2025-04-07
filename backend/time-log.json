@@ -98,5 +98,137 @@
     "clockIn": "2025-04-03T04:45:18.592Z",
     "clockOut": "2025-04-03T04:45:38.252Z",
     "duration": 19
+  },
+  {
+    "shiftId": "e20ab181-8d0c-4fd7-9689-c3a25dc5bf5a",
+    "userId": 123,
+    "clockIn": "04/07/2025, 12:02 PM",
+    "isClockedIn": true,
+    "clockOut": null,
+    "hours_worked": null
+  },
+  {
+    "shiftId": "a52d084f-2d9c-4e9a-b375-3505ca64bc0d",
+    "userId": 123,
+    "clockIn": "04/07/2025, 12:04 PM",
+    "isClockedIn": true,
+    "clockOut": null,
+    "hours_worked": null
+  },
+  {
+    "shiftId": "8882480a-7300-4ca3-b490-5fecf0a61fa5",
+    "userId": 123,
+    "clockIn": "04/07/2025, 12:04 PM",
+    "isClockedIn": true,
+    "clockOut": null,
+    "hours_worked": null
+  },
+  {
+    "shiftId": "a32bd483-006d-4e3c-b9b1-17d2917b7816",
+    "userId": 123,
+    "clockIn": "04/07/2025, 12:15 PM",
+    "isClockedIn": true,
+    "clockOut": null,
+    "hours_worked": null
+  },
+  {
+    "shiftId": "363dae95-a50a-4664-80df-8ddb7c8a5fbf",
+    "userId": 123,
+    "clockIn": "04/07/2025, 12:16 PM",
+    "isClockedIn": true,
+    "clockOut": null,
+    "hours_worked": null
+  },
+  {
+    "shiftId": "bd209da0-f8f6-47a5-b7f8-2c478bae0503",
+    "userId": 123,
+    "clockIn": "04/07/2025, 12:19 PM",
+    "isClockedIn": true,
+    "clockOut": null,
+    "hours_worked": null
+  },
+  {
+    "shiftId": "5a60a30a-31c4-4097-bbae-3611063b68ad",
+    "userId": 123,
+    "clockIn": "04/07/2025, 12:19 PM",
+    "isClockedIn": true,
+    "clockOut": null,
+    "hours_worked": null
+  },
+  {
+    "shiftId": "398f10a4-9466-467d-bc8e-12d2b2ae36fd",
+    "userId": 123,
+    "clockIn": "04/07/2025, 12:19 PM",
+    "isClockedIn": true,
+    "clockOut": null,
+    "hours_worked": null
+  },
+  {
+    "shiftId": "63a05121-9e12-46d9-9588-cf100a144660",
+    "userId": 123,
+    "clockIn": "04/07/2025, 12:22 PM",
+    "isClockedIn": true,
+    "clockOut": null,
+    "hours_worked": null
+  },
+  {
+    "shiftId": "a62c778f-099b-432d-bec5-deb1b591f6ee",
+    "userId": "employee123",
+    "clockIn": "04/07/2025, 12:23 PM",
+    "isClockedIn": false,
+    "clockOut": "04/07/2025, 12:26 PM",
+    "hours_worked": null,
+    "hoursWorked": 1
+  },
+  {
+    "shiftId": "46125d06-183e-4be4-9743-250c9029e714",
+    "userId": "employee123",
+    "clockIn": "04/07/2025, 12:26 PM",
+    "isClockedIn": false,
+    "clockOut": "04/07/2025, 12:26 PM",
+    "hours_worked": null,
+    "hoursWorked": 12
+  },
+  {
+    "shiftId": "35c0e75d-fae2-4037-a8f6-9d26efff798e",
+    "userId": "employee123",
+    "clockIn": "04/07/2025, 12:26 PM",
+    "isClockedIn": false,
+    "clockOut": "04/07/2025, 12:28 PM",
+    "hours_worked": null
+  },
+  {
+    "shiftId": "c13caaed-8477-47aa-8a49-743415fa2207",
+    "userId": "employee123",
+    "clockIn": "04/07/2025, 12:27 PM",
+    "isClockedIn": false,
+    "clockOut": "04/07/2025, 12:28 PM",
+    "hours_worked": null
+  },
+  {
+    "shiftId": "647086af-05d0-4fa1-a4fe-489529614220",
+    "userId": "employee123",
+    "clockIn": "04/07/2025, 12:28 PM",
+    "isClockedIn": false,
+    "clockOut": "04/07/2025, 12:29 PM",
+    "hours_worked": null
+  },
+  {
+    "shiftId": "cb864e63-ce83-4709-ba92-239a635e8173",
+    "userId": "employee123",
+    "clockIn": "04/07/2025, 12:29 PM",
+    "isClockedIn": false,
+    "clockOut": "04/07/2025, 12:30 PM",
+    "hours_worked": null,
+    "hoursWorked": 4
+  },
+  {
+    "shiftId": "73a7880b-ed35-43e4-a0a0-5b20a46185c4",
+    "userId": "employee123",
+    "clockIn": "04/07/2025, 12:30 PM",
+    "isClockedIn": false,
+    "clockOut": "04/07/2025, 12:30 PM",
+    "hours_worked": null,
+    "hoursWorked": 0.0019444444444444444
   }
 ]

@@ -10,7 +10,7 @@ import Button from '../components/Button';
 import ManualEntryModal from '@/screens/ManualEntryModal';
 import { TimeEntry } from '@/constants/types/TimeEntry';
 import { uuid } from 'expo-modules-core';
-import { postTimeEntry } from '@/database/NewJsonDatabase';
+import { clockIn, clockOut } from '@/database/timeService';
 
 
 
@@ -62,7 +62,8 @@ const ClockInScreen = () => {
       setIntervalId(id);
 
 
-      let curId = await postTimeEntry(clockInTime, true);
+
+      let curId = await clockIn(clockInTime);
       setCurrentEntryId(curId);
       //const db_entry = await addTimeEntry(newEntry);
       //setCurrentEntryId(db_entry.id)
@@ -81,21 +82,8 @@ const ClockInScreen = () => {
       console.log(`Clocked out. Worked for ${formatTime(timer)}`);
       
       const duration = timer; // seconds
-
-      /**
-       * fetch('http://localhost:3000/time/log', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          userId: 1, // Replace with actual user ID
-          type: 'clock-out',
-          timestamp: now.toISOString(),
-          duration: duration,
-        }),
-      }).then(res => res.json()).then(console.log).catch(console.error);
-
-
-       */
+      clockOut(currentEntryId, formatDate(now), duration);
+      
       
       // Reset timer after saving data
       setTimeout(() => {

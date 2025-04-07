@@ -1,14 +1,17 @@
 // screens/PendingShiftsScreen.tsx
-import {View, Text, StyleSheet, TouchableOpacity, Image, SafeAreaView, ScrollView} from 'react-native';
+import {View, Text, StyleSheet, TouchableOpacity, Image, SafeAreaView, ScrollView, Pressable} from 'react-native';
 import React, { useState, useEffect } from 'react';
 import Screen from '../components/Screen';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { FontAwesome5 } from '@expo/vector-icons';
 import { Colors, GlobalStyles, Fonts } from '../constants/Theme';
+import ApproveShiftModal from './ApproveShiftModal';
+import RejectShiftModal from './RejectShiftModal';
 
 import mockData from '../json(manager)/data.json';
 
 const shifts_async = 'shifts_data';
+
 
 //Strict type sctruture for data
 interface Shift {
@@ -19,10 +22,46 @@ interface Shift {
   tasks: number[];
   description: string;
   status: string;
-}
+}  
+
+//Calculation for the amount of hours worked during the specific shift
+const calculateShiftHours = (clockIn: string, clockOut: string) => {
+  const start = new Date(clockIn);
+  const end = new Date(clockOut);
+  const diffMs = end.getTime() - start.getTime();
+  return Math.round(diffMs / 3600000);
+};
 
 const PendingShiftsScreen = () => {
+  const [actionType, setActionType] = useState('approve');
+  const [isModalVisible, setIsModalVisible] = useState(false);
   const [pendingShifts, setPendingShifts] = useState<Shift[]>([]);
+  
+
+  
+  //Variable that stores the selected shift
+  const [selectedShift, setSelectedShift] = useState<Shift | null>(null);
+
+  // Varibale that controls visibility of the Accept Modal
+  const [isAcceptModalVisible, setIsAcceptModalVisible] = useState(false);
+
+   // Varibale that controls visibility of the Reject Modal
+   const [isRejectModalVisible, setIsRejectModalVisible] = useState(false);
+
+  // Handle shift acceptance
+  const handleAcceptShift = (shift: Shift) => {
+    setSelectedShift(shift); // Store the shift data of the shift that the manager is trying to approve
+    setIsAcceptModalVisible(true); // Open the AcceptShiftModal
+  };
+
+
+  // Handle shift rejection
+  const handleRejectShift = (shift: Shift) => {
+    setSelectedShift(shift); // Store the shift data of the shift that the manager is trying to approve
+    setIsRejectModalVisible(true); // Open the RejectShiftModal
+  };
+
+  
 
   // Load data into AsyncStorage on app startup 
   useEffect(() => {
@@ -75,16 +114,29 @@ const PendingShiftsScreen = () => {
           
             {/* Approve and Reject Buttons */}
             <View style={styles.buttonRow}>
-              <TouchableOpacity style={styles.approveButton}>
+              {/* Approve button that triggers the handleAcceptShift function */}
+              <TouchableOpacity style={styles.approveButton} onPress={() => handleAcceptShift(shift)}>
                 <Text style={styles.buttonText}>Approve</Text>
               </TouchableOpacity>
-              <TouchableOpacity style={styles.rejectButton}>
+              {/* Reject button that triggers the handleRejectShift function */}
+              <TouchableOpacity style={styles.rejectButton} onPress={() => handleRejectShift(shift)}>
                 <Text style={styles.buttonText}>Reject</Text>
               </TouchableOpacity>
             </View>
           
             {/* Shift Details */}
             <View style={styles.detailsContainer}>
+
+              <View style={styles.detailRow}>
+                <FontAwesome5 name="calendar" size={12} color="#030303" />
+                <Text style={styles.detailText}>
+                {new Date(shift.clock_out_time).toLocaleDateString('en-US', { 
+                  month: 'long', 
+                  day: 'numeric', 
+                  year: 'numeric' 
+                })}
+              </Text>
+            </View>
               <View style={styles.detailRow}>
                 <FontAwesome5 name="clock" size={13} color="#030303" />
                 <Text style={styles.detailText}>
@@ -99,6 +151,7 @@ const PendingShiftsScreen = () => {
                     minute: '2-digit',
                     timeZone: 'UTC'
                   })}
+                  {` (${calculateShiftHours(shift.clock_in_time, shift.clock_out_time)} hr)`}
                 </Text>
               </View>
           
@@ -117,6 +170,42 @@ const PendingShiftsScreen = () => {
         })}
       </View>
       </ScrollView>
+
+      {/* Display the Approve Screen*/}
+      {selectedShift && (
+        <ApproveShiftModal
+          visible={isAcceptModalVisible} // Modal Visibility
+          onClose={() => setIsAcceptModalVisible(false)} // Function to close the modal
+          employeeName={mockData.employees.find(employee => employee.id == selectedShift.employee_id)?.name || 'Unknown'} // Get the employee name
+          shiftDetails={{ // Shift details whcih will be displayed in the accept modal
+            clockInTime: new Date(selectedShift.clock_in_time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', timeZone: 'UTC' }),
+            clockOutTime: new Date(selectedShift.clock_out_time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', timeZone: 'UTC' }),
+            clockOutDate: new Date(selectedShift.clock_out_time).toLocaleDateString('en-US', {month: 'long', day: 'numeric', 
+              year: 'numeric' 
+            }),
+            tasks: selectedShift.tasks.map(taskId => mockData.tasks.find(task => task.id == taskId)?.name).join(', ') || '',
+            description: selectedShift.description || '',
+          }}
+        />
+      )}
+
+        {/* Display the Reject Screen*/}
+        {selectedShift && (
+      <RejectShiftModal
+        visible={isRejectModalVisible} // Modal Visibility
+        onClose={() => setIsRejectModalVisible(false)} // Function to close the modal
+        employeeName={mockData.employees.find(employee => employee.id == selectedShift.employee_id)?.name || 'Unknown'} // Get the employee name
+        shiftDetails={{ // Shift details whcih will be displayed in the accept modal
+          clockInTime: new Date(selectedShift.clock_in_time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', timeZone: 'UTC' }),
+          clockOutTime: new Date(selectedShift.clock_out_time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', timeZone: 'UTC' }),
+          clockOutDate: new Date(selectedShift.clock_out_time).toLocaleDateString('en-US', {month: 'long', day: 'numeric', 
+            year: 'numeric' 
+          }),
+          tasks: selectedShift.tasks.map(taskId => mockData.tasks.find(task => task.id == taskId)?.name).join(', ') || '',
+          description: selectedShift.description || '',
+        }}
+      />
+    )}
     </Screen>
   );
 };

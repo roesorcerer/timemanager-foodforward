@@ -24,8 +24,13 @@ const loadEntries = () => {
     fs.writeFileSync(logFile, JSON.stringify(entries, null, 2));
   };
 
-
-
+  router.get('/entries/user/:userId', (req, res) => {
+    const userId = req.params.userId; // keep it as a string!
+    const entries = loadEntries();
+    const userEntries = entries.filter(entry => entry.userId === userId);
+    return res.json({ entries: userEntries });
+  });
+ 
   router.post('/log', (req, res) => {
     const { userId, type, timestamp, duration, taskId, description, clockIn, clockOut } = req.body;
   

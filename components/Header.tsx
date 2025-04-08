@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Modal,
   View,
@@ -6,51 +6,74 @@ import {
   TouchableOpacity,
   Image,
   Pressable,
+  Platform,
+  StatusBar,
+  SafeAreaView,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 
 import woman from '../assets/images/woman.png';
 
-type HeaderProps = {
-  userName?: string;
-  profilePicUrl?: string;
+
+type UserData = {
+  name: string;
+  profilePic: string;
 };
 
-export default function CustomHeaderLeft({ userName, profilePicUrl }: HeaderProps) {
+export default function CustomHeaderLeft() {
   const router = useRouter();
   const [menuVisible, setMenuVisible] = useState(false);
-  
-  const toggleMenu = () => {
-    setMenuVisible(!menuVisible);
-  };
+  const [user, setUser] = useState<UserData | null>(null);
+
+  const toggleMenu = () => setMenuVisible(prev => !prev);
+
+  useEffect(() => {
+    fetch('http://10.41.25.237:3000/users/')
+      .then(res => res.json())
+      .then(data => {
+        if (data.users && data.users.length > 0) {
+          setUser(data.users[0]);
+        }
+      })
+      .catch(err => console.error('Header user fetch error:', err));
+  }, []);
 
   return (
     <>
       {/* HEADER BAR */}
-      <View className="flex-row items-center justify-between bg-blue-600 px-4 h-16">
-        
-        {/* LEFT: Menu Button */}
-        <TouchableOpacity onPress={toggleMenu} className="p-2">
-          <Ionicons name="menu" size={24} color="#fff" />
-        </TouchableOpacity>
+      <SafeAreaView
+        style={{
+          backgroundColor: '#2563eb',
+          paddingTop: Platform.OS === 'android' ? StatusBar.currentHeight : 0,
+        }}
+      >
+        <View className="flex-row items-center justify-between px-4 h-16">
+          {/* LEFT: Menu Button */}
+          <TouchableOpacity onPress={toggleMenu} className="p-2">
+            <Ionicons name="menu" size={24} color="#fff" />
+          </TouchableOpacity>
 
-        {/* CENTER: "Welcome {userName}" */}
-        <Text className="flex-1 text-center text-white font-bold text-lg">
-          Welcome {userName ?? 'User'}
-        </Text>
-        <TouchableOpacity className="p-2">
-        <View className="w-8 h-8 rounded-full overflow-hidden bg-white">
-        {/* RIGHT: Profile Picture */}        
-          <Image
-            source={profilePicUrl ? { uri: profilePicUrl } : woman}
-            style={{ width: '100%', height: '100%' }}
-            resizeMode="contain"
-          />
-          </View>
-        </TouchableOpacity>
+          {/* CENTER: Welcome Message */}
+          <Text className="flex-1 text-center text-white font-bold text-lg">
+            Welcome {user?.name?.split(' ')[0] || 'User'}
+          </Text>
+
+          {/* RIGHT: Profile Picture (tap to go to profile) */}
+          <TouchableOpacity
+            onPress={() => router.push('/(tabs)/user')}
+            className="p-2"
+          >
+            <View className="w-8 h-8 rounded-full overflow-hidden bg-white">
+              <Image
+                source={user?.profilePic ? { uri: user.profilePic } : woman}
+                style={{ width: '100%', height: '100%' }}
+                resizeMode="cover"
+              />
+            </View>
+          </TouchableOpacity>
         </View>
-      
+      </SafeAreaView>
 
       {/* MODAL MENU */}
       <Modal
@@ -59,25 +82,13 @@ export default function CustomHeaderLeft({ userName, profilePicUrl }: HeaderProp
         animationType="slide"
         onRequestClose={() => setMenuVisible(false)}
       >
-        {/* 
-          Outer pressable covers the entire screen.
-          If the user taps outside the menu, close it.
-        */}
         <Pressable
           className="flex-1 bg-black/30 justify-start"
           onPress={() => setMenuVisible(false)}
         >
-          {/* 
-            Inner pressable = actual menu content.
-            onPress={() => {}} keeps tap events inside
-            from closing the menu.
-          */}
-          <Pressable
-            onPress={() => {}}
-            className="w-4/5 bg-white p-4 mt-12 ml-4 rounded-lg"
-          >
+          <Pressable className="w-4/5 bg-white p-4 mt-12 ml-4 rounded-lg">
             <Text className="text-xl font-bold mb-3">Navigation</Text>
-            
+
             <TouchableOpacity
               onPress={() => {
                 router.push('/(tabs)/home');
@@ -90,7 +101,7 @@ export default function CustomHeaderLeft({ userName, profilePicUrl }: HeaderProp
 
             <TouchableOpacity
               onPress={() => {
-                router.push('/(tabs)/clockin');
+                router.push('/');
                 setMenuVisible(false);
               }}
               className="py-2"
@@ -117,7 +128,6 @@ export default function CustomHeaderLeft({ userName, profilePicUrl }: HeaderProp
           </Pressable>
         </Pressable>
       </Modal>
-      
     </>
   );
 }

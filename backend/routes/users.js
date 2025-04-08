@@ -29,7 +29,7 @@ router.get('/', (req, res) => {
 
   // GET single user by ID
 router.get('/:id', (req, res) => {
-    const userId = parseInt(req.params.id);
+    const userId = req.params.userId;
     const user = dummyUsers.find(u => u.id === userId);
   
     if (!user) {

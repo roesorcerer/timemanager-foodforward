@@ -3,6 +3,7 @@ export interface TimeEntry {
     clockOut: Date;
     taskId: string;
     description: string;
-    userId: number;
+    userId: string;
     duration?: number;
+    shiftId?: string;
   }

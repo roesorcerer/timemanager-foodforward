@@ -503,5 +503,181 @@
     "duration": 0,
     "taskId": null,
     "description": ""
+  },
+  {
+    "shiftId": "03c6e957-37dd-4f00-b745-e643e98ca6ff",
+    "userId": 4272,
+    "type": "clock-in",
+    "timestamp": "2025-04-07T23:33:22.791Z",
+    "clockIn": "2025-04-07T23:33:22.791Z",
+    "clockOut": "2025-04-07T23:33:24.853Z",
+    "duration": 2,
+    "taskId": null,
+    "description": ""
+  },
+  {
+    "shiftId": "67eff004-51ba-451e-a7e5-f7c6c0115425",
+    "userId": 4272,
+    "type": "clock-in",
+    "timestamp": "2025-04-07T23:49:43.575Z",
+    "clockIn": "2025-04-07T23:49:43.575Z",
+    "clockOut": "2025-04-07T23:49:45.776Z",
+    "duration": 1,
+    "taskId": null,
+    "description": ""
+  },
+  {
+    "shiftId": "9fba6588-d05e-4fd2-a65e-bbbeb4510dbd",
+    "userId": 4272,
+    "type": "clock-in",
+    "timestamp": "2025-04-08T00:06:32.213Z",
+    "clockIn": "2025-04-08T00:06:32.213Z",
+    "clockOut": "2025-04-08T00:06:37.147Z",
+    "duration": 4,
+    "taskId": null,
+    "description": ""
+  },
+  {
+    "shiftId": "dc743b48-ac66-4eb4-9ef9-78f807ebb648",
+    "userId": 4272,
+    "type": "clock-in",
+    "timestamp": "2025-04-08T00:06:49.191Z",
+    "clockIn": "2025-04-08T00:06:49.191Z",
+    "clockOut": "2025-04-08T00:06:57.340Z",
+    "duration": 8,
+    "taskId": null,
+    "description": ""
+  },
+  {
+    "shiftId": "54756e51-9fb4-428f-961b-11c5ea473bc0",
+    "userId": 1,
+    "type": "clock-in",
+    "timestamp": "2025-04-08T00:14:57.413Z",
+    "clockIn": "2025-04-08T00:14:57.413Z",
+    "clockOut": "2025-04-08T00:15:01.269Z",
+    "duration": 3,
+    "taskId": null,
+    "description": ""
+  },
+  {
+    "shiftId": "debbd5bb-ed7d-4719-b8f4-02faa505a19f",
+    "userId": 1,
+    "type": "clock-in",
+    "timestamp": "2025-04-08T00:16:56.299Z",
+    "clockIn": "2025-04-08T00:16:56.299Z",
+    "clockOut": "2025-04-08T00:16:57.760Z",
+    "duration": 1,
+    "taskId": null,
+    "description": ""
+  },
+  {
+    "shiftId": "b153bdb5-be49-4b32-b1e7-438b3a1b89ef",
+    "userId": 4272,
+    "type": "clock-in",
+    "timestamp": "2025-04-08T00:35:09.148Z",
+    "clockIn": "2025-04-08T00:35:09.148Z",
+    "clockOut": "2025-04-08T00:35:10.279Z",
+    "duration": 1,
+    "taskId": null,
+    "description": ""
+  },
+  {
+    "shiftId": "8090801e-1f2e-47e0-bb18-52481acc0ebb",
+    "userId": 4272,
+    "type": "clock-in",
+    "timestamp": "2025-04-08T00:36:54.186Z",
+    "clockIn": "2025-04-08T00:36:54.186Z",
+    "clockOut": "2025-04-08T00:36:56.134Z",
+    "duration": 1,
+    "taskId": null,
+    "description": ""
+  },
+  {
+    "shiftId": "2367dbc0-c5ed-4019-952d-fc21b61c4158",
+    "userId": 4272,
+    "type": "clock-in",
+    "timestamp": "2025-04-08T00:36:57.043Z",
+    "clockIn": "2025-04-08T00:36:57.043Z",
+    "clockOut": "2025-04-08T00:37:02.221Z",
+    "duration": 5,
+    "taskId": null,
+    "description": ""
+  },
+  {
+    "shiftId": "57a6cd5b-0873-41d9-a1ad-1276dff5695e",
+    "userId": 4272,
+    "type": "clock-in",
+    "timestamp": "2025-04-08T00:37:09.519Z",
+    "clockIn": "2025-04-08T00:37:09.519Z",
+    "clockOut": "2025-04-08T00:37:12.435Z",
+    "duration": 2,
+    "taskId": null,
+    "description": ""
+  },
+  {
+    "shiftId": "14d5af52-ec39-4a05-b50c-e5e068ad9ee2",
+    "userId": 4272,
+    "type": "clock-in",
+    "timestamp": "2025-04-08T00:44:22.650Z",
+    "clockIn": "2025-04-08T00:44:22.650Z",
+    "clockOut": "2025-04-08T00:44:40.448Z",
+    "duration": 17,
+    "taskId": null,
+    "description": ""
+  },
+  {
+    "shiftId": "d2d718ea-da30-4430-8e2b-234fb63e146a",
+    "userId": 4272,
+    "type": "clock-in",
+    "timestamp": "2025-04-08T00:45:33.288Z",
+    "clockIn": "2025-04-08T00:45:33.288Z",
+    "clockOut": null,
+    "duration": null,
+    "taskId": null,
+    "description": ""
+  },
+  {
+    "shiftId": "07c7dcf9-7af2-4e57-94f5-26d7054e733f",
+    "userId": "u4plnAEc2VP3L2gzKQhIBlmgIvv1",
+    "type": "clock-in",
+    "timestamp": "2025-04-08T00:57:43.624Z",
+    "clockIn": "2025-04-08T00:57:43.624Z",
+    "clockOut": "2025-04-08T00:57:48.851Z",
+    "duration": 5,
+    "taskId": null,
+    "description": ""
+  },
+  {
+    "shiftId": "1ac3f543-cdce-46be-9db1-93be8be3b410",
+    "userId": "u4plnAEc2VP3L2gzKQhIBlmgIvv1",
+    "type": "clock-in",
+    "timestamp": "2025-04-08T00:57:53.470Z",
+    "clockIn": "2025-04-08T00:57:53.470Z",
+    "clockOut": "2025-04-08T00:58:09.684Z",
+    "duration": 3600,
+    "taskId": null,
+    "description": ""
+  },
+  {
+    "shiftId": "a3abff98-071c-4dc4-8b08-04cdf6c97780",
+    "userId": "u4plnAEc2VP3L2gzKQhIBlmgIvv1",
+    "type": "clock-in",
+    "timestamp": "2025-04-08T01:55:17.147Z",
+    "clockIn": "2025-04-08T01:55:17.147Z",
+    "clockOut": "2025-04-08T01:55:18.979Z",
+    "duration": 3600,
+    "taskId": null,
+    "description": ""
+  },
+  {
+    "shiftId": "06605d3f-7f69-43ff-83fd-35801992f9f9",
+    "userId": "u4plnAEc2VP3L2gzKQhIBlmgIvv1",
+    "type": "clock-in",
+    "timestamp": "2025-04-08T01:55:19.773Z",
+    "clockIn": "2025-04-08T01:55:19.773Z",
+    "clockOut": "2025-04-08T01:55:21.334Z",
+    "duration": 3600,
+    "taskId": null,
+    "description": ""
   }
 ]

@@ -16,13 +16,14 @@ const UserHomeScreen = () => {
   const [lastShiftDate, setLastShiftDate] = useState('No recent shifts');
   const [weekRange, setWeekRange] = useState('');
   const [hoursWorked, setHoursWorked] = useState(0);
-  const [totalHoursTarget, setTotalHoursTarget] = useState(40);
+  const [totalHoursTarget, setTotalHoursTarget] = useState(10);
   const [isModalVisible, setIsModalVisible] = useState(false);
   const [isClockedIn, setIsClockedIn] = useState(false);
   const [clockInTime, setClockInTime] = useState('');
   const [timer, setTimer] = useState(0);
   const [intervalId, setIntervalId] = useState<NodeJS.Timeout | null>(null);
-  const [userId, setUserId] = useState(1); 
+  const [userId, setUserId] = useState<string>(''); 
+
 
   const formatTime = (timeInSeconds: number) => {
     const hours = Math.floor(timeInSeconds / 3600);
@@ -62,7 +63,8 @@ const UserHomeScreen = () => {
     return `Week of ${formatDatePart(startOfWeek)} to ${formatDatePart(endOfWeek)}`;
   };
 
-  useEffect(() => {
+  useFocusEffect(
+    useCallback(() => {
 
     const currentUser = auth.currentUser;
     if (currentUser) {
@@ -74,16 +76,17 @@ const UserHomeScreen = () => {
       
 
       if (currentUser.uid) {
-
-        const numericId = convertUidToNumber(currentUser.uid);
-        setUserId(numericId);
-        console.log('Using user ID:', numericId);
+        setUserId(currentUser.uid); 
+        console.log('Using user ID:', currentUser.uid);
       }
     }
   
  
     setWeekRange(getWeekRangeString());
-
+  }, [])
+);
+useEffect(() => {
+  if (!userId) return;
 
     const fetchShiftData = async () => {
       try {
@@ -109,24 +112,34 @@ const UserHomeScreen = () => {
     
 
         const weeklyLogs = data.entries.filter((entry: any) => {
-          if (!entry.clockOut) return false;
-          const shiftEnd = new Date(entry.clockOut);
+          const endTime = new Date(entry.clockOut || entry.timestamp);
           return (
-            entry.userId === userIdForFetch &&
-            shiftEnd >= startOfWeek &&
-            shiftEnd < endOfWeek
+            entry.userId?.toString() === userId &&
+            typeof entry.duration === 'number' &&
+            endTime >= startOfWeek &&
+            endTime < endOfWeek
           );
         });
-    
+        console.log(`Found ${weeklyLogs.length} logs for userId ${userId}`);
 
-        const totalSeconds = weeklyLogs.reduce((sum: number, log: any) => {
 
-          const duration = typeof log.duration === 'number' ? log.duration : 0;
-          return sum + duration;
-        }, 0);
-        
-        const hours = totalSeconds / 3600;
-        setHoursWorked(hours);
+        // Remove potential duplicates
+          const uniqueLogsMap = new Map();
+          weeklyLogs.forEach((entry: { clockOut: any; timestamp: any; }) => {
+            const key = entry.clockOut || entry.timestamp;
+            if (!uniqueLogsMap.has(key)) {
+              uniqueLogsMap.set(key, entry);
+            }
+          });
+
+          const uniqueLogs = Array.from(uniqueLogsMap.values());
+
+          const totalSeconds = uniqueLogs.reduce((sum: number, log: any) => {
+            return sum + log.duration;
+          }, 0);
+
+          const hours = totalSeconds / 3600;
+          setHoursWorked(hours);
     
 
         if (weeklyLogs.length > 0) {
@@ -150,8 +163,7 @@ const UserHomeScreen = () => {
         }
         
 
-        const userEntries = data.entries.filter((entry: any) => entry.userId === userIdForFetch);
-        
+        const userEntries = data.entries.filter((entry: any) => entry.userId?.toString() === userId);
 
         const sortedEntries = [...userEntries].sort((a, b) => {
  
@@ -211,20 +223,7 @@ const UserHomeScreen = () => {
         clearInterval(intervalId);
       }
     };
-  }, []);
-
-
-  const convertUidToNumber = (uid: string): number => {
-
-    let hash = 0;
-    for (let i = 0; i < uid.length; i++) {
-      const char = uid.charCodeAt(i);
-      hash = ((hash << 5) - hash) + char;
-      hash = hash & hash; 
-    }
-
-    return Math.abs(hash % 10000) + 1;
-  };
+  }, [userId]);
 
 
   const handleClockAction = () => {
@@ -459,7 +458,7 @@ const UserHomeScreen = () => {
     visible={isModalVisible}
     onClose={() => setIsModalVisible(false)}
     onSave={handleSaveEntry}
-    userId={userId}
+    userId={1}
   />
     </View>
 

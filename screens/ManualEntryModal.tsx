@@ -381,6 +381,7 @@ const ManualEntryModal: React.FC<ManualEntryModalProps> = ({
               {/* Task Dropdown */}
               {showTaskDropdown && (
                 <View style={styles.dropdownContainer}>
+                  <ScrollView contentContainerStyle={{ flexGrow: 1 }}>
                   {AVAILABLE_TASKS.map(task => (
                     <TouchableOpacity 
                       key={task.id}
@@ -401,6 +402,7 @@ const ManualEntryModal: React.FC<ManualEntryModalProps> = ({
                       </Text>
                     </TouchableOpacity>
                   ))}
+                  </ScrollView>
                 </View>
               )}
 
@@ -432,6 +434,9 @@ const ManualEntryModal: React.FC<ManualEntryModalProps> = ({
 
               {/* Action Buttons */}
               <View style={styles.buttonContainer}>
+
+              <ScrollView contentContainerStyle={{ flexGrow: 1 }}>
+
                 <Button 
                   title="Cancel" 
                   onPress={onClose}
@@ -446,6 +451,8 @@ const ManualEntryModal: React.FC<ManualEntryModalProps> = ({
                   width="45%"
                   
                 />
+
+                </ScrollView>
               </View>
               
               {/* Loading Indicator */}

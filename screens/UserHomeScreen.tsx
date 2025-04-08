@@ -343,7 +343,7 @@ useEffect(() => {
   };
 
   const handleViewReport = () => {
-    router.push('/(tabs)/home');
+    router.replace('/userReports');
   };
 
  

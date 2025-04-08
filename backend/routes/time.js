@@ -84,6 +84,7 @@ const loadEntries = () => {
   
    
     return res.status(400).json({ error: 'Invalid type' });
+  });
 
   
     /**
@@ -151,7 +152,7 @@ const loadEntries = () => {
 
 
 //time track entries route
-router.get('/get_time', (req, res) => {
+router.get('/gettime', (req, res) => {
     const entries = loadEntries();
     return res.json({ entries });
   });

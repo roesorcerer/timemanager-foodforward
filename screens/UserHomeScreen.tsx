@@ -10,6 +10,8 @@ import Button from '../components/Button';
 import ManualEntryModal from '@/screens/ManualEntryModal';
 import { TimeEntry } from '../services/TimeEntry';
 import { ScrollView } from 'react-native';
+import { clockIn, clockOut, manualEntry } from '@/database/timeService';
+
 
 const UserHomeScreen = () => {
   const [userName, setUserName] = useState('');
@@ -23,6 +25,7 @@ const UserHomeScreen = () => {
   const [timer, setTimer] = useState(0);
   const [intervalId, setIntervalId] = useState<NodeJS.Timeout | null>(null);
   const [userId, setUserId] = useState(1); 
+  const [curEntryId, setCurEntryId] = useState('');
 
   const formatTime = (timeInSeconds: number) => {
     const hours = Math.floor(timeInSeconds / 3600);
@@ -205,7 +208,6 @@ const UserHomeScreen = () => {
     
     fetchShiftData();
 
-
     return () => {
       if (intervalId) {
         clearInterval(intervalId);
@@ -227,7 +229,7 @@ const UserHomeScreen = () => {
   };
 
 
-  const handleClockAction = () => {
+  const handleClockAction = async () => {
     const now = new Date();
     console.log('Clock action pressed, current state:', isClockedIn ? 'clocked in' : 'not clocked in');
     
@@ -237,32 +239,8 @@ const UserHomeScreen = () => {
       setIsClockedIn(true);
       setClockInTime(formatDate(now));
 
-  
-      fetch('http://10.41.25.237:3000/time/log', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          userId: userId,
-          type: 'clock-in',
-          timestamp: now.toISOString(),
-        }),
-      })
-      .then(res => {
-        if (!res.ok) {
-          throw new Error('Server returned an error');
-        }
-        return res.json();
-      })
-      .then(data => {
-        console.log('Clock-in successful:', data);
-      })
-      .catch(error => {
-        console.error('Clock-in failed:', error);
-     
-        setIsClockedIn(false);
-        setClockInTime('');
-      });
-
+      let curId = await clockIn(now.toISOString(), userId);
+      setCurEntryId(curId);
      
       const id = setInterval(() => {
         setTimer(prev => prev + 1);
@@ -274,69 +252,32 @@ const UserHomeScreen = () => {
       const currentIsClockedIn = isClockedIn; 
       const currentTimer = timer; 
       
-
       setIsClockedIn(false);
       
-
       if (intervalId) {
         clearInterval(intervalId);
         setIntervalId(null);
       }
       
+      let success = await clockOut(curEntryId, now.toISOString(), currentTimer, userId);
 
-
-      fetch('http://10.41.25.237:3000/time/log', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          userId: userId, 
-          type: 'clock-out',
-          timestamp: now.toISOString(),
-          duration: currentTimer,
-        }),
-      })
-      .then(res => {
-        if (!res.ok) {
-          throw new Error('Server returned an error');
-        }
-        return res.json();
-      })
-      .then(data => {
-        console.log('Clock-out successful:', data);
-        
-     
+      if (success) {
         setHoursWorked(prev => prev + (currentTimer / 3600));
-        
-   
         setLastShiftDate(formatDate(now));
-        
-    
-        setTimer(0);
-      })
-      .catch(error => {
-        console.error('Clock-out failed:', error);
-      
-        setIsClockedIn(currentIsClockedIn);
-        
-      
+      } else {
         if (currentIsClockedIn) {
           const id = setInterval(() => {
             setTimer(prev => prev + 1);
           }, 1000);
           setIntervalId(id);
         }
-      });
+      }
     }
-  };
-
- 
+  }
+    
   const handleSaveEntry = (entry: TimeEntry) => {
     console.log('Saving manual entry:', entry);
-    
-    
     setIsModalVisible(false);
-    
-
   };
 
   const handleManualEntry = () => {

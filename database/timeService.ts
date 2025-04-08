@@ -1,9 +1,11 @@
+import { TimeEntry } from "@/constants/types/TimeEntry";
+
 const e_id = "employee123" // get this elsewhere
 
 
 // Add new time entry
 // Prolly need some null/empty string checks
-export const clockIn = async (clockInTime: string) => {
+export const clockIn = async (clockInTime: string, uid: number) => {
 
   let entryID = '';
 
@@ -15,7 +17,7 @@ export const clockIn = async (clockInTime: string) => {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          userId: e_id, 
+          userId: uid, 
           clockInTime: clockInTime,
           isClockedIn: true,
           clockOutTime: null,
@@ -34,7 +36,7 @@ export const clockIn = async (clockInTime: string) => {
     return entryID;
 };
 
-export const clockOut = async(entryId: string, clockOutTime: string, duration: number) => {
+export const clockOut = async(entryId: string, clockOutTime: string, duration: number, uid: number) => {
 
   if (!clockOutTime || clockOutTime.trim() === '') {
     console.log("missing clock out time to update");
@@ -55,7 +57,7 @@ export const clockOut = async(entryId: string, clockOutTime: string, duration: n
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
       shiftId: entryId,
-      userId: e_id, 
+      userId: uid, 
       clockInTime: null,
       isClockedIn: false,
       clockOutTime: clockOutTime,
@@ -64,37 +66,32 @@ export const clockOut = async(entryId: string, clockOutTime: string, duration: n
     }),
   }).then(res => res.json()).then(data => {
 
-  }).catch(console.error);
+  }).catch(error => {
+    return false;
+  });
+
+  return true;
 
 };
 
-export const manualEntry = async(clockInTime: Date, clockOutTime: Date, selectedDate: Date) => {
+export const manualEntry = async(entry: TimeEntry) => {
 
-  if (!clockOutTime) {
+  if (entry.clockIn) {
     console.log("missing clock in time to update");
   }
-  if (!clockInTime) {
+  if (entry.clockOut) {
     console.log("missing clock in time to update");
   }
-  if (!selectedDate) {
-    console.log("missing selected date");
-  }
-
-  let duration = clockOutTime.getTime() - clockInTime.getTime();
-  const duration_hours = Math.floor(duration / 3600000);
-
-  clockInTime.setFullYear(selectedDate.getFullYear(), selectedDate.getMonth(), selectedDate.getDate());
-  clockOutTime.setFullYear(selectedDate.getFullYear(), selectedDate.getMonth(), selectedDate.getDate());
 
   await fetch('http://localhost:3000/time/createtime', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
-      userId: e_id, 
-      clockInTime: formatDate(clockInTime),
+      userId: entry.employeeId, 
+      clockInTime: entry.clockIn,
       isClockedIn: false,
-      clockOutTime: formatDate(clockOutTime),
-      hours_worked: duration_hours
+      clockOutTime: entry.clockOut,
+      hours_worked: entry.hours_worked
     }),
   }).then(res => res.json()).then(data => {
     console.log('Received from server:', data);
@@ -105,10 +102,7 @@ export const manualEntry = async(clockInTime: Date, clockOutTime: Date, selected
     }
   }).catch(console.error);
 
-
 }
-
-
 
 
  // Format date for clock-in timestamp
@@ -146,3 +140,29 @@ export const deleteEntry = async (id: string) => {
  * 
  */
 
+/**
+   * fetch('http://10.41.25.237:3000/time/log', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          userId: userId,
+          type: 'clock-in',
+          timestamp: now.toISOString(),
+        }),
+      })
+      .then(res => {
+        if (!res.ok) {
+          throw new Error('Server returned an error');
+        }
+        return res.json();
+      })
+      .then(data => {
+        console.log('Clock-in successful:', data);
+      })
+      .catch(error => {
+        console.error('Clock-in failed:', error);
+     
+        setIsClockedIn(false);
+        setClockInTime('');
+      });
+   */

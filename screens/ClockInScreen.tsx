@@ -60,7 +60,7 @@ const ClockInScreen = () => {
       setIntervalId(id);
 
       //send to database
-      let curId = await clockIn(clockInTime);
+      let curId = await clockIn(clockInTime, 123);
       setCurrentEntryId(curId);
 
     } else {
@@ -77,7 +77,7 @@ const ClockInScreen = () => {
       
       //update clockin entry
       const duration = timer; // seconds
-      clockOut(currentEntryId, formatDate(now), duration);
+      clockOut(currentEntryId, now.toISOString(), duration, 123);
       
       // Reset timer after saving data
       setTimeout(() => {
@@ -100,15 +100,6 @@ const ClockInScreen = () => {
   const handleBack = () => {
 
     router.push('/home');
-  };
-
-
-  const handleSaveManualEntry = async(clockIn: Date, clockOut: Date, selectedDate: Date) => {
-    await manualEntry(clockIn,clockOut,selectedDate);
-  };
-
-  const handleManualEntry = () => {
-    setIsModalVisible(true);
   };
 
 

@@ -1,5 +1,5 @@
 export type TimeEntry = {
-    id: string;
+    id?: string;
     employeeId: string;
     clockIn: string;
     isClockedIn?: boolean;

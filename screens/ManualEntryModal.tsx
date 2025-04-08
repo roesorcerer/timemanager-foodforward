@@ -20,6 +20,7 @@ import { Calendar } from 'react-native-calendars';
 import { FontAwesome5 } from '@expo/vector-icons';
 import { TimeEntry } from '../services/TimeEntry';
 import axios from 'axios';
+import { manualEntry } from '@/database/timeService';
 
 // Define available tasks
 const AVAILABLE_TASKS = [
@@ -228,7 +229,8 @@ const ManualEntryModal: React.FC<ManualEntryModalProps> = ({
   const submitTimeEntry = async (entry: TimeEntry): Promise<void> => {
     try {
       const response = await axios.post(API_URL, entry);
-      
+      //const response = await manualEntry(entry);
+
       if (response.status !== 201) {
         throw new Error('Failed to save time entry');
       }
@@ -385,7 +387,11 @@ const ManualEntryModal: React.FC<ManualEntryModalProps> = ({
 
               {/* Task Dropdown */}
               {showTaskDropdown && (
+
                 <View style={styles.dropdownContainer}>
+                  
+                  <ScrollView contentContainerStyle={{ flexGrow: 1 }}>
+
                   {AVAILABLE_TASKS.map(task => (
                     <TouchableOpacity 
                       key={task.id}
@@ -406,7 +412,12 @@ const ManualEntryModal: React.FC<ManualEntryModalProps> = ({
                       </Text>
                     </TouchableOpacity>
                   ))}
+
+                </ScrollView>
+
                 </View>
+
+                
               )}
 
               {/* Description Input */}
@@ -437,6 +448,16 @@ const ManualEntryModal: React.FC<ManualEntryModalProps> = ({
 
               {/* Action Buttons */}
               <View style={styles.buttonContainer}>
+
+              <ScrollView contentContainerStyle={{ flexGrow: 1 }}>
+
+              <Button 
+                  title={isLoading ? "Saving..." : "Save Entry"}
+                  onPress={validateAndSave}
+                  color="#3b82f6"
+                  width="45%"
+                  
+                />
                 <Button 
                   title="Cancel" 
                   onPress={onClose}
@@ -444,13 +465,9 @@ const ManualEntryModal: React.FC<ManualEntryModalProps> = ({
                   width="45%"
                   
                 />
-                <Button 
-                  title={isLoading ? "Saving..." : "Save Entry"}
-                  onPress={validateAndSave}
-                  color="#3b82f6"
-                  width="45%"
-                  
-                />
+
+                </ScrollView>
+                
               </View>
               
               {/* Loading Indicator */}

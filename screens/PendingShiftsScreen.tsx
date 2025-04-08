@@ -172,15 +172,6 @@ const PendingShiftsScreen = () => {
     };
 
 
-
-
- 
-
-
-
-
-
-
   return (
     <Screen>
        {/* Main Card */}

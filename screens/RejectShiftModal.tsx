@@ -69,7 +69,7 @@ const RejectShiftModal: React.FC<RejectShiftModalProps> = ({ visible, onClose, e
             <TouchableOpacity style={styles.cancelButton} onPress={onClose}>
               <Text style={styles.buttonText}>Cancel</Text>
             </TouchableOpacity>
-            <TouchableOpacity style={styles.acceptButton} onPress={() => { onReject(); onClose();}}>
+            <TouchableOpacity style={styles.rejectButton} onPress={() => { onReject(); onClose();}}>
               <Text style={styles.buttonText}>Reject</Text>
             </TouchableOpacity>
           </View>
@@ -138,13 +138,13 @@ const styles = StyleSheet.create({
     marginTop: 20,
   },
   cancelButton: {
-    backgroundColor: '#f4a3a3',
+    backgroundColor: '#d6ccfe',
     borderRadius: 25,
     paddingVertical: 10,
     paddingHorizontal: 20,
   },
-  acceptButton: {
-    backgroundColor: '#cde4b3',
+  rejectButton: {
+    backgroundColor: '#f4a3a3',
     borderRadius: 25,
     paddingVertical: 10,
     paddingHorizontal: 20,

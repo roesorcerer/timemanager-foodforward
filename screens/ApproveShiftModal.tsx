@@ -144,7 +144,7 @@ const styles = StyleSheet.create({
     marginTop: 20,
   },
   cancelButton: {
-    backgroundColor: '#f4a3a3',
+    backgroundColor: '#d6ccfe',
     borderRadius: 25,
     paddingVertical: 10,
     paddingHorizontal: 20,

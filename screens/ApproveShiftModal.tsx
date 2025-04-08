@@ -1,8 +1,8 @@
 // screens/ApproveShiftModal.tsx
 import React from 'react';
 import { Modal, View, Text, StyleSheet, TouchableOpacity } from 'react-native';
-import { Colors, Fonts } from '../constants/Theme';
 import { FontAwesome5 } from '@expo/vector-icons';
+
 
 interface ApproveShiftModalProps {
   visible: boolean;
@@ -15,7 +15,11 @@ interface ApproveShiftModalProps {
     tasks: string;
     description: string;
   };
+
+
+  onAccept: () => void;
 }
+
 
 //Calculation for the amount of hours worked during the specific shift
 const calculateShiftHours = (clockIn: string, clockOut: string) => {
@@ -25,14 +29,15 @@ const calculateShiftHours = (clockIn: string, clockOut: string) => {
   return Math.round((end.getTime() - start.getTime()) / 3600000);
 };
 
-const ApproveShiftModal: React.FC<ApproveShiftModalProps> = ({ visible, onClose, employeeName, shiftDetails }) => {
+
+const ApproveShiftModal: React.FC<ApproveShiftModalProps> = ({ visible, onClose, employeeName, shiftDetails, onAccept }) => {
   return (
     <Modal visible={visible} transparent animationType="slide">
       <View style={styles.modalContainer}>
         <View style={styles.modalContent}>
           <Text style={styles.modalTitle}>Approval</Text>
           <Text style={styles.modalText}>Are you sure you want to approve hours for {employeeName}?</Text>
-          
+         
           <View style={styles.card}>
           <View style={styles.employeeContainer}>
           {/* Placeholder for profile picture */}
@@ -69,7 +74,7 @@ const ApproveShiftModal: React.FC<ApproveShiftModalProps> = ({ visible, onClose,
             <TouchableOpacity style={styles.cancelButton} onPress={onClose}>
               <Text style={styles.buttonText}>Cancel</Text>
             </TouchableOpacity>
-            <TouchableOpacity style={styles.acceptButton} onPress={onClose}>
+            <TouchableOpacity style={styles.acceptButton} onPress={() => { onAccept(); onClose();}}>
               <Text style={styles.buttonText}>Accept</Text>
             </TouchableOpacity>
           </View>
@@ -78,6 +83,7 @@ const ApproveShiftModal: React.FC<ApproveShiftModalProps> = ({ visible, onClose,
     </Modal>
   );
 };
+
 
 const styles = StyleSheet.create({
   modalContainer: {
@@ -156,6 +162,7 @@ const styles = StyleSheet.create({
     color: '#000',
   },
 
+
   employeeContainer: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -165,8 +172,7 @@ const styles = StyleSheet.create({
     fontSize: 20,
     color: '#515151',
     fontFamily: 'Fira Sans Extra Condensed',
-    marginLeft: 12, 
+    marginLeft: 12,
   },
 });
-
 export default ApproveShiftModal;

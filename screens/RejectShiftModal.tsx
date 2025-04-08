@@ -1,7 +1,6 @@
 // screens/RejectShiftModal.tsx
 import React from 'react';
 import { Modal, View, Text, StyleSheet, TouchableOpacity } from 'react-native';
-import { Colors, Fonts } from '../constants/Theme';
 import { FontAwesome5 } from '@expo/vector-icons';
 
 interface RejectShiftModalProps {
@@ -15,6 +14,8 @@ interface RejectShiftModalProps {
     tasks: string;
     description: string;
   };
+
+  onReject: () => void;
 }
 //Calculation for the amount of hours worked during the specific shift
 const calculateShiftHours = (clockIn: string, clockOut: string) => {
@@ -24,7 +25,7 @@ const calculateShiftHours = (clockIn: string, clockOut: string) => {
   return Math.round((end.getTime() - start.getTime()) / 3600000);
 };
 
-const RejectShiftModal: React.FC<RejectShiftModalProps> = ({ visible, onClose, employeeName, shiftDetails }) => {
+const RejectShiftModal: React.FC<RejectShiftModalProps> = ({ visible, onClose, employeeName, shiftDetails, onReject }) => {
   return (
     <Modal visible={visible} transparent animationType="slide">
       <View style={styles.modalContainer}>
@@ -68,7 +69,7 @@ const RejectShiftModal: React.FC<RejectShiftModalProps> = ({ visible, onClose, e
             <TouchableOpacity style={styles.cancelButton} onPress={onClose}>
               <Text style={styles.buttonText}>Cancel</Text>
             </TouchableOpacity>
-            <TouchableOpacity style={styles.acceptButton} onPress={onClose}>
+            <TouchableOpacity style={styles.acceptButton} onPress={() => { onReject(); onClose();}}>
               <Text style={styles.buttonText}>Reject</Text>
             </TouchableOpacity>
           </View>

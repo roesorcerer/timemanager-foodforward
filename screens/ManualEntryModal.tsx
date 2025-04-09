@@ -31,14 +31,14 @@ const AVAILABLE_TASKS = [
   { id: 'other', label: 'Other' }
 ];
 
-// Backend API URL - replace with your actual API endpoint
-const API_URL = 'https://localhost:3000/api/timeEntries';
+//backend API endpoint change as needed 
+const API_URL = 'http://10.140.7.138:3000/time/log';
 
 interface ManualEntryModalProps {
   visible: boolean;
   onClose: () => void;
   onSave: (entry: TimeEntry) => void;
-  userId: number; // User ID from authentication
+  userId: string; // User ID from authentication
 }
 
 const ManualEntryModal: React.FC<ManualEntryModalProps> = ({ 
@@ -193,8 +193,9 @@ const ManualEntryModal: React.FC<ManualEntryModalProps> = ({
         clockOut: fullClockOut,
         taskId: selectedTaskId,
         description: description.trim(),
-        userId: userId, // From props
-        duration: durationSeconds
+        userId: userId, 
+        duration: durationSeconds,
+        type: 'manual-entry',
       };
 
       // Show loading indicator
@@ -243,10 +244,11 @@ const ManualEntryModal: React.FC<ManualEntryModalProps> = ({
 
   return (
     <Modal visible={visible} animationType="slide" transparent>
-      <KeyboardAvoidingView 
-        behavior={Platform.OS === "ios" ? "padding" : "height"}
-        style={{ flex: 1 }}
-      >
+        <KeyboardAvoidingView
+          style={{ flex: 1 }}
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          keyboardVerticalOffset={Platform.OS === 'ios' ? 100 : 0}
+        >
         <View style={styles.modalContainer}>
           <View style={styles.modalContent}>
             <View style={styles.modalHeader}>
@@ -257,7 +259,7 @@ const ManualEntryModal: React.FC<ManualEntryModalProps> = ({
               </TouchableOpacity>
             </View>
 
-            <ScrollView style={styles.formContainer} contentContainerStyle={styles.formContentContainer}>
+            <ScrollView contentContainerStyle={styles.modalContent} keyboardShouldPersistTaps="handled">
               {/* Date Selection */}
               <View style={styles.inputGroup}>
                 <Text style={styles.inputLabel}>Date:</Text>
@@ -291,6 +293,7 @@ const ManualEntryModal: React.FC<ManualEntryModalProps> = ({
               )}
 
               {/* Clock In Time Selection */}
+              <ScrollView>
               <View style={styles.inputGroup}>
                 <Text style={styles.inputLabel}>Clock In:</Text>
                 <TouchableOpacity 
@@ -300,7 +303,6 @@ const ManualEntryModal: React.FC<ManualEntryModalProps> = ({
                   <Text style={styles.timeText}>{formatTime(clockInTime)}</Text>
                   <FontAwesome5 name="clock" size={16} color="#4b5563" />
                 </TouchableOpacity>
-              </View>
 
               {/* Show Clock In Picker */}
               {showClockInPicker && (
@@ -310,7 +312,7 @@ const ManualEntryModal: React.FC<ManualEntryModalProps> = ({
                     value={clockInTime}
                     mode="time"
                     is24Hour={false}
-                    display={Platform.OS === 'ios' ? 'spinner' : 'default'}
+                    display={Platform.OS === 'ios' ? 'spinner' : 'clock'}
                     onChange={handleClockInChange}
                     style={{width: 300}}
                   />
@@ -319,11 +321,13 @@ const ManualEntryModal: React.FC<ManualEntryModalProps> = ({
                       title="Confirm Time"
                       onPress={() => setShowClockInPicker(false)}
                       color="#3b82f6"
-                      width="50%"
+                      width="10%"
                     />
                   )}
                 </View>
               )}
+                            </View>
+                            </ScrollView>
 
               {/* Clock Out Time Selection */}
               <View style={styles.inputGroup}>
@@ -354,15 +358,18 @@ const ManualEntryModal: React.FC<ManualEntryModalProps> = ({
                       title="Confirm Time"
                       onPress={() => setShowClockOutPicker(false)}
                       color="#3b82f6"
-                      width="50%"
+                      width="10%"
                     />
                   )}
                 </View>
               )}
-
+ <ScrollView>
               {/* Task Selector */}
               <View style={styles.inputGroup}>
+             
                 <Text style={styles.inputLabel}>Task Performed:</Text>
+  
+
                 <TouchableOpacity
                   onPress={() => setShowTaskDropdown(!showTaskDropdown)}
                   style={styles.customPickerInput}
@@ -377,7 +384,7 @@ const ManualEntryModal: React.FC<ManualEntryModalProps> = ({
                   />
                 </TouchableOpacity>
               </View>
-
+              
               {/* Task Dropdown */}
               {showTaskDropdown && (
                 <View style={styles.dropdownContainer}>
@@ -403,7 +410,7 @@ const ManualEntryModal: React.FC<ManualEntryModalProps> = ({
                   ))}
                 </View>
               )}
-
+</ScrollView>
               {/* Description Input */}
               <View style={styles.inputGroup}>
                 <Text style={styles.inputLabel}>Description:</Text>
@@ -468,7 +475,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     backgroundColor: 'rgba(0, 0, 0, 0.5)',
-    padding: 20,
+    paddingHorizontal: 16,
   },
   modalContent: {
     width: '100%',

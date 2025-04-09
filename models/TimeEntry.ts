@@ -6,4 +6,5 @@ export interface TimeEntry {
     userId: string;
     duration?: number;
     shiftId?: string;
+    type?: 'clock-in' | 'manual-entry';
   }

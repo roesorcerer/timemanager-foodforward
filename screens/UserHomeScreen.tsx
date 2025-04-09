@@ -91,17 +91,15 @@ useEffect(() => {
     const fetchShiftData = async () => {
       try {
 
-        const res = await fetch('http://10.41.25.237:3000/time/entries');
+        const res = await fetch('http://10.140.7.138:3000/time/entries');
         const data = await res.json();
         
         if (!data.entries || !Array.isArray(data.entries)) {
           console.error('Invalid data format received from server:', data);
           return;
-        }
-        
+        }       
       
-        const userIdForFetch = userId;
-        
+        const userIdForFetch = userId;        
 
         const now = new Date();
         const startOfWeek = new Date(now);
@@ -237,7 +235,7 @@ useEffect(() => {
       setClockInTime(formatDate(now));
 
   
-      fetch('http://10.41.25.237:3000/time/log', {
+      fetch('http://10.140.7.138:3000/time/log', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -284,7 +282,7 @@ useEffect(() => {
       
 
 
-      fetch('http://10.41.25.237:3000/time/log', {
+      fetch('http://10.140.7.138:3000/time/log', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -398,16 +396,23 @@ useEffect(() => {
 
             <View className="items-center my-4">
               <Pressable
-                className={`w-4/5 aspect-square max-w-[160px] rounded-full items-center justify-center shadow-md ${
-                  isClockedIn 
-                    ? 'bg-red-500' 
-                    : 'bg-[#3b82f6]'
-                }`}
+                  style={{
+                    width: 160,
+                    height: 160,
+                    borderRadius: 80,
+                    backgroundColor: isClockedIn ? '#ef4444' : '#3b82f6',
+                    justifyContent: 'center',
+                    alignItems: 'center',
+                    shadowColor: '#000',
+                    shadowOpacity: 0.25,
+                    shadowRadius: 4,
+                    elevation: 5
+                  }}
                 onPress={handleClockAction}
               >
-                <Text className="text-white text-xl font-bold">
-                  {isClockedIn ? 'Clock Out' : 'Clock In'}
-                </Text>
+              <Text style={{ color: 'white', fontSize: 20, fontWeight: 'bold' }}>
+                {isClockedIn ? 'Clock Out' : 'Clock In'}
+              </Text>
               </Pressable>
             </View>
 
@@ -458,7 +463,7 @@ useEffect(() => {
     visible={isModalVisible}
     onClose={() => setIsModalVisible(false)}
     onSave={handleSaveEntry}
-    userId={1}
+    userId={userId}
   />
     </View>
 

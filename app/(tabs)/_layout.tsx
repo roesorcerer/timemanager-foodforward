@@ -14,7 +14,6 @@ import React, { useEffect, useState } from 'react';
 export default function TabLayout() {
   const colorScheme = useColorScheme();
 
-  const [user, setUser] = useState({ name: 'User', profilePicUrl: '' });
   return (
     
     <Tabs
@@ -22,8 +21,7 @@ export default function TabLayout() {
        
         header: () => (
           <Header
-            userName={user.name}
-            profilePicUrl={user.profilePicUrl}
+
           />
         ),
 

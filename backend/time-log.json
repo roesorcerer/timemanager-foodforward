@@ -679,5 +679,27 @@
     "duration": 3600,
     "taskId": null,
     "description": ""
+  },
+  {
+    "shiftId": "ab07d6aa-e69b-4bb0-8745-a5cd1236a5b8",
+    "userId": "u4plnAEc2VP3L2gzKQhIBlmgIvv1",
+    "type": "clock-in",
+    "timestamp": "2025-04-08T17:06:39.049Z",
+    "clockIn": "2025-04-08T17:06:39.049Z",
+    "clockOut": "2025-04-08T17:06:39.898Z",
+    "duration": 0,
+    "taskId": null,
+    "description": ""
+  },
+  {
+    "shiftId": "96653ec6-3e63-4239-aa8f-fd4bdb55e17d",
+    "userId": "u4plnAEc2VP3L2gzKQhIBlmgIvv1",
+    "type": "clock-in",
+    "timestamp": "2025-04-08T17:44:56.348Z",
+    "clockIn": "2025-04-08T17:44:56.348Z",
+    "clockOut": "2025-04-08T17:45:10.926Z",
+    "duration": 14,
+    "taskId": null,
+    "description": ""
   }
 ]

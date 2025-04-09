@@ -51,7 +51,7 @@ const ClockInScreen = () => {
       const now = new Date();
       setClockInTime(formatDate(now));
 
-      fetch('http://10.41.25.237:3000/time/log', {
+      fetch('http://110.140.7.138:3000/time/log', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -80,7 +80,7 @@ const ClockInScreen = () => {
       
       const duration = timer;
 
-      fetch('http://10.41.25.237:3000/time/log', {
+      fetch('http://10.140.7.138:3000/time/log', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

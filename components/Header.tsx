@@ -29,7 +29,7 @@ export default function CustomHeaderLeft() {
   const toggleMenu = () => setMenuVisible(prev => !prev);
 
   useEffect(() => {
-    fetch('http://10.41.25.237:3000/users/')
+    fetch('http://10.140.7.138:3000/users/')
       .then(res => res.json())
       .then(data => {
         if (data.users && data.users.length > 0) {

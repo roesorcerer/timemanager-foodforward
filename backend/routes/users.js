@@ -4,14 +4,14 @@ const router = express.Router();
 
 const dummyUsers = [
     {
-      id: 1,
+      id: 'u4plnAEc2VP3L2gzKQhIBlmgIvv1', //uuid dummy data for now
       name: 'Alice Johnson',
-      profilePic: 'https://i.pravatar.cc/150?img=47', // you can replace this with your real image
+      profilePic: 'https://i.pravatar.cc/150?img=47', 
       email: 'alice@example.com',
       role: 'Designer',
     },
     {
-      id: 2,
+      id: '2',
       name: 'Bob Smith',
       profilePic: 'https://i.pravatar.cc/150?img=52',
       email: 'bob@example.com',
@@ -48,5 +48,4 @@ router.get('/102', (req, res) => {
 });
 
 
-// export the router module so that server.js file can use it
 module.exports = router;

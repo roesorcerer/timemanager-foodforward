@@ -13,5 +13,9 @@
     "express": "^5.1.0",
     "fs": "^0.0.1-security",
     "uuid": "^11.1.0"
+  },
+  "devDependencies": {
+    "@types/cors": "^2.8.17",
+    "@types/express": "^5.0.1"
   }
 }

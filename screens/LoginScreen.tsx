@@ -87,10 +87,7 @@ const LoginScreen = () => {
             } else {
               
               role = userSnap.data()?.role || 'user';
-            }
-            
-           
-          
+            }          
             
            
             setTimeout(() => {
@@ -131,7 +128,7 @@ const LoginScreen = () => {
       setLoading(true);
      
       
-      
+      //test information for now 
       const email = 'test@test.com'; 
       const password = 'test123';  
       
@@ -149,7 +146,7 @@ const LoginScreen = () => {
         await setDoc(userRef, {
           name: email.split('@')[0],
           email,
-          role: 'user',
+          role: 'admin', //change here for different roles 
           createdAt: new Date(),
         });
       } else {
@@ -190,6 +187,7 @@ const LoginScreen = () => {
   };
 
   return (
+    <Screen>
     <View>
       <ScrollView>
         <View className="flex-1 w-full items-center justify-center px-4 py-4">
@@ -241,6 +239,7 @@ const LoginScreen = () => {
         </View>
       </ScrollView>
     </View>
+    </Screen>
   );
 };
 

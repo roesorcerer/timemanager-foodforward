@@ -28,7 +28,7 @@ const styles = StyleSheet.create({
     borderRadius: 25,
     justifyContent: 'center',
     alignItems: 'center',
-    width: '80%',
+
   },
   text: {
     color: '#f9f4ee',

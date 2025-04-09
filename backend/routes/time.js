@@ -8,176 +8,377 @@ const logFile = path.join(__dirname, '../time-log.json');
 router.get('/', (req, res) => {
     res.json({
       message: 'Time route is active.',
-      tip: 'Use /time/log to log time and /time/entries to view all logs.',
+      tip: 'Use /time/createtime to log time and /time/gettime to view all logs.',
     });
-  });
+});
 
-//read write from file
+// Read write from file - improved error handling with recovery
 const loadEntries = () => {
-    if (fs.existsSync(logFile)) {
-      return JSON.parse(fs.readFileSync(logFile));
+    try {
+        if (fs.existsSync(logFile)) {
+            const content = fs.readFileSync(logFile, 'utf8');
+            // Handle empty file case
+            if (!content || content.trim() === '') {
+                fs.writeFileSync(logFile, JSON.stringify([]));
+                return [];
+            }
+            return JSON.parse(content);
+        }
+        // If file doesn't exist, create a new one with empty array
+        fs.writeFileSync(logFile, JSON.stringify([]));
+        return [];
+    } catch (error) {
+        console.error('Error loading time entries:', error);
+        // Create backup of problematic file if it exists
+        if (fs.existsSync(logFile)) {
+            const backupFile = `${logFile}.backup-${Date.now()}`;
+            try {
+                fs.copyFileSync(logFile, backupFile);
+                console.log(`Created backup of problematic file: ${backupFile}`);
+            } catch (backupError) {
+                console.error('Failed to create backup:', backupError);
+            }
+            // Reset the file with empty array
+            fs.writeFileSync(logFile, JSON.stringify([]));
+        }
+        return [];
     }
-    return [];
-  };
+};
   
-  const saveEntries = (entries) => {
-    fs.writeFileSync(logFile, JSON.stringify(entries, null, 2));
-  };
+const saveEntries = (entries) => {
+    try {
+        // Ensure entries is always an array
+        const dataToSave = Array.isArray(entries) ? entries : [];
+        fs.writeFileSync(logFile, JSON.stringify(dataToSave, null, 2));
+        return true;
+    } catch (error) {
+        console.error('Error saving time entries:', error);
+        return false;
+    }
+};
 
-  router.get('/entries/user/:userId', (req, res) => {
-    const userId = req.params.userId; // keep it as a string!
-    const entries = loadEntries();
-    const userEntries = entries.filter(entry => entry.userId === userId);
-    return res.json({ entries: userEntries });
-  });
+// Get entries for a specific user by ID
+router.get('/:id', (req, res) => {
+    const userId = req.params.id;
+    try {
+        const entries = loadEntries();
+        const userEntries = entries.filter(entry => 
+            entry.userId && entry.userId.toString() === userId.toString()
+        );
+        
+        if (userEntries.length === 0) {
+            return res.status(404).json({ 
+                error: 'No entries found for this user',
+                userId: userId
+            });
+        }
+        
+        return res.json({ entries: userEntries });
+    } catch (error) {
+        console.error(`Error getting entries for user ${userId}:`, error);
+        return res.status(500).json({ error: 'Server error retrieving user entries' });
+    }
+});
 
+// Time entries POST route - improved error handling and validation
+router.post('/createtime', (req, res) => {
+    console.log('[Clock In] Incoming body:', req.body);
+
+    const { userId, clockInTime, isClockedIn, clockOutTime, hours_worked } = req.body;
   
- //Time entries POST route
-  router.post('/createtime', (req, res) => {
-    console.log('Received request to create time entry');
-
-    const { userId, clockInTime, isClockedIn, clockOutTime, hours_worked} = req.body;
-  
-    const entries = loadEntries();
-
     if (!userId || !clockInTime) {
-      return res.status(400).json({ error: 'Missing required time fields' });
+        return res.status(400).json({ error: 'Missing required time fields (userId or clockInTime)' });
     }
 
-    const newShift = {
-      shiftId: uuidv4(),
-      userId: userId,
-      clockIn: clockInTime,
-      isClockedIn: isClockedIn,
-      clockOut: (clockOutTime == null)? null : clockOutTime,
-      hours_worked: (hours_worked == null)? null : hours_worked,
-    };
+    try {
+        const entries = loadEntries();
+        
+        // Check if user is already clocked in
+        const alreadyClockedIn = entries.find(e => 
+            e.userId && e.userId.toString() === userId.toString() && 
+            e.isClockedIn === true && 
+            !e.clockOut
+        );
+        
+        if (alreadyClockedIn) {
+            console.log(`User ${userId} already has an active shift:`, alreadyClockedIn);
+            return res.status(400).json({ 
+                error: 'User already has an active shift.',
+                activeShift: alreadyClockedIn 
+            });
+        }
 
-    entries.push(newShift);
-    saveEntries(entries);
-  
-    return res.status(201).json({ message: 'Entry saved', entry: newShift });
-  });
+        const newShift = {
+            shiftId: uuidv4(),
+            userId: userId,
+            clockIn: clockInTime,
+            isClockedIn: isClockedIn === false ? false : true, // Default to true if not specified
+            clockOut: clockOutTime || null,
+            hours_worked: hours_worked || null,
+            duration: 0, 
+            timestamp: new Date().toISOString() 
+        };
 
-  router.get('/get_one_time', (req, res) => {
-    const { shiftId, userId} = req.query
-
-    if(!userId || !shiftId) {
-      return res.status(400).json({ error: 'Missing required get fields' });
+        entries.push(newShift);
+        const saved = saveEntries(entries);
+        
+        if (!saved) {
+            return res.status(500).json({ error: 'Failed to save entry to file system' });
+        }
+      
+        return res.status(201).json({ message: 'Entry saved', entry: newShift });
+    } catch (error) {
+        console.error('Error creating time entry:', error);
+        return res.status(500).json({ error: 'Server error creating time entry' });
     }
-    else if (type === 'manual-entry') {
-      // Handle manual entry
-      if (!clockIn || !clockOut || !duration) {
-        return res.status(400).json({ error: 'Manual entries require clockIn, clockOut, and duration' });
-      }
-  
-      const newManualEntry = {
-        shiftId: uuidv4(),
-        userId,
-        type: 'manual-entry',
-        timestamp,
-        clockIn,
-        clockOut,
-        duration,
-        taskId: taskId || null,
-        description: description || ''
-      };
-  
-      entries.push(newManualEntry);
-      saveEntries(entries);
-  
-      return res.status(201).json({ message: 'Manual entry saved', entry: newManualEntry });
+});
+
+// Get a specific time entry
+router.get('/get_one_time', (req, res) => {
+    const { shiftId, userId } = req.query;
+
+    if (!userId || !shiftId) {
+        return res.status(400).json({ error: 'Missing required get fields (userId or shiftId)' });
     }
-  
-   
-    return res.status(400).json({ error: 'Invalid type' });
-  });
-
-  
-    /**
-     * const entries = loadEntries();
-    const timeEntry = [...entries].reverse().find(
-      e => e.userId === userId && e.shiftId === shiftId
-    );
-
-    return res.json({ timeEntry });
-     */
-   
-   
     
+    try {
+        const entries = loadEntries();
+        const timeEntry = entries.find(e => 
+            e.userId && e.userId.toString() === userId.toString() && 
+            e.shiftId === shiftId
+        );
 
-  router.put('/updatetime', (req, res) => {
-    const { shiftId, userId, clockInTime, isClockedIn, clockOutTime, hours_worked} = req.body;
+        if (!timeEntry) {
+            return res.status(404).json({ error: 'Time entry not found' });
+        }
 
-   if (!shiftId) {
-      return res.status(400).json({ error: 'Missing shift id for update' });
+        return res.json({ timeEntry });
+    } catch (error) {
+        console.error('Error getting time entry:', error);
+        return res.status(500).json({ error: 'Server error retrieving time entry' });
     }
+});
 
-    const entries = loadEntries();
-    const timeEntry = [...entries].reverse().find(
-      e => e.userId === userId && e.shiftId === shiftId
-    );
-
-    console.log("Looking for shiftId:", shiftId, "userId:", userId);
-    console.log("Entries:", entries.map(e => ({ userId: e.userId, shiftId: e.shiftId })));
-
-    if (!timeEntry) {
-      return res.status(404).json({ error: 'No shift found for update' });
+// Update a time entry (clock out)
+router.post('/updatetime', (req, res) => {
+    console.log('[Clock Out] Received request body:', req.body);
+    const { shiftId, userId, clockInTime, clockOutTime, duration, isClockedIn } = req.body;
+  
+    if (!shiftId || !userId) {
+        return res.status(400).json({ error: 'Missing shiftId or userId for update' });
     }
- 
-    if (clockInTime != null) timeEntry.clockIn = clockInTime;
-    if (isClockedIn != null) timeEntry.isClockedIn = isClockedIn;
-    if (clockOutTime != null) timeEntry.clockOut = clockOutTime;
-    if (hours_worked != null) timeEntry.hoursWorked = hours_worked;
-
-    saveEntries(entries);
-    return res.status(200).json({ message: 'Clock-out saved', shift: timeEntry });
-  });
-
-
-  router.delete('/delete_time', (req, res) => {
+  
+    try {
+        const entries = loadEntries();
+        console.log('[Clock Out] Looking for entry with userId:', userId, 'and shiftId:', shiftId);
+        
+        // Log relevant entries to help debug
+        const userEntries = entries.filter(e => 
+            e.userId && e.userId.toString() === userId.toString()
+        );
+        
+        console.log(`[Clock Out] Found ${userEntries.length} entries for user ${userId}`);
+        
+        // Find the specific time entry
+        const timeEntry = entries.find(e => 
+            e.userId && e.userId.toString() === userId.toString() && 
+            e.shiftId === shiftId
+        );
+      
+        if (!timeEntry) {
+            console.log('[Clock Out] No match found for', userId, shiftId);
+            return res.status(404).json({ error: 'No shift found for update' });
+        }
+      
+        console.log("[Clock Out] Updating shift:", shiftId, "with data:", req.body);
+      
+        // Update the time entry fields
+        if (clockInTime !== null && clockInTime !== undefined) timeEntry.clockIn = clockInTime;
+        if (clockOutTime !== null && clockOutTime !== undefined) timeEntry.clockOut = clockOutTime;
+        if (duration !== null && duration !== undefined) timeEntry.duration = duration;
+        if (isClockedIn !== null && isClockedIn !== undefined) timeEntry.isClockedIn = isClockedIn;
+        
+        // Update last modified timestamp
+        timeEntry.lastModified = new Date().toISOString();
+      
+        const saved = saveEntries(entries);
+        
+        if (!saved) {
+            return res.status(500).json({ error: 'Failed to save updated entry to file system' });
+        }
+      
+        return res.status(200).json({ message: 'Clock-out successful', shift: timeEntry });
+    } catch (error) {
+        console.error('Error updating time entry:', error);
+        return res.status(500).json({ error: 'Server error updating time entry' });
+    }
+});
+  
+// Delete a time entry
+router.delete('/delete_time', (req, res) => {
     const { shiftId, userId } = req.query;
 
     if (!shiftId || !userId) {
         return res.status(400).json({ error: 'Missing shift id or user id for deletion' });
     }
 
-    const entries = loadEntries();
-    const entryIndex = entries.findIndex(e => e.userId === userId && e.shiftId === shiftId);
+    try {
+        const entries = loadEntries();
+        const entryIndex = entries.findIndex(e => 
+            e.userId && e.userId.toString() === userId.toString() && 
+            e.shiftId === shiftId
+        );
 
-    if (entryIndex === -1) {
-        return res.status(404).json({ error: 'No shift found for deletion' });
+        if (entryIndex === -1) {
+            return res.status(404).json({ error: 'No shift found for deletion' });
+        }
+
+        const deletedEntry = entries.splice(entryIndex, 1)[0];
+        const saved = saveEntries(entries);
+        
+        if (!saved) {
+            return res.status(500).json({ error: 'Failed to save after deletion' });
+        }
+
+        return res.status(200).json({ message: 'Time entry deleted', deletedEntry });
+    } catch (error) {
+        console.error('Error deleting time entry:', error);
+        return res.status(500).json({ error: 'Server error deleting time entry' });
     }
-
-    const deletedEntry = entries.splice(entryIndex, 1)[0];
-    saveEntries(entries);
-
-    return res.status(200).json({ message: 'Time entry deleted', deletedEntry });
 });
-    
-
-
-
-//time track entries route
+  
+// Get all time entries
 router.get('/gettime', (req, res) => {
-    const entries = loadEntries();
-    return res.json({ entries });
-  });
-
-  router.get('/entries/user/:userId', (req, res) => {
-    const userId = parseInt(req.params.userId);
-    const entries = loadEntries();
-    const userEntries = entries.filter(entry => entry.userId === userId);
-    return res.json({ entries: userEntries });
-  });
-
-router.get('/101', (req, res) => {
-    res.send('this is time 101 route');// this gets executed when user visit http://localhost:3000/time/101
+    try {
+        const entries = loadEntries();
+        return res.json({ entries });
+    } catch (error) {
+        console.error('Error getting all time entries:', error);
+        return res.status(500).json({ error: 'Server error retrieving time entries' });
+    }
 });
 
-router.get('/102', (req, res) => {
-    res.send('this is time 102 route');// this gets executed when user visit http://localhost:3000/time/102
+// Get all entries for a specific user
+router.get('/entries/user/:userId', (req, res) => {
+    const userId = req.params.userId; 
+    
+    try {
+        const entries = loadEntries();
+        const userEntries = entries.filter(entry => 
+            entry.userId && entry.userId.toString() === userId.toString()
+        );
+        
+        // Return empty array instead of 404 to make frontend handling easier
+        return res.json({ entries: userEntries });
+    } catch (error) {
+        console.error('Error getting user time entries:', error);
+        return res.status(500).json({ error: 'Server error retrieving user time entries' });
+    }
 });
 
+// Add a route to force reset a user's clocked-in status (admin function for stuck shifts)
+router.post('/reset-user-shift', (req, res) => {
+    const { userId } = req.body;
+    
+    if (!userId) {
+        return res.status(400).json({ error: 'Missing required userId field' });
+    }
+    
+    try {
+        const entries = loadEntries();
+        let resetCount = 0;
+        
+        // Find all active shifts for this user and set them to clocked out
+        entries.forEach(entry => {
+            if (entry.userId && 
+                entry.userId.toString() === userId.toString() && 
+                entry.isClockedIn === true && 
+                !entry.clockOut) {
+                
+                // Close the shift
+                entry.isClockedIn = false;
+                entry.clockOut = new Date().toISOString();
+                const clockInTime = new Date(entry.clockIn).getTime();
+                const clockOutTime = new Date(entry.clockOut).getTime();
+                entry.duration = Math.floor((clockOutTime - clockInTime) / 1000);
+                entry.lastModified = new Date().toISOString();
+                entry.adminReset = true; // Mark as admin reset
+                
+                resetCount++;
+            }
+        });
+        
+        if (resetCount === 0) {
+            return res.status(200).json({ message: 'No active shifts found for this user' });
+        }
+        
+        const saved = saveEntries(entries);
+        
+        if (!saved) {
+            return res.status(500).json({ error: 'Failed to save updated entries' });
+        }
+        
+        return res.status(200).json({ 
+            message: `Reset ${resetCount} active shifts for user`, 
+            count: resetCount 
+        });
+    } catch (error) {
+        console.error('Error resetting user shifts:', error);
+        return res.status(500).json({ error: 'Server error resetting user shifts' });
+    }
+});
+
+// Add a manual entry route
+router.post('/manual-entry', (req, res) => {
+    const { userId, clockIn, clockOut, description } = req.body;
+    
+    if (!userId || !clockIn || !clockOut) {
+        return res.status(400).json({ error: 'Missing required fields (userId, clockIn, clockOut)' });
+    }
+    
+    try {
+        // Validate dates
+        const clockInDate = new Date(clockIn);
+        const clockOutDate = new Date(clockOut);
+        
+        if (isNaN(clockInDate.getTime()) || isNaN(clockOutDate.getTime())) {
+            return res.status(400).json({ error: 'Invalid date format' });
+        }
+        
+        if (clockOutDate <= clockInDate) {
+            return res.status(400).json({ error: 'Clock out time must be after clock in time' });
+        }
+        
+        // Calculate duration in seconds
+        const durationMs = clockOutDate.getTime() - clockInDate.getTime();
+        const durationSeconds = Math.floor(durationMs / 1000);
+        
+        const entries = loadEntries();
+        
+        const newEntry = {
+            shiftId: uuidv4(),
+            userId: userId,
+            clockIn: clockIn,
+            clockOut: clockOut,
+            isClockedIn: false, // Manual entries are always completed shifts
+            duration: durationSeconds,
+            description: description || 'Manual entry',
+            type: 'manual',
+            timestamp: new Date().toISOString()
+        };
+        
+        entries.push(newEntry);
+        const saved = saveEntries(entries);
+        
+        if (!saved) {
+            return res.status(500).json({ error: 'Failed to save manual entry' });
+        }
+        
+        return res.status(201).json({ message: 'Manual entry saved', entry: newEntry });
+    } catch (error) {
+        console.error('Error creating manual entry:', error);
+        return res.status(500).json({ error: 'Server error creating manual entry' });
+    }
+});
 
 module.exports = router;

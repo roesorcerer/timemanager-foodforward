@@ -29,8 +29,9 @@ const handleAddTask = () => {
 
 
 const TaskManagerScreen = () => {
-  // State for storing tasks
-  const [tasks, setTasks] = useState([]);
+
+    // Keeps track of all tasks
+    const [taskList, setTasks] = useState<Task[]>([]);
 
 
   useEffect(() => {
@@ -54,48 +55,73 @@ const TaskManagerScreen = () => {
   }, []);
 
   return (
-    <Screen>
-        {/* Screen Title */}
-        <View style={styles.appTitleContainer}>
-          <Text style={styles.appTitle}>Task Manager</Text>
-        </View>
+    <View className='flex-1 bg-[#eef3f9] px-4 py-6'>
+    <ScrollView>
+      {/* Header */}
+      <View className="mb-6">
+        <Text className='text-2xl font-semibold text-gray-800 text-center'>
+        Task Manager
+        </Text> 
+      </View>
 
-        {/* Action Buttons */}
-          <View className='flex flex-row justify-center space-x-4 my-4'>
-  
-              <Button 
-              onPress={handleEditTask}
-              title={'Edit Task' }
-              color={'#537692'}
-              ></Button>
+      <View className='bg-white rounded-lg px-5 py-5 mb-6 shadow-md'>
+        <Text className='text-lg font-medium text-gray-800 mb-3'>Task List</Text>
 
-            <Button
-            onPress={handleAddTask}
-            title='Add Task'
-            color={'#925356'}
-            ></Button>
-        </View>
-
-      <ScrollView contentContainerStyle={styles.scrollContainer}>
-      
-
-        {/* Tasks List */}
         <View style={styles.listContainer}>
-          {tasks.map((task: Task) => (
-            <View key={task.id} style={styles.card}>
-              {/* Task Details */}
-              <View style={styles.employeeContainer}>
-                  <Text style={styles.employeeName}>{task.name}</Text>
-                <View style={styles.detailRow}>
-                  <FontAwesome5 name="file-alt" size={16} color={Colors.light.text} />
-                  <Text style={styles.detailText}>{task.description}</Text>
-                </View>
-              </View>
-            </View>
-          ))}
+  {taskList.map((task) => (
+    <View key={task.id} className="my-2 px-4 py-3 rounded-[25px] border-2 border-[#f4eef9] bg-[#f9f4ee] shadow-md">
+      <Text className="text-lg font-semibold text-gray-800 text-center">{task.name}</Text>
+      <Text className="text-sm text-gray-600 text-center">{task.description}</Text>
+    </View>
+  ))}
+
+</View>
+      </View>
+
+
+      <View className="flex-row space-x-3 mb-6">
+        {/* Edit Existing Task Button */}
+        <View className="flex-1 bg-white rounded-lg px-3 py-4 shadow-md">
+          <FontAwesome5
+            name="file-alt"
+            size={18}
+            color="#4b5563"
+            style={{ marginBottom: 6 }}
+          />
+          <Text className="font-bold text-gray-800 mb-1" numberOfLines={1}>Edit Task</Text>
+          <Text className='text-xs text-gray-600 mb-2' numberOfLines={2}>Modify an existing task</Text>
+          <Button
+            onPress={handleEditTask}
+            title='Edit'
+            color={Colors.light.buttonPrimary}
+            width="100%"
+          />
         </View>
+
+        {/* Add New Task Button */}
+        <View className="flex-1 bg-white rounded-lg px-3 py-4 shadow-md">
+          <FontAwesome5
+            name="calendar-alt"
+            size={18}
+            color="#4b5563"
+            style={{ marginBottom: 6 }}
+          />
+          <Text className="font-bold text-gray-800 mb-1" numberOfLines={1}>Add Task</Text>
+          <Text className='text-xs text-gray-600 mb-2' numberOfLines={2}>Add a new employee task</Text>
+          <Button
+            onPress={handleAddTask}
+            title='Add'
+            color={Colors.light.buttonSecondary}
+            width="100%"
+          />
+        </View>
+      </View>
+
+
+
+
       </ScrollView>
-    </Screen>
+    </View>
   );
 };
 

@@ -8,6 +8,9 @@ import { Colors, Fonts } from '../constants/Theme';
 import Screen from '../components/Screen';
 import Button from '../components/Button';
 import ManualEntryModal from '@/screens/ManualEntryModal';
+import { uuid } from 'expo-modules-core';
+import { clockIn, clockOut, manualEntry } from '@/database/timeService';
+
 import { TimeEntry } from '../models/TimeEntry';
 
 
@@ -17,7 +20,7 @@ const ClockInScreen = () => {
   const [intervalId, setIntervalId] = useState<NodeJS.Timeout | null>(null);
   const [clockInTime, setClockInTime] = useState('');
   const [isModalVisible, setIsModalVisible] = useState(false);
-
+  const [currentEntryId, setCurrentEntryId] = useState<string>('');
 
 
 
@@ -43,14 +46,14 @@ const ClockInScreen = () => {
   };
 
 
-  const handleClockAction = () => {
+  const handleClockAction = async () => {
     const now = new Date();
     if (!isClockedIn) {
     
       setIsClockedIn(true);
-      const now = new Date();
       setClockInTime(formatDate(now));
 
+      // Start timer
       fetch('http://110.140.7.138:3000/time/log', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -66,10 +69,15 @@ const ClockInScreen = () => {
         setTimer(prev => prev + 1);
       }, 1000);
       setIntervalId(id);
+
+      //send to database
+      let curId = await clockIn(clockInTime, 123);
+      setCurrentEntryId(curId);
+
     } else {
    
       setIsClockedIn(false);
-   
+      // Stop timer
       if (intervalId) {
         clearInterval(intervalId);
         setIntervalId(null);
@@ -80,7 +88,7 @@ const ClockInScreen = () => {
       
       const duration = timer;
 
-      fetch('http://10.140.7.138:3000/time/log', {
+      fetch('http://10.41.25.237:3000/time/log', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -113,35 +121,6 @@ const ClockInScreen = () => {
   const handleBack = () => {
 
     router.push('/home');
-  };
-
-
-  const handleSaveTimeEntry = (entry: TimeEntry) => {
- 
-    fetch('http://10.41.25.237:3000/time/log', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        userId: entry.userId,
-        type: 'manual-entry',
-        timestamp: entry.clockIn.toISOString(),
-        clockIn: entry.clockIn.toISOString(),
-        clockOut: entry.clockOut.toISOString(),
-        duration: entry.duration,
-        taskId: entry.taskId,
-        description: entry.description
-      }),
-    })
-    .then(res => res.json())
-    .then(data => {
-      console.log('Entry saved:', data);
-  
-    })
-    .catch(error => console.error('Save failed:', error));
-  };
-
-  const handleManualEntry = () => {
-    setIsModalVisible(true);
   };
 
 

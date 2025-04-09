@@ -10,6 +10,8 @@ import Button from '../components/Button';
 import ManualEntryModal from '@/screens/ManualEntryModal';
 import { TimeEntry } from '../services/TimeEntry';
 import { ScrollView } from 'react-native';
+import { clockIn, clockOut, manualEntry } from '@/database/timeService';
+
 
 const UserHomeScreen = () => {
   const [userName, setUserName] = useState('');
@@ -23,6 +25,7 @@ const UserHomeScreen = () => {
   const [timer, setTimer] = useState(0);
   const [intervalId, setIntervalId] = useState<NodeJS.Timeout | null>(null);
   const [userId, setUserId] = useState<string>(''); 
+
 
 
   const formatTime = (timeInSeconds: number) => {
@@ -215,7 +218,6 @@ useEffect(() => {
     
     fetchShiftData();
 
-
     return () => {
       if (intervalId) {
         clearInterval(intervalId);
@@ -224,7 +226,7 @@ useEffect(() => {
   }, [userId]);
 
 
-  const handleClockAction = () => {
+  const handleClockAction = async () => {
     const now = new Date();
     console.log('Clock action pressed, current state:', isClockedIn ? 'clocked in' : 'not clocked in');
     
@@ -235,7 +237,7 @@ useEffect(() => {
       setClockInTime(formatDate(now));
 
   
-      fetch('http://10.140.7.138:3000/time/log', {
+      fetch('http://10.41.25.237:3000/time/log', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -271,10 +273,8 @@ useEffect(() => {
       const currentIsClockedIn = isClockedIn; 
       const currentTimer = timer; 
       
-
       setIsClockedIn(false);
       
-
       if (intervalId) {
         clearInterval(intervalId);
         setIntervalId(null);
@@ -282,7 +282,7 @@ useEffect(() => {
       
 
 
-      fetch('http://10.140.7.138:3000/time/log', {
+      fetch('http://10.41.25.237:3000/time/log', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -303,37 +303,21 @@ useEffect(() => {
         
      
         setHoursWorked(prev => prev + (currentTimer / 3600));
-        
-   
         setLastShiftDate(formatDate(now));
-        
-    
-        setTimer(0);
-      })
-      .catch(error => {
-        console.error('Clock-out failed:', error);
-      
-        setIsClockedIn(currentIsClockedIn);
-        
-      
+      } else {
         if (currentIsClockedIn) {
           const id = setInterval(() => {
             setTimer(prev => prev + 1);
           }, 1000);
           setIntervalId(id);
         }
-      });
+      }
     }
-  };
-
- 
+  }
+    
   const handleSaveEntry = (entry: TimeEntry) => {
     console.log('Saving manual entry:', entry);
-    
-    
     setIsModalVisible(false);
-    
-
   };
 
   const handleManualEntry = () => {

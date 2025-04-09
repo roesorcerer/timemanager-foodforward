@@ -11,8 +11,8 @@ router.get('/', (req, res) => {
       tip: 'Use /time/log to log time and /time/entries to view all logs.',
     });
   });
-  
 
+//read write from file
 const loadEntries = () => {
     if (fs.existsSync(logFile)) {
       return JSON.parse(fs.readFileSync(logFile));
@@ -30,51 +30,40 @@ const loadEntries = () => {
     const userEntries = entries.filter(entry => entry.userId === userId);
     return res.json({ entries: userEntries });
   });
- 
-  router.post('/log', (req, res) => {
-    const { userId, type, timestamp, duration, taskId, description, clockIn, clockOut } = req.body;
+
   
-    if (!userId || !type || !timestamp) {
-      return res.status(400).json({ error: 'Missing required fields' });
-    }
+ //Time entries POST route
+  router.post('/createtime', (req, res) => {
+    console.log('Received request to create time entry');
+
+    const { userId, clockInTime, isClockedIn, clockOutTime, hours_worked} = req.body;
   
     const entries = loadEntries();
+
+    if (!userId || !clockInTime) {
+      return res.status(400).json({ error: 'Missing required time fields' });
+    }
+
+    const newShift = {
+      shiftId: uuidv4(),
+      userId: userId,
+      clockIn: clockInTime,
+      isClockedIn: isClockedIn,
+      clockOut: (clockOutTime == null)? null : clockOutTime,
+      hours_worked: (hours_worked == null)? null : hours_worked,
+    };
+
+    entries.push(newShift);
+    saveEntries(entries);
   
-    if (type === 'clock-in') {
-      const newShift = {
-        shiftId: uuidv4(),
-        userId,
-        type: 'clock-in',
-        timestamp,
-        clockIn: timestamp,
-        clockOut: null,
-        duration: null,
-        taskId: taskId || null,  
-        description: description || ''  
-      };
-  
-      entries.push(newShift);
-      saveEntries(entries);
-  
-      return res.status(201).json({ message: 'Entry saved', entry: newShift });
-    } 
-    else if (type === 'clock-out') {
-      const openShift = [...entries].reverse().find(
-        e => e.userId === userId && e.type === 'clock-in' && e.clockOut === null
-      );
-  
-      if (!openShift) {
-        return res.status(404).json({ error: 'No active shift found to clock out' });
-      }
-  
-      openShift.clockOut = timestamp;
-      openShift.duration = duration;
-  
-      saveEntries(entries);
-      return res.status(200).json({ 
-        message: 'Clock-out saved', 
-        entry: openShift
-      });
+    return res.status(201).json({ message: 'Entry saved', entry: newShift });
+  });
+
+  router.get('/get_one_time', (req, res) => {
+    const { shiftId, userId} = req.query
+
+    if(!userId || !shiftId) {
+      return res.status(400).json({ error: 'Missing required get fields' });
     }
     else if (type === 'manual-entry') {
       // Handle manual entry
@@ -104,8 +93,73 @@ const loadEntries = () => {
     return res.status(400).json({ error: 'Invalid type' });
   });
 
+  
+    /**
+     * const entries = loadEntries();
+    const timeEntry = [...entries].reverse().find(
+      e => e.userId === userId && e.shiftId === shiftId
+    );
 
-router.get('/entries', (req, res) => {
+    return res.json({ timeEntry });
+     */
+   
+   
+    
+
+  router.put('/updatetime', (req, res) => {
+    const { shiftId, userId, clockInTime, isClockedIn, clockOutTime, hours_worked} = req.body;
+
+   if (!shiftId) {
+      return res.status(400).json({ error: 'Missing shift id for update' });
+    }
+
+    const entries = loadEntries();
+    const timeEntry = [...entries].reverse().find(
+      e => e.userId === userId && e.shiftId === shiftId
+    );
+
+    console.log("Looking for shiftId:", shiftId, "userId:", userId);
+    console.log("Entries:", entries.map(e => ({ userId: e.userId, shiftId: e.shiftId })));
+
+    if (!timeEntry) {
+      return res.status(404).json({ error: 'No shift found for update' });
+    }
+ 
+    if (clockInTime != null) timeEntry.clockIn = clockInTime;
+    if (isClockedIn != null) timeEntry.isClockedIn = isClockedIn;
+    if (clockOutTime != null) timeEntry.clockOut = clockOutTime;
+    if (hours_worked != null) timeEntry.hoursWorked = hours_worked;
+
+    saveEntries(entries);
+    return res.status(200).json({ message: 'Clock-out saved', shift: timeEntry });
+  });
+
+
+  router.delete('/delete_time', (req, res) => {
+    const { shiftId, userId } = req.query;
+
+    if (!shiftId || !userId) {
+        return res.status(400).json({ error: 'Missing shift id or user id for deletion' });
+    }
+
+    const entries = loadEntries();
+    const entryIndex = entries.findIndex(e => e.userId === userId && e.shiftId === shiftId);
+
+    if (entryIndex === -1) {
+        return res.status(404).json({ error: 'No shift found for deletion' });
+    }
+
+    const deletedEntry = entries.splice(entryIndex, 1)[0];
+    saveEntries(entries);
+
+    return res.status(200).json({ message: 'Time entry deleted', deletedEntry });
+});
+    
+
+
+
+//time track entries route
+router.get('/gettime', (req, res) => {
     const entries = loadEntries();
     return res.json({ entries });
   });

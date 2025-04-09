@@ -27,7 +27,6 @@ const UserHomeScreen = () => {
   const [userId, setUserId] = useState<string>(''); 
 
 
-
   const formatTime = (timeInSeconds: number) => {
     const hours = Math.floor(timeInSeconds / 3600);
     const minutes = Math.floor((timeInSeconds % 3600) / 60);
@@ -304,7 +303,6 @@ useEffect(() => {
      
         setHoursWorked(prev => prev + (currentTimer / 3600));
         setLastShiftDate(formatDate(now));
-      } else {
         if (currentIsClockedIn) {
           const id = setInterval(() => {
             setTimer(prev => prev + 1);
@@ -312,8 +310,13 @@ useEffect(() => {
           setIntervalId(id);
         }
       }
-    }
+    )
   }
+}
+    
+    
+  
+
     
   const handleSaveEntry = (entry: TimeEntry) => {
     console.log('Saving manual entry:', entry);

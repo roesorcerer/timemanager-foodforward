@@ -1,111 +1,247 @@
-// screens/LoginScreen.tsx
-import React, { useState } from 'react';
-import { View, Text, Image, StyleSheet } from 'react-native';
+import React, { useState, useEffect } from 'react';
+import { View, Text, Image, ScrollView, Alert  } from 'react-native';
 import Screen from '../components/Screen';
 import Button from '../components/Button';
-import { GoogleAuthProvider, signInWithCredential } from 'firebase/auth';
-import { auth } from '../config/firebase';
-import { GlobalStyles, Colors } from '../constants/Theme';
+import { GoogleAuthProvider, signInWithCredential, signInWithEmailAndPassword } from 'firebase/auth';
+import { auth, db, GOOGLE_CLIENT_IDS } from '../config/firebase';
+import { doc, getDoc, setDoc } from 'firebase/firestore';
+import { Colors } from '../constants/Theme';
 import * as WebBrowser from 'expo-web-browser';
 import * as Google from 'expo-auth-session/providers/google';
-import { router } from 'expo-router'; 
+import { router } from 'expo-router';
+import * as AuthSession from 'expo-auth-session';
 
-
-// Initialize web browser
 WebBrowser.maybeCompleteAuthSession();
+
+const DEBUG_AUTH = true;
 
 const LoginScreen = () => {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
-  // Set up Google Auth with BOTH client IDs
+
+  const redirectUri = 'https://auth.expo.io/@roesorcerer/myapp1/';
+  
+
+
+  useEffect(() => {
+    
+  }, []);
+
   const [request, response, promptAsync] = Google.useAuthRequest({
-    androidClientId: '939560089642-add_android_client_id_here.apps.googleusercontent.com', 
-    webClientId: '939560089642-add_web_client_id_here.apps.googleusercontent.com',
-    // The IDs above are placeholders
+    clientId: GOOGLE_CLIENT_IDS.webClientId,
+    iosClientId: GOOGLE_CLIENT_IDS.iosClientId,
+    androidClientId: GOOGLE_CLIENT_IDS.androidClientId,
+    scopes: ['profile', 'email'],
+    redirectUri
   });
 
-  // Handle the auth response
-  React.useEffect(() => {
-    if (response?.type === 'success') {
-      setLoading(true);
-      const { id_token } = response.params;
+  useEffect(() => {
+    if (!response) return;
+    
+    const handleLogin = async () => {
       
-      // Sign in to Firebase
-      const credential = GoogleAuthProvider.credential(id_token);
-      signInWithCredential(auth, credential)
-        .then(() => {
-          console.log('✅ Sign-in successful!');
+      
+      if (response.type === 'success') {
+        try {
+          setLoading(true);
+          
+          
+    
+          if (!response.authentication) {
+            throw new Error('No authentication data received');
+          }
+          
+        
+          const { idToken, accessToken } = response.authentication;
+          
+          
+          if (!idToken) {
+            throw new Error('No ID token received from Google');
+          }
+          
+          try {
+        
+            
+            const credential = GoogleAuthProvider.credential(idToken, accessToken);
+            
+          
+           
+            const userCred = await signInWithCredential(auth, credential);
+           
+            
+          
+            const userRef = doc(db, 'users', userCred.user.uid);
+            let role = 'user';
+            
+            const userSnap = await getDoc(userRef);
+            if (!userSnap.exists()) {
+             
+              await setDoc(userRef, {
+                name: userCred.user.displayName || 'Anonymous',
+                email: userCred.user.email,
+                role: 'user',
+                profilePic: userCred.user.photoURL || '',
+                createdAt: new Date(),
+              });
+            } else {
+              
+              role = userSnap.data()?.role || 'user';
+            }
+            
+           
+          
+            
+           
+            setTimeout(() => {
+              if (role === 'admin') {
+               
+                router.replace('/manager');
+              } else {
+                
+                router.replace('/home');
+              }
+            }, 500);
+            
+          } catch (error) {
+            const firebaseError = error as { message?: string };
+            
+            setError(`Firebase authentication failed: ${firebaseError.message || 'Unknown error'}`);
+          }
+        } catch (error) {
+          const err = error as { message?: string };
+          
+          setError(`Login failed: ${err.message || 'Unknown error'}`);
+        } finally {
           setLoading(false);
-          router.replace('/(tabs)/home');
-        })
-        .catch((error) => {
-          console.error('❌ Sign-in error:', error);
-          setError('Authentication failed. Please try again.');
-          setLoading(false);
-        });
-    }
+        }
+      } else if (response.type === 'error') {
+       
+        setError(`Google sign-in error: ${response.error?.message || 'Unknown error'}`);
+        setLoading(false);
+      }
+    };
+    
+    handleLogin();
   }, [response]);
 
-  const handleSignIn = async () => {
-    setError('');
+  
+  const handleEmailLogin = async () => {
     try {
       setLoading(true);
-      await promptAsync();
-    } catch (err) {
-      console.error('Sign-in error:', err);
-      setError('Google Sign-In failed. Please try again.');
+     
+      
+      
+      const email = 'test@test.com'; 
+      const password = 'test123';  
+      
+      const userCred = await signInWithEmailAndPassword(auth, email, password);
+     
+      
+      // Check user role in Firestore
+      const userRef = doc(db, 'users', userCred.user.uid);
+      const userSnap = await getDoc(userRef);
+      
+      let role = 'user';
+      
+      if (!userSnap.exists()) {
+       
+        await setDoc(userRef, {
+          name: email.split('@')[0],
+          email,
+          role: 'user',
+          createdAt: new Date(),
+        });
+      } else {
+       
+        role = userSnap.data()?.role || 'user';
+      }
+      
+     
+      if (role === 'admin') {
+        router.replace('/manager');
+      } else {
+        router.replace('/home');
+      }
+    } catch (error) {
+      const err = error as { message?: string };
+      
+      setError(`Email login failed: ${err.message || 'Unknown error'}`);
+    } finally {
       setLoading(false);
     }
   };
 
-  return (
-    <Screen>
-      {/* Container */}
-      <View className="flex-1 w-full items-center justify-center px-6">
-        
-        {/* Image - HeroCard */}
-        <View className="w-full mb-4">
-        <Image
-            source={require('../assets/images/logo.jpeg')}
-            className="w-full aspect-[1.25] rounded-xl"
-            resizeMode="contain"
-          />
-        </View>
+  const handleRequestAccount = () => {
+    Alert.alert(
+      "Request New Account",
+      "A notification will be sent to the administrator. They will contact you to set up your account.",
+      [
+        { text: "Cancel", style: "cancel" },
+        { 
+          text: "Send Request", 
+          onPress: () => {
+            
+            Alert.alert("Request Sent", "The administrator has been notified of your request.");
+          } 
+        }
+      ]
+    );
+  };
 
-       {/* Title */}
-       <Text className="text-4xl font-bold text-center text-gray-800 mb-2">
+  return (
+    <View>
+      <ScrollView>
+        <View className="flex-1 w-full items-center justify-center px-4 py-4">
+          {/* Logo */}
+          <View className=" mb-6">
+            <Image
+              source={require('../assets/images/logo.jpeg')}
+              className="w-full aspect-[100] rounded-xl"
+              resizeMode="contain"
+            />
+          </View>
+
+          <Text className="text-4xl font-bold text-center text-gray-800 mb-2">
             🍳FoodForward TimeManagement
           </Text>
-        
-        {/* Subtitle */}
-        <Text className="text-base text-gray-600 text-center mb-4">Log your work hours effortlessly</Text>
-        
-        {/* Error */}
-        {error ? <Text className="text-red-600 text-center mb-3">{error}</Text> : null}
+          <Text className="text-base text-gray-600 text-center mb-4">
+            Log your work hours effortlessly
+          </Text>
 
-        {/* Google Sign-In Button */}
-        <View className="w-full items-center mb-4">
-          <Button 
-            title={loading ? "Signing in..." : "Sign in with Google"} 
-            onPress={handleSignIn}
-            
+          {error ? (
+            <Text className="text-red-600 text-center mb-3">{error}</Text>
+          ) : null}
+
+
+
+          <View className="w-full items-center mb-4">
+            <Button
+              title="Sign in with Email (Test)"
+              onPress={handleEmailLogin}
+              color={Colors.light.buttonPrimary}
+              width="80%"
+            />
+          </View>
+
+          <View style={{ flex: 1 }}>
+          {/* Spacer to push button to bottom */}
+            </View>
+        
+        <View className="w-full items-center pt-10">
+          <Button
+            title="Request New Account"
+            onPress={handleRequestAccount}
+            color={Colors.light.buttonSecondary}
+            width="40%"
           />
         </View>
-
-        {/* New Account Button */}
-        <View className="w-full items-center">
-        <Button
-          title="New Account"
-          onPress={() => console.log("Navigate to new account")}
-          color={Colors.light.buttonSecondary}
-          width="80%"
-        />
+      
+          
         </View>
-      </View>
-    </Screen>
+      </ScrollView>
+    </View>
   );
 };
-
 
 export default LoginScreen;

@@ -1,5 +1,12 @@
 import React, { useEffect, useState } from 'react';
-import { View, Text, TouchableOpacity, Image, FlatList } from 'react-native';
+import {
+  View,
+  Text,
+  TouchableOpacity,
+  Image,
+  Modal,
+  Pressable,
+} from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 
@@ -10,20 +17,25 @@ type UserData = {
 
 export default function UserScreen() {
   const [user, setUser] = useState<UserData | null>(null);
+  const [activeModal, setActiveModal] = useState<string | null>(null);
   const router = useRouter();
 
   useEffect(() => {
-    fetch('http://localhost:3000/users/1') 
+    fetch('http://10.140.7.138:3000/users/') 
       .then(res => res.json())
-      .then(data => setUser(data))
+      .then(data => {
+        if (data.users && data.users.length > 0) {
+          setUser(data.users[0]); // ✅ Set the first user object
+        }
+      })
       .catch(err => console.error('User fetch error:', err));
   }, []);
 
   const settings = [
-    'Language Preferences',
-    'Manage Notifications',
-    'General Settings',
-    'Get Support',
+    { title: 'Change Weekly Hour Limit', key: 'limit' },
+    { title: 'Edit Display Name', key: 'name' },
+    { title: 'Request Manual Time Entry', key: 'manual' },
+    { title: 'Contact Support', key: 'support' },
   ];
 
   return (
@@ -47,12 +59,15 @@ export default function UserScreen() {
 
       {/* Settings List */}
       <View className="bg-[#fffbe6] rounded-xl shadow-sm">
-        {settings.map((item, index) => (
+        {settings.map((item) => (
           <TouchableOpacity
-            key={index}
+            key={item.key}
+            onPress={() => setActiveModal(item.key)}
             className="flex-row justify-between items-center px-4 py-4 border-b border-gray-200"
           >
-            <Text className="text-base font-medium text-gray-800">{item}</Text>
+            <Text className="text-base font-medium text-gray-800">
+              {item.title}
+            </Text>
             <Ionicons name="chevron-forward" size={20} color="#333" />
           </TouchableOpacity>
         ))}
@@ -67,6 +82,40 @@ export default function UserScreen() {
           <Ionicons name="arrow-back" size={20} color="#fff" />
         </TouchableOpacity>
       </View>
+
+      {/* Modals */}
+      {settings.map((item) => (
+        <Modal
+          key={item.key}
+          visible={activeModal === item.key}
+          animationType="slide"
+          transparent
+          onRequestClose={() => setActiveModal(null)}
+        >
+          <Pressable
+            className="flex-1 bg-black/30 justify-center items-center"
+            onPress={() => setActiveModal(null)}
+          >
+            <View className="w-4/5 bg-white rounded-xl p-6">
+              <Text className="text-lg font-semibold mb-4">
+                {item.title}
+              </Text>
+              <Text className="text-sm text-gray-600 mb-6">
+                {item.title === 'Change Weekly Hour Limit' && 'Adjust the number of hours you aim to work this week.'}
+                {item.title === 'Edit Display Name' && 'Update the name shown on your dashboard.'}
+                {item.title === 'Request Manual Time Entry' && 'If you missed clocking in or out, submit your correction here.'}
+                {item.title === 'Contact Support' && 'Reach out to the admin team for help.'}
+              </Text>
+              <TouchableOpacity
+                className="bg-blue-600 px-4 py-2 rounded-md self-end"
+                onPress={() => setActiveModal(null)}
+              >
+                <Text className="text-white font-medium">Close</Text>
+              </TouchableOpacity>
+            </View>
+          </Pressable>
+        </Modal>
+      ))}
     </View>
   );
 }

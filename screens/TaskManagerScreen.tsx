@@ -67,7 +67,7 @@ const TaskManagerScreen = () => {
       <View className='bg-white rounded-lg px-5 py-5 mb-6 shadow-md'>
         <Text className='text-lg font-medium text-gray-800 mb-3'>Task List</Text>
 
-        <View style={styles.listContainer}>
+        <View className="mt-[10px]">
   {taskList.map((task) => (
     <View key={task.id} className="my-2 px-4 py-3 rounded-[25px] border-2 border-[#f4eef9] bg-[#f9f4ee] shadow-md">
       <Text className="text-lg font-semibold text-gray-800 text-center">{task.name}</Text>
@@ -126,113 +126,5 @@ const TaskManagerScreen = () => {
 };
 
 
-const styles = StyleSheet.create({
-  appTitle: {
-    fontSize: 36,
-    fontWeight: 'bold',
-    color: Colors.light.text,
-    fontFamily: Fonts.primary,
-    lineHeight: 100,
-  },
-  appTitleContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 4,
-  },
-  card: {
-    marginVertical: 10,
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    backgroundColor: '#f9f4ee',
-    borderRadius: 25,
-    borderWidth: 2,
-    borderColor: '#f4eef9',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
-    elevation: 2,
-  },
-  detailRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    marginBottom: 4,
-  },
-  detailText: {
-    marginLeft: 8,
-    fontSize: 15,
-    fontFamily: 'Martel',
-    fontWeight: '300',
-    color: '#030303',
-  },
-
-  nameText: {
-    marginLeft: 8,
-    fontSize: 200,
-    fontFamily: 'Martel',
-    fontWeight: '300',
-    color: '#030303',
-  },
-  buttonRow: {
-    flexDirection: 'row',
-    justifyContent: 'center',
-    marginVertical: 20,
-    marginHorizontal: 10,
-  },
-  editButton: {
-    fontSize: 50,
-    backgroundColor: '#b3cde4',
-    borderRadius: 25,
-    paddingVertical: 4,
-    paddingHorizontal: 12,
-    marginRight: 8,
-  },
-  addButton: {
-    fontSize: 20,
-    backgroundColor: '#cde4b3',
-    borderRadius: 25,
-    paddingVertical: 4,
-    paddingHorizontal: 12,
-  },
-  buttonText: {
-    fontSize: 14,
-    fontFamily: 'Source Sans Pro',
-    fontWeight: '300',
-    color: '#000',
-  },
-  scrollContainer: {
-    paddingBottom: 20,
-  },
-  listContainer: {
-    marginTop: 10,
-  },
-  detailsContainer: {
-    marginTop: 8,
-  },
-
-  taskTitleText: {
-    fontSize: 20,
-    fontWeight: '700',
-    fontFamily: 'Martel',
-    color: '#222',
-    marginBottom: 6,
-  },
-
-  employeeContainer: {
-    flexDirection: 'column',
-    alignItems: 'center',
-    marginBottom: 10,
-  },
-  employeeName: {
-    fontSize: 20,
-    color: '#515151',
-    fontFamily: 'Fira Sans Extra Condensed',
-    marginLeft: 12,
-    marginBottom: 15,
-  },
-
-
-});
 
 export default TaskManagerScreen;

@@ -2,11 +2,13 @@
     "tasks": [
         { 
           "id": 1, 
-          "name": "Meal Prep" 
+          "name": "Meal Prep" ,
+          "description" : "Description for Meal Prep"
         },
         { 
           "id": 2, 
-          "name": "Delivery" 
+          "name": "Delivery" ,
+          "description" : "Description for Delivery"
         }
       ],
 

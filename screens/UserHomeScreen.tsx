@@ -9,9 +9,11 @@ import Button from '../components/Button';
 import ManualEntryModal from '@/screens/ManualEntryModal';
 import { TimeEntry } from '../services/TimeEntry';
 import { ScrollView } from 'react-native';
+import { useLocalSearchParams } from 'expo-router';
+
 
 // Define your server URL as a constant
-const SERVER_URL = 'http://10.41.25.237:3000';
+const SERVER_URL = 'http://10.140.7.138:3000';
 
 // Types for better type safety
 interface Shift {
@@ -26,7 +28,8 @@ interface Shift {
 const UserHomeScreen = () => {
   // User and UI state
   const [userName, setUserName] = useState('');
-  const [userId, setUserId] = useState<string>('');
+  const { userId } = useLocalSearchParams();
+  const [localUserId, setLocalUserId] = useState(userId ?? '');
   const [isLoading, setIsLoading] = useState(false);
   const [isModalVisible, setIsModalVisible] = useState(false);
   
@@ -42,6 +45,8 @@ const UserHomeScreen = () => {
   const [weekRange, setWeekRange] = useState('');
   const [hoursWorked, setHoursWorked] = useState(0);
   const [totalHoursTarget, setTotalHoursTarget] = useState(10);
+
+
 
   // Utility functions for date and time formatting
   const formatTime = (timeInSeconds: number) => {
@@ -666,7 +671,7 @@ const UserHomeScreen = () => {
         visible={isModalVisible}
         onClose={() => setIsModalVisible(false)}
         onSave={handleSaveEntry}
-        userId={userId}
+        userId={''}
       />
     </View>
   );

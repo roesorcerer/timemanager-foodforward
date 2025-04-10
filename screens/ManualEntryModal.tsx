@@ -284,6 +284,9 @@ const ManualEntryModal: React.FC<ManualEntryModalProps> = ({
                       display={Platform.OS === 'ios' ? 'spinner' : 'default'}
                       onChange={handleClockInChange}
                       style={{width: 300}}
+                      textColor="#000"
+                      themeVariant="dark"
+
                     />
                     {Platform.OS === 'ios' && (
                       <Button
@@ -349,7 +352,7 @@ const ManualEntryModal: React.FC<ManualEntryModalProps> = ({
                 {showTaskDropdown && (
                   <View style={styles.dropdownContainer}>
                     <ScrollView 
-                      style={{ maxHeight: 150 }} 
+                       
                       contentContainerStyle={{ flexGrow: 1 }}
                     >
                       {AVAILABLE_TASKS.map(task => (
@@ -454,7 +457,7 @@ const styles = StyleSheet.create({
   modalView: {
     width: '100%',
     maxWidth: 500,
-    maxHeight: '90%',
+   
     backgroundColor: '#fff',
     borderRadius: 12,
     overflow: 'hidden',
@@ -493,7 +496,7 @@ const styles = StyleSheet.create({
     The main ScrollView area 
   */
   scrollArea: {
-    flex: 1,
+    
   },
   contentContainer: {
     padding: 16,

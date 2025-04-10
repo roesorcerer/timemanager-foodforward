@@ -5,6 +5,8 @@ const fs = require('fs');
 const path = require('path');
 const logFile = path.join(__dirname, '../time-log.json');
 
+const db = require('../db'); // import from json to db
+
 router.get('/', (req, res) => {
     res.json({
       message: 'Time route is active.',
@@ -80,58 +82,73 @@ router.get('/:id', (req, res) => {
     }
 });
 
-// Time entries POST route - improved error handling and validation
+// Changing to SQLite instead of Json 
 router.post('/createtime', (req, res) => {
-    console.log('[Clock In] Incoming body:', req.body);
-
-    const { userId, clockInTime, isClockedIn, clockOutTime, hours_worked } = req.body;
-  
-    if (!userId || !clockInTime) {
-        return res.status(400).json({ error: 'Missing required time fields (userId or clockInTime)' });
-    }
-
     try {
-        const entries = loadEntries();
-        
-        // Check if user is already clocked in
-        const alreadyClockedIn = entries.find(e => 
-            e.userId && e.userId.toString() === userId.toString() && 
-            e.isClockedIn === true && 
-            !e.clockOut
-        );
-        
-        if (alreadyClockedIn) {
-            console.log(`User ${userId} already has an active shift:`, alreadyClockedIn);
-            return res.status(400).json({ 
-                error: 'User already has an active shift.',
-                activeShift: alreadyClockedIn 
-            });
-        }
-
-        const newShift = {
-            shiftId: uuidv4(),
-            userId: userId,
-            clockIn: clockInTime,
-            isClockedIn: isClockedIn === false ? false : true, // Default to true if not specified
-            clockOut: clockOutTime || null,
-            hours_worked: hours_worked || null,
-            duration: 0, 
-            timestamp: new Date().toISOString() 
-        };
-
-        entries.push(newShift);
-        const saved = saveEntries(entries);
-        
-        if (!saved) {
-            return res.status(500).json({ error: 'Failed to save entry to file system' });
-        }
-      
-        return res.status(201).json({ message: 'Entry saved', entry: newShift });
+     const { userId, clockInTime, isClockedIn, clockOutTime, hours_worked } = req.body;
+     
+     if (!userId || !clockInTime) {
+       return res.status(400).json({ error: 'Missing required fields (userId or clockInTime)' });
+     }
+    
+     // We assume "isClockedIn" is a boolean (true/false). Convert to 1 or 0 for DB:
+     const isClockedInVal = isClockedIn ? 1 : 0;
+    
+     // Insert into the table
+     const insertSql = `
+       INSERT INTO time_entries (
+         userId,
+         clockIn,
+         isClockedIn,
+         clockOut,
+         hours_worked,
+         duration,
+         createdAt,
+         updatedAt
+       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+     `;
+    
+     const now = new Date().toISOString(); // for createdAt/updatedAt
+    
+     db.run(
+       insertSql,
+       [
+         userId,
+         clockInTime,
+         isClockedInVal,
+         clockOutTime || null,
+         hours_worked || null,
+         0,    // duration = 0 for now
+         now,
+         now
+       ],
+       function (err) {
+         if (err) {
+           console.error('Failed to insert time entry:', err);
+           return res.status(500).json({ error: 'Failed to insert time entry' });
+         }
+    
+         // Return the newly created row ID
+         const newEntryId = this.lastID;
+    
+         // Optionally, you can SELECT the row back to return the entire new entry
+         const selectSql = 'SELECT * FROM time_entries WHERE id = ?';
+         db.get(selectSql, [newEntryId], (err, row) => {
+           if (err) {
+             console.error('Failed to select inserted row:', err);
+             return res.status(500).json({ error: 'Insert succeeded, but failed to retrieve the entry' });
+           }
+    
+           // Return the row as JSON
+           res.status(201).json({ message: 'Entry saved', entry: row });
+         });
+       }
+     );
     } catch (error) {
-        console.error('Error creating time entry:', error);
-        return res.status(500).json({ error: 'Server error creating time entry' });
+     console.error('Error creating time entry:', error);
+     return res.status(500).json({ error: 'Server error creating time entry' });
     }
-});
+    });
 
 // Get a specific time entry
 router.get('/get_one_time', (req, res) => {

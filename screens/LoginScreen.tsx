@@ -133,6 +133,7 @@ const LoginScreen = () => {
       const password = 'test123';  
       
       const userCred = await signInWithEmailAndPassword(auth, email, password);
+      const userId = userCred.user.uid;
      
       
       // Check user role in Firestore
@@ -157,8 +158,10 @@ const LoginScreen = () => {
      
       if (role === 'admin') {
         router.replace('/manager');
+        params: {userId};
       } else {
         router.replace('/home');
+        params: {userId};
       }
     } catch (error) {
       const err = error as { message?: string };

@@ -13,23 +13,10 @@ import { useLocalSearchParams } from 'expo-router';
 
 
 // Define your server URL as a constant
-const SERVER_URL = 'http://10.140.7.138:3000';
-
-// Types for better type safety
-interface Shift {
-  shiftId: string;
-  userId: string;
-  clockIn: string;
-  clockOut: string | null;
-  isClockedIn: boolean;
-  duration: number | null;
-}
-
+const SERVER_URL = 'http://10.41.25.237:3000';
 const UserHomeScreen = () => {
   // User and UI state
-  const [userName, setUserName] = useState('');
-  const { userId } = useLocalSearchParams();
-  const [localUserId, setLocalUserId] = useState(userId ?? '');
+  const [userId, setUserId] = useState<string>('u2'); // test user hardcoded
   const [isLoading, setIsLoading] = useState(false);
   const [isModalVisible, setIsModalVisible] = useState(false);
   
@@ -37,7 +24,7 @@ const UserHomeScreen = () => {
   const [isClockedIn, setIsClockedIn] = useState(false);
   const [clockInTime, setClockInTime] = useState('');
   const [timer, setTimer] = useState(0);
-  const [currentShift, setCurrentShift] = useState<Shift | null>(null);
+  const [currentShift, setCurrentShift] = useState<TimeEntry | null>(null);
   const [intervalId, setIntervalId] = useState<NodeJS.Timeout | null>(null);
   
   // Progress tracking state
@@ -86,7 +73,7 @@ const UserHomeScreen = () => {
   };
 
   // Calculate weekly hours worked
-  const calculateWeeklyHours = useCallback((entries: Shift[]) => {
+  const calculateWeeklyHours = useCallback((entries: TimeEntry[]) => {
     if (!entries || entries.length === 0) {
       setHoursWorked(0);
       return;
@@ -153,7 +140,7 @@ const UserHomeScreen = () => {
   }, [intervalId]);
 
   // Process user entries to find active shifts and calculate hours
-  const handleUserEntries = useCallback((entries: Shift[]) => {
+  const handleUserEntries = useCallback((entries: TimeEntry[]) => {
     if (!entries || entries.length === 0) {
       console.log('No entries found for user');
       setIsClockedIn(false);
@@ -166,7 +153,7 @@ const UserHomeScreen = () => {
     
     // Look for active shift (clocked in but not out)
     const activeShift = entries.find(entry => 
-      entry && entry.isClockedIn === true && !entry.clockOut
+      entry && entry.isClockedIn > 0 && !entry.clockOut
     );
     
     if (activeShift) {
@@ -257,287 +244,149 @@ const UserHomeScreen = () => {
     }
   }, [userId, fetchUserTimeEntries, handleUserEntries]);
 
-  // Handle clock in action
-  const handleClockIn = useCallback(async () => {
+
+
+  const handleClockAction = useCallback(async (): Promise<void> => {
+    if (isLoading) return;
+    setIsLoading(true);
+  
     try {
-      console.log('Attempting to clock in');
-      const now = new Date();
-      
-      // Create the request payload
-      const payload = {
-        userId: userId,
-        clockInTime: now.toISOString(),
-        isClockedIn: true,
-        clockOutTime: null,
-        hours_worked: null
-      };
-      
-      console.log('Clock-in payload:', payload);
-      
-      // Send the request to server
-      const response = await fetch(`${SERVER_URL}/time/createtime`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
-      });
-      
-      const responseData = await response.json();
-      
-      if (!response.ok) {
-        console.error(`Clock-in failed. Status: ${response.status}`, responseData);
-        
-        // If user already has an active shift, retrieve and use it
-        if (responseData.activeShift) {
-          console.log('User already has an active shift, using it:', responseData.activeShift);
-          
-          // Clear any existing timer
-          clearTimerInterval();
-          
-          // Set state with active shift data
-          setCurrentShift(responseData.activeShift);
-          setIsClockedIn(true);
-          setClockInTime(formatDate(new Date(responseData.activeShift.clockIn)));
-          
-          // Calculate elapsed time for timer
-          const clockInTime = new Date(responseData.activeShift.clockIn).getTime();
-          const now = new Date().getTime();
-          const elapsedSeconds = Math.floor((now - clockInTime) / 1000);
-          setTimer(elapsedSeconds);
-          
-          // Start timer
-          const id = setInterval(() => {
-            setTimer(prev => prev + 1);
-          }, 1000);
-          setIntervalId(id);
-          
-          return true;
-        } else {
-          throw new Error(responseData.error || 'Failed to clock in');
-        }
-      } else {
-        console.log('Clock-in successful:', responseData);
-        
-        // Clear any existing timer
-        clearTimerInterval();
-        
-        // Update local state
+      if (!userId) {
+        Alert.alert('Error', 'User ID not set. Please log in again.');
+        setIsLoading(false);
+        return;
+      }
+  
+      // ========= CLOCK IN =========
+      if (!isClockedIn) {
+        const now = new Date();
+        // Optimistic UI update
         setIsClockedIn(true);
         setClockInTime(formatDate(now));
-        setCurrentShift(responseData.entry);
-        
-        // Start the timer
-        const id = setInterval(() => {
-          setTimer(prev => prev + 1);
-        }, 1000);
-        setIntervalId(id);
-        
-        return true;
+        // Clear any previous timer
+        if (intervalId) {
+          clearInterval(intervalId);
+          setIntervalId(null);
+        }
+        // Start a new timer
+        const newIntervalId = setInterval(() => setTimer(prev => prev + 1), 1000);
+        setIntervalId(newIntervalId);
+  
+        const payload = {
+          userId: userId,
+          clockInTime: now.toISOString(),
+          isClockedIn: true,
+          clockOutTime: null,
+          hours_worked: null,
+        };
+  
+        console.log('Clock-in payload:', payload);
+  
+        const response = await fetch(`${SERVER_URL}/time/createtime`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+  
+        let data: any;
+        if (typeof response.json === 'function') {
+          data = await response.json();
+        } else {
+          data = await response.text();
+          console.error('Response does not support .json():', data);
+        }
+  
+        if (!response.ok) {
+          console.error(`Clock-in failed. Status: ${response.status}`, data);
+          Alert.alert('Error', data.error || 'Failed to clock in');
+          // Revert UI changes if needed
+          setIsClockedIn(false);
+          clearInterval(newIntervalId);
+          setIntervalId(null);
+          setIsLoading(false);
+          return;
+        }
+  
+        console.log('Clock-in successful:', data);
+        setCurrentShift(data.entry);
+        setTimer(0);
+  
+      // ========= CLOCK OUT =========
+      } else {
+        if (!currentShift) {
+          Alert.alert('Error', 'No active shift found to clock out.');
+          setIsLoading(false);
+          return;
+        }
+  
+        const now = new Date();
+        const clockInTimeMs = new Date(currentShift.clockIn).getTime();
+        const duration = Math.floor((now.getTime() - clockInTimeMs) / 1000);
+  
+        const payload = {
+          userId: userId,
+          shiftId: currentShift.id, // use the primary key from the DB
+          clockOutTime: now.toISOString(),
+          duration: duration,
+          isClockedIn: false,
+        };
+  
+        console.log('Clock-out payload:', payload);
+  
+        const response = await fetch(`${SERVER_URL}/time/updatetime`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+  
+        let data: any;
+        if (typeof response.json === 'function') {
+          data = await response.json();
+        } else {
+          data = await response.text();
+          console.error('Response does not support .json():', data);
+        }
+  
+        if (!response.ok) {
+          console.error(`Clock-out failed. Status: ${response.status}`, data);
+          Alert.alert('Error', data.error || 'Failed to clock out');
+          setIsLoading(false);
+          return;
+        }
+  
+        console.log('Clock-out successful:', data);
+        // Clear active shift and timer
+        if (intervalId) {
+          clearInterval(intervalId);
+          setIntervalId(null);
+        }
+        setIsClockedIn(false);
+        setCurrentShift(null);
+        setClockInTime('');
+        setTimer(0);
       }
-    } catch (error) {
-      console.error('Clock-in failed:', error instanceof Error ? error.message : String(error));
-      Alert.alert(
-        'Error',
-        `Failed to clock in: ${error instanceof Error ? error.message : String(error)}`
-      );
-      return false;
+    } catch (error: unknown) {
+      console.error('Clock action error:', error);
+      Alert.alert('Error', 'An unexpected error occurred during clock action.');
+    } finally {
+      setIsLoading(false);
     }
-  }, [userId, formatDate, clearTimerInterval]);
+  }, [isLoading, isClockedIn, userId, currentShift, intervalId, formatDate]);
+  
 
-  // Handle clock out action
-  const handleClockOut = useCallback(async () => {
-    if (!currentShift) {
-      console.error('No current shift found. Cannot clock out.');
-      Alert.alert('Error', 'Unable to clock out: no active shift found.');
-      return false;
-    }
-    
-    try {
-      console.log('Attempting to clock out with shift:', currentShift);
-      const now = new Date();
-      const clockInTime = new Date(currentShift.clockIn).getTime();
-      const duration = Math.floor((now.getTime() - clockInTime) / 1000); // in seconds
-      
-      // Clear the timer first
-      clearTimerInterval();
-      
-      // Update UI state BEFORE the API call for better user experience
-      setIsClockedIn(false);
-      setCurrentShift(null);
-      setTimer(0);
-      
-      // Create the request payload
-      const payload = {
-        userId: currentShift.userId,
-        shiftId: currentShift.shiftId,
-        clockOutTime: now.toISOString(),
-        duration: duration,
-        isClockedIn: false
-      };
-      
-      console.log('Clock-out payload:', payload);
-      
-      // Send the request to server
-      const response = await fetch(`${SERVER_URL}/time/updatetime`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
-      });
-      
-      if (!response.ok) {
-        const responseData = await response.json();
-        console.error(`Clock-out failed. Status: ${response.status}`, responseData);
-        throw new Error(responseData.error || 'Failed to clock out');
-      }
-      
-      const responseData = await response.json();
-      console.log('Clock-out successful:', responseData);
-      
-      // Refresh data to update weekly hours
-      setTimeout(() => {
-        checkForActiveShift();
-      }, 500);
-      
-      return true;
-    } catch (error) {
-      console.error('Clock-out failed:', error instanceof Error ? error.message : String(error));
-      Alert.alert(
-        'Warning',
-        'The app may have failed to communicate your clock-out to the server. Please refresh your status.'
-      );
-      
-      // Even if there's an error, check server state to sync UI
-      setTimeout(() => {
-        checkForActiveShift();
-      }, 1000);
-      
-      return false;
-    }
-  }, [currentShift, clearTimerInterval, checkForActiveShift]);
-
-        // Main clock action handler
-        const handleClockAction = useCallback(async (): Promise<void> => {
-          if (isLoading) return;
-          
-          try {
-            setIsLoading(true);
-            console.log('Clock action pressed, current state:', isClockedIn ? 'clocked in' : 'not clocked in');
-            
-            if (!userId) {
-              Alert.alert('Error', 'User ID not set. Please log in again.');
-              setIsLoading(false);
-              return;
-            }
-            
-            // CLOCK IN - Immediately update UI
-            if (!isClockedIn) {
-              // First update local state for immediate UI feedback
-              setIsClockedIn(true);
-              
-              const now = new Date();
-              setClockInTime(formatDate(now));
-              
-              // Clear any existing timer
-              if (intervalId) {
-                clearInterval(intervalId);
-                setIntervalId(null);
-              }
-              
-              // Start a new timer
-              const id = setInterval(() => {
-                setTimer(prev => prev + 1);
-              }, 1000);
-              setIntervalId(id);
-              
-              // Create payload for API
-              const payload = {
-                userId: userId,
-                clockInTime: now.toISOString(),
-                isClockedIn: true,
-                clockOutTime: null,
-                hours_worked: null
-              };
-              
-              // Then make the API call
-              fetch(`${SERVER_URL}/time/createtime`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(payload),
-              })
-              .then(response => response.json())
-              .then(data => {
-                if (data.entry) {
-                  console.log('Clock in successful:', data);
-                  setCurrentShift(data.entry || data.activeShift);
-                } else if (data.activeShift) {
-                  setCurrentShift(data.activeShift);
-                }
-              })
-              .catch(error => {
-                console.error('API error:', error);
-                // Keep UI state as is for better UX
-              });
-            } else {
-              // For clock out, we'll do the same - update UI first
-              setIsClockedIn(false);
-              
-              // Clear the timer
-              if (intervalId) {
-                clearInterval(intervalId);
-                setIntervalId(null);
-              }
-              
-              // Reset timer display
-              setTimer(0);
-              
-              // Then handle the API call
-              if (currentShift) {
-                const now = new Date();
-                const clockInTime = new Date(currentShift.clockIn).getTime();
-                const duration = Math.floor((now.getTime() - clockInTime) / 1000);
-                
-                const payload = {
-                  userId: currentShift.userId,
-                  shiftId: currentShift.shiftId,
-                  clockOutTime: now.toISOString(),
-                  duration: duration,
-                  isClockedIn: false
-                };
-                
-                fetch(`${SERVER_URL}/time/updatetime`, {
-                  method: 'POST',
-                  headers: { 'Content-Type': 'application/json' },
-                  body: JSON.stringify(payload),
-                })
-                .then(response => response.json())
-                .then(data => {
-                  console.log('Clock out successful:', data);
-                  setCurrentShift(null);
-                })
-                .catch(error => {
-                  console.error('Clock out API error:', error);
-                  // Keep UI state as is
-                });
-              }
-            }
-          } catch (error) {
-            console.error('Clock action error:', error);
-          } finally {
-            setIsLoading(false);
-          }
-        }, [isLoading, userId, isClockedIn, intervalId, currentShift, formatDate]);
 
 
         useEffect(() => {
     if (!userId) return;
     
-    // Check for active shifts
+    
     checkForActiveShift();
     
-    // Cleanup interval when component unmounts
+   
     return () => {
-      clearTimerInterval();
+      if (intervalId) clearInterval(intervalId);
     };
-  }, [userId, checkForActiveShift, clearTimerInterval]);
+  }, [userId]);
 
   // Handle manual entry submission
   const handleSaveEntry = useCallback((entry: TimeEntry) => {
@@ -564,7 +413,7 @@ const UserHomeScreen = () => {
         {/* Header */}
         <View className="mb-6">
           <Text className='text-2xl font-semibold text-gray-800 text-center'>
-            Welcome{userName ? ` ${userName}` : ''}! 👋
+            Welcome : ''! 👋
           </Text>
           <Text className="text-center text-gray-600 mt-1">
             Today is {new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}

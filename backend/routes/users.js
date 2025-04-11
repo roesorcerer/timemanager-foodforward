@@ -1,51 +1,67 @@
 // routes/users.js
 const express = require('express');
 const router = express.Router();
+const db = require('../db'); // This is your SQLite DB connection
 
-const dummyUsers = [
-    {
-      id: 'u4plnAEc2VP3L2gzKQhIBlmgIvv1', //uuid dummy data for now
-      name: 'Alice Johnson',
-      profilePic: 'https://i.pravatar.cc/150?img=47', 
-      email: 'alice@example.com',
-      role: 'Designer',
-    },
-    {
-      id: '2',
-      name: 'Bob Smith',
-      profilePic: 'https://i.pravatar.cc/150?img=52',
-      email: 'bob@example.com',
-      role: 'Engineer',
-    },
-  ];
-  
-// GET all users
+// GET all users from SQLite table "users"
 router.get('/', (req, res) => {
+  const sql = 'SELECT * FROM users';
+  db.all(sql, [], (err, rows) => {
+    if (err) {
+      console.error('Error fetching users:', err);
+      return res.status(500).json({ error: 'Server error retrieving users' });
+    }
     return res.json({
       message: "All users",
-      users: dummyUsers,
+      users: rows,
     });
   });
+});
 
-  // GET single user by ID
+// GET single user by ID from SQLite table "users"
 router.get('/:id', (req, res) => {
-    const userId = req.params.userId;
-    const user = dummyUsers.find(u => u.id === userId);
-  
-    if (!user) {
+  const userId = req.params.id;
+  const sql = 'SELECT * FROM users WHERE id = ?';
+  db.get(sql, [userId], (err, row) => {
+    if (err) {
+      console.error(`Error fetching user with id ${userId}:`, err);
+      return res.status(500).json({ error: 'Server error retrieving user' });
+    }
+    if (!row) {
       return res.status(404).json({ error: 'User not found' });
     }
-  
-    return res.json(user);
+    return res.json(row);
   });
-
-router.get('/101', (req, res) => {
-    res.send('this is user 101 route');// this gets executed when user visit http://localhost:3000/user/101
 });
 
-router.get('/102', (req, res) => {
-    res.send('this is user 102 route');// this gets executed when user visit http://localhost:3000/user/102
+// POST /users/register - Create or update (register) a user record
+router.post('/register', (req, res) => {
+  const { id, name, email, profilePic, role } = req.body;
+  if (!id || !name || !email) {
+    return res.status(400).json({ error: 'Missing required fields (id, name, or email)' });
+  }
+  const now = new Date().toISOString();
+  const sql = `
+    INSERT INTO users (id, name, email, profilePic, role, createdAt, updatedAt)
+    VALUES (?, ?, ?, ?, ?, ?, ?)
+    ON CONFLICT(id) DO UPDATE SET
+      name = excluded.name,
+      email = excluded.email,
+      profilePic = excluded.profilePic,
+      role = excluded.role,
+      updatedAt = excluded.updatedAt
+  `;
+  db.run(
+    sql,
+    [id, name, email, profilePic || '', role || 'user', now, now],
+    function (err) {
+      if (err) {
+        console.error('Error registering/updating user:', err);
+        return res.status(500).json({ error: 'Failed to register/update user' });
+      }
+      return res.status(201).json({ message: 'User registered/updated successfully' });
+    }
+  );
 });
-
 
 module.exports = router;

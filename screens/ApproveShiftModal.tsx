@@ -2,23 +2,7 @@
 import React from 'react';
 import { Modal, View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { FontAwesome5 } from '@expo/vector-icons';
-
-
-interface ApproveShiftModalProps {
-  visible: boolean;
-  onClose: () => void;
-  employeeName: string;
-  shiftDetails: {
-    clockOutDate: string;
-    clockInTime: string;
-    clockOutTime: string;
-    tasks: string;
-    description: string;
-  };
-
-
-  onAccept: () => void;
-}
+import { ApproveShiftModalProps } from '@/models/ApproveShiftModal';
 
 
 //Calculation for the amount of hours worked during the specific shift
@@ -84,7 +68,7 @@ const ApproveShiftModal: React.FC<ApproveShiftModalProps> = ({ visible, onClose,
   );
 };
 
-
+//move these from stylesheet to tailwind
 const styles = StyleSheet.create({
   modalContainer: {
     flex: 1,

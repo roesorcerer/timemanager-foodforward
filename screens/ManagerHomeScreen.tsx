@@ -41,7 +41,6 @@ const ManagerHomeScreen = () => {
   .map((entry: TimeEntry) => {
     const user = users.find((u: User) => u.id.toString() === entry.userId.toString());
     return {
-      id: entry.shiftId ?? `${entry.userId}-${entry.clockIn}`,
       name: user?.name ?? 'Unknown',
       duration: entry.duration ?? 0,
       userId: entry.userId,
@@ -66,7 +65,7 @@ const ManagerHomeScreen = () => {
           <Text className="text-sm text-gray-600 mb-4">Employees Recently Clocked In & Out</Text>
 
           {recentShifts.map(shift => (
-            <View key={shift.id} className="flex-row items-center py-3 border-b border-gray-200">
+            <View  className="flex-row items-center py-3 border-b border-gray-200">
               <FontAwesome5 name="user-circle" size={36} color="#4b5563" className="mr-3" />
 
               <View className="flex-1">

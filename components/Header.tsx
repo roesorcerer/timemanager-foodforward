@@ -12,9 +12,9 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-
+import { auth } from '../config/firebase';
+import { FirestoreDatabase } from '../database/firebaseDatabase';
 import woman from '../assets/images/woman.png';
-
 
 type UserData = {
   name: string;
@@ -28,15 +28,28 @@ export default function CustomHeaderLeft() {
 
   const toggleMenu = () => setMenuVisible(prev => !prev);
 
+  // Fetch user data using FirestoreDatabase on mount:
   useEffect(() => {
-    fetch('http://10.41.25.237:3000/users/')
-      .then(res => res.json())
-      .then(data => {
-        if (data.users && data.users.length > 0) {
-          setUser(data.users[0]);
-        }
-      })
-      .catch(err => console.error('Header user fetch error:', err));
+    async function fetchUserData() {
+      // If using Firebase Auth, obtain the current user's UID:
+      const currentUser = auth.currentUser;
+      if (!currentUser) {
+        console.error('No user logged in');
+        return;
+      }
+      
+      const uid = currentUser.uid;
+      const firebaseDb = new FirestoreDatabase();
+      const userData = await firebaseDb.getItem('users', uid);
+      if (userData) {
+        // Optionally, transform or type-cast the response:
+        setUser({
+          name: userData.name,
+          profilePic: userData.profilePic,
+        });
+      }
+    }
+    fetchUserData();
   }, []);
 
   return (
@@ -88,7 +101,6 @@ export default function CustomHeaderLeft() {
         >
           <Pressable className="w-4/5 bg-white p-4 mt-12 ml-4 rounded-lg">
             <Text className="text-xl font-bold mb-3">Navigation</Text>
-
             <TouchableOpacity
               onPress={() => {
                 router.push('/(tabs)/home');
@@ -98,7 +110,6 @@ export default function CustomHeaderLeft() {
             >
               <Text className="text-base text-gray-800">Home Screen</Text>
             </TouchableOpacity>
-
             <TouchableOpacity
               onPress={() => {
                 router.push('/');
@@ -108,7 +119,6 @@ export default function CustomHeaderLeft() {
             >
               <Text className="text-base text-gray-800">Clock In</Text>
             </TouchableOpacity>
-
             <TouchableOpacity
               onPress={() => {
                 router.push('/(tabs)/user');
@@ -118,7 +128,6 @@ export default function CustomHeaderLeft() {
             >
               <Text className="text-base text-gray-800">User Profile</Text>
             </TouchableOpacity>
-
             <TouchableOpacity
               onPress={() => setMenuVisible(false)}
               className="mt-4 self-end"

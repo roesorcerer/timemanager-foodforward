@@ -2,6 +2,10 @@
 import { View, Text, Modal, TextInput, TouchableOpacity } from 'react-native';
 import React, { useState } from 'react';
 
+
+//TO DO: Add and remove tasks from sqlite 
+
+
 // Props that are passed to the modal
 interface AddTaskModalProps {
   visible: boolean;

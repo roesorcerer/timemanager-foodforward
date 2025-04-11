@@ -19,7 +19,9 @@ import { Calendar } from 'react-native-calendars';
 import { FontAwesome5 } from '@expo/vector-icons';
 import { TimeEntry } from '../services/TimeEntry';
 import axios from 'axios';
+import { clockIn, clockOut } from '@/database/timeService';
 
+// Dummy list of available tasks remains for visual purposes
 const AVAILABLE_TASKS = [
   { id: 'food-prep', label: 'Food Preparation' },
   { id: 'cooking', label: 'Cooking' },
@@ -31,8 +33,8 @@ const AVAILABLE_TASKS = [
   { id: 'other', label: 'Other' }
 ];
 
-//backend API endpoint change as needed 
-const API_URL = 'http://10.41.25.237:3000/time/log';
+// Update the API endpoint to use the createtime route
+const API_URL = 'http://10.41.25.237:3000/time/createtime';
 
 interface ManualEntryModalProps {
   visible: boolean;
@@ -47,7 +49,7 @@ const ManualEntryModal: React.FC<ManualEntryModalProps> = ({
   onSave,
   userId 
 }) => {
-
+  // Form state
   const [selectedDate, setSelectedDate] = useState<Date>(new Date());
   const [clockInTime, setClockInTime] = useState<Date>(new Date());
   const [clockOutTime, setClockOutTime] = useState<Date>(new Date());
@@ -55,7 +57,9 @@ const ManualEntryModal: React.FC<ManualEntryModalProps> = ({
   const [description, setDescription] = useState<string>('');
   const [error, setError] = useState<string>('');
   const [isLoading, setIsLoading] = useState<boolean>(false);
+  const [task, setTask] = useState<string>('');
   
+  // UI toggles
   const [showCalendar, setShowCalendar] = useState<boolean>(false);
   const [showClockInPicker, setShowClockInPicker] = useState<boolean>(false);
   const [showClockOutPicker, setShowClockOutPicker] = useState<boolean>(false);
@@ -114,74 +118,94 @@ const ManualEntryModal: React.FC<ManualEntryModalProps> = ({
   };
 
   const handleClockInChange = (event: any, selectedTime?: Date) => {
-    if (Platform.OS === 'android') {
-      setShowClockInPicker(false);
-    }
-    if (selectedTime) {
-      setClockInTime(selectedTime);
-    }
+    if (Platform.OS === 'android') setShowClockInPicker(false);
+    if (selectedTime) setClockInTime(selectedTime);
   };
 
   const handleClockOutChange = (event: any, selectedTime?: Date) => {
-    if (Platform.OS === 'android') {
-      setShowClockOutPicker(false);
-    }
-    if (selectedTime) {
-      setClockOutTime(selectedTime);
-    }
+    if (Platform.OS === 'android') setShowClockOutPicker(false);
+    if (selectedTime) setClockOutTime(selectedTime);
   };
 
   const calculateDuration = (): number => {
     const fullClockIn = combineDateTime(selectedDate, clockInTime);
     const fullClockOut = combineDateTime(selectedDate, clockOutTime);
-    return Math.round((fullClockOut.getTime() - fullClockIn.getTime()) / (1000 * 60));
+    return Math.round((fullClockOut.getTime() - fullClockIn.getTime()) / 1000);
   };
 
-  const formatDuration = (minutes: number): string => {
-    const hours = Math.floor(minutes / 60);
-    const mins = minutes % 60;
+  const formatDuration = (seconds: number): string => {
+    const hours = Math.floor(seconds / 3600);
+    const mins = Math.floor((seconds % 3600) / 60);
     return `${hours}h ${mins}m`;
+  };
+
+  // Submit entry using the createtime route
+  const submitTimeEntry = async (entry: TimeEntry): Promise<void> => {
+    try {
+      // Transform our manual entry to match the createtime route payload:
+      // For a manual entry, we assume it's a fully completed shift.
+      const payload = {
+        userId: entry.userId,
+        clockInTime: entry.clockIn.toString(),  // entry.clockIn is a Date
+        isClockedIn: false,                         // manual entry is complete
+        clockOutTime: entry.clockOut?.toString(), // entry.clockOut is a Date
+        hours_worked: null                          // We can leave this null or calculate it if needed
+      };
+
+      // Note: if your createtime route doesn't expect description/taskId,
+      // you may consider storing those separately if needed.
+      const response = await axios.post(API_URL, payload);
+
+      if (response.status !== 201) {
+        throw new Error('Failed to save time entry');
+      }
+      return;
+    } catch (error) {
+      console.error('Error submitting time entry:', error);
+      throw error;
+    }
   };
 
   const validateAndSave = async () => {
     try {
       setError('');
-      
+
       const fullClockIn = combineDateTime(selectedDate, clockInTime);
       const fullClockOut = combineDateTime(selectedDate, clockOutTime);
-      
+
       if (fullClockOut <= fullClockIn) {
         setError('Clock out time must be after clock in time');
         return;
       }
-
       if (!selectedTaskId) {
         setError('Please select a task');
         return;
       }
 
-      const durationMs = fullClockOut.getTime() - fullClockIn.getTime();
-      const durationSeconds = Math.floor(durationMs / 1000);
-
+      const durationSeconds = calculateDuration();
       if (durationSeconds > 24 * 60 * 60) {
         setError('Shift duration exceeds 24 hours. Please verify times.');
         return;
       }
 
+      // Build our manual entry using our TimeEntry interface
       const timeEntry: TimeEntry = {
-        clockIn: fullClockIn,
-        clockOut: fullClockOut,
-        taskId: selectedTaskId,
-        description: description.trim(),
-        userId: userId, 
+        id: 0,  // set to 0 (or omit if your API assigns the ID)
+        userId: userId,
+        clockIn: fullClockIn.toISOString(),  // convert Date to ISO string
+        isClockedIn: 0,                      // For a manual entry, the shift is complete
+        clockOut: fullClockOut.toISOString(),
+        hours_worked: null,                  // You can compute this if needed
         duration: durationSeconds,
-        type: 'manual-entry',
+        createdAt: new Date().toISOString(), // or use fullClockIn if that makes sense
+        updatedAt: new Date().toISOString(),
+        description: description,
+        tasks: task
       };
 
       setIsLoading(true);
-
       await submitTimeEntry(timeEntry);
-      onSave(timeEntry);
+      onSave(timeEntry);  // Let the parent know a new entry was made
       onClose();
     } catch (err) {
       if (err instanceof Error) {
@@ -191,19 +215,6 @@ const ManualEntryModal: React.FC<ManualEntryModalProps> = ({
       }
     } finally {
       setIsLoading(false);
-    }
-  };
-
-  const submitTimeEntry = async (entry: TimeEntry): Promise<void> => {
-    try {
-      const response = await axios.post(API_URL, entry);
-      if (response.status !== 201) {
-        throw new Error('Failed to save time entry');
-      }
-      return;
-    } catch (error) {
-      console.error('Error submitting time entry:', error);
-      throw error;
     }
   };
 
@@ -220,7 +231,6 @@ const ManualEntryModal: React.FC<ManualEntryModalProps> = ({
         keyboardVerticalOffset={Platform.OS === 'ios' ? 100 : 0}
       >
         <View style={styles.modalView}>
-          
           {/* Header */}
           <View style={styles.modalHeader}>
             <FontAwesome5 name="clock" size={18} color="#4b5563" />
@@ -229,11 +239,9 @@ const ManualEntryModal: React.FC<ManualEntryModalProps> = ({
               <FontAwesome5 name="times" size={18} color="#4b5563" />
             </TouchableOpacity>
           </View>
-
           {/* Scrollable content */}
           <ScrollView style={styles.scrollArea} keyboardShouldPersistTaps="handled">
             <View style={styles.contentContainer}>
-
               {/* DATE */}
               <View style={styles.inputGroup}>
                 <Text style={styles.inputLabel}>Date:</Text>
@@ -263,7 +271,6 @@ const ManualEntryModal: React.FC<ManualEntryModalProps> = ({
                   </View>
                 )}
               </View>
-
               {/* CLOCK IN */}
               <View style={styles.inputGroup}>
                 <Text style={styles.inputLabel}>Clock In:</Text>
@@ -286,7 +293,6 @@ const ManualEntryModal: React.FC<ManualEntryModalProps> = ({
                       style={{width: 300}}
                       textColor="#000"
                       themeVariant="dark"
-
                     />
                     {Platform.OS === 'ios' && (
                       <Button
@@ -299,7 +305,6 @@ const ManualEntryModal: React.FC<ManualEntryModalProps> = ({
                   </View>
                 )}
               </View>
-
               {/* CLOCK OUT */}
               <View style={styles.inputGroup}>
                 <Text style={styles.inputLabel}>Clock Out:</Text>
@@ -332,7 +337,6 @@ const ManualEntryModal: React.FC<ManualEntryModalProps> = ({
                   </View>
                 )}
               </View>
-
               {/* TASK SELECTOR */}
               <View style={styles.inputGroup}>
                 <Text style={styles.inputLabel}>Task Performed:</Text>
@@ -351,10 +355,7 @@ const ManualEntryModal: React.FC<ManualEntryModalProps> = ({
                 </TouchableOpacity>
                 {showTaskDropdown && (
                   <View style={styles.dropdownContainer}>
-                    <ScrollView 
-                       
-                      contentContainerStyle={{ flexGrow: 1 }}
-                    >
+                    <ScrollView contentContainerStyle={{ flexGrow: 1 }}>
                       {AVAILABLE_TASKS.map(task => (
                         <TouchableOpacity 
                           key={task.id}
@@ -379,7 +380,6 @@ const ManualEntryModal: React.FC<ManualEntryModalProps> = ({
                   </View>
                 )}
               </View>
-
               {/* DESCRIPTION */}
               <View style={styles.inputGroup}>
                 <Text style={styles.inputLabel}>Description:</Text>
@@ -394,7 +394,6 @@ const ManualEntryModal: React.FC<ManualEntryModalProps> = ({
                 />
                 <Text style={styles.charCount}>{description.length}/200</Text>
               </View>
-
               {/* DURATION */}
               <View style={styles.durationContainer}>
                 <Text style={styles.durationLabel}>Shift Duration:</Text>
@@ -402,10 +401,8 @@ const ManualEntryModal: React.FC<ManualEntryModalProps> = ({
                   {formatDuration(calculateDuration())}
                 </Text>
               </View>
-
               {/* ERROR MESSAGE */}
               {error ? <Text style={styles.errorText}>{error}</Text> : null}
-
               {/* ACTION BUTTONS */}
               <View style={styles.buttonRow}>
                 <Button 
@@ -421,16 +418,13 @@ const ManualEntryModal: React.FC<ManualEntryModalProps> = ({
                   width="45%"
                 />
               </View>
-
             </View>
           </ScrollView>
-
           {isLoading && (
             <View style={styles.loadingOverlay}>
               <ActivityIndicator size="large" color="#3b82f6" />
             </View>
           )}
-
         </View>
       </KeyboardAvoidingView>
     </Modal>
@@ -438,86 +432,50 @@ const ManualEntryModal: React.FC<ManualEntryModalProps> = ({
 };
 
 const styles = StyleSheet.create({
-  /* 
-    Dark overlay behind the modal. 
-    Make sure there’s enough space for the modal to be centered. 
-  */
   modalContainer: {
     flex: 1,
     backgroundColor: 'rgba(0, 0, 0, 0.5)',
     justifyContent: 'center',
     alignItems: 'center',
-    padding: 16,
+    paddingHorizontal: 16,
   },
-
-  /* 
-    Container that holds the actual modal content. 
-    Adjust maxHeight or remove it if things are still too tight. 
-  */
   modalView: {
     width: '100%',
     maxWidth: 500,
-   
     backgroundColor: '#fff',
     borderRadius: 12,
     overflow: 'hidden',
     shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
+    shadowOffset: {
+      width: 0,
+      height: 2,
+    },
     shadowOpacity: 0.25,
     shadowRadius: 3.84,
     elevation: 5,
   },
-
-  /* 
-    Header row with a close button on the right 
-  */
   modalHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    padding: 12,
     backgroundColor: '#f3f4f6',
     borderBottomWidth: 1,
     borderBottomColor: '#e5e7eb',
-    padding: 12,
   },
   modalTitle: {
     fontSize: 16,
     fontWeight: '600',
     color: '#1f2937',
-    textAlign: 'center',
     flex: 1,
+    textAlign: 'center',
     marginLeft: 8,
   },
-  closeButton: {
-    padding: 4,
-  },
-
-  /*
-    The main ScrollView area 
-  */
-  scrollArea: {
-    
-  },
-  contentContainer: {
-    padding: 16,
-  },
-
-  /*
-    Common grouping of label + input 
-  */
-  inputGroup: {
-    marginBottom: 14,
-  },
-  inputLabel: {
-    fontSize: 14,
-    fontWeight: '500',
-    color: '#4b5563',
-    marginBottom: 6,
-  },
-  
-  /*
-    Date & time input 
-  */
+  closeButton: { padding: 4 },
+  scrollArea: { },
+  contentContainer: { padding: 16 },
+  inputGroup: { marginBottom: 14 },
+  inputLabel: { fontSize: 14, fontWeight: '500', color: '#4b5563', marginBottom: 6 },
   customDateInput: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -540,18 +498,8 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     backgroundColor: '#f9fafb',
   },
-  inputText: {
-    fontSize: 14,
-    color: '#1f2937',
-  },
-  timeText: {
-    fontSize: 14,
-    color: '#1f2937',
-  },
-
-  /* 
-    Calendar container 
-  */
+  inputText: { fontSize: 14, color: '#1f2937' },
+  timeText: { fontSize: 14, color: '#1f2937' },
   calendarContainer: {
     marginTop: 8,
     backgroundColor: '#fff',
@@ -560,14 +508,7 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     overflow: 'hidden',
   },
-  pickerContainer: {
-    marginTop: 8,
-    alignItems: 'center',
-  },
-
-  /*
-    Task dropdown 
-  */
+  pickerContainer: { marginTop: 8, alignItems: 'center' },
   customPickerInput: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -579,10 +520,7 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     backgroundColor: '#f9fafb',
   },
-  pickerText: {
-    fontSize: 14,
-    color: '#1f2937',
-  },
+  pickerText: { fontSize: 14, color: '#1f2937' },
   dropdownContainer: {
     marginTop: 8,
     borderWidth: 1,
@@ -595,26 +533,10 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.2,
     shadowRadius: 1.41,
   },
-  dropdownItem: {
-    padding: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: '#f3f4f6',
-  },
-  dropdownItemText: {
-    fontSize: 14,
-    color: '#4b5563',
-  },
-  dropdownItemSelected: {
-    backgroundColor: '#ebf5ff',
-  },
-  dropdownItemTextSelected: {
-    color: '#3b82f6',
-    fontWeight: 'bold',
-  },
-
-  /*
-    Description 
-  */
+  dropdownItem: { padding: 12, borderBottomWidth: 1, borderBottomColor: '#f3f4f6' },
+  dropdownItemText: { fontSize: 14, color: '#4b5563' },
+  dropdownItemSelected: { backgroundColor: '#ebf5ff' },
+  dropdownItemTextSelected: { color: '#3b82f6', fontWeight: 'bold' },
   descriptionInput: {
     borderWidth: 1,
     borderColor: '#d1d5db',
@@ -625,16 +547,7 @@ const styles = StyleSheet.create({
     textAlignVertical: 'top',
     minHeight: 80,
   },
-  charCount: {
-    fontSize: 12,
-    color: '#6b7280',
-    textAlign: 'right',
-    marginTop: 4,
-  },
-
-  /*
-    Duration 
-  */
+  charCount: { fontSize: 12, color: '#6b7280', textAlign: 'right', marginTop: 4 },
   durationContainer: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -643,45 +556,13 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     marginBottom: 14,
   },
-  durationLabel: {
-    fontSize: 14,
-    fontWeight: '500',
-    color: '#0369a1',
-    marginRight: 6,
-  },
-  durationValue: {
-    fontSize: 14,
-    fontWeight: 'bold',
-    color: '#0369a1',
-  },
-
-  /*
-    Error text 
-  */
-  errorText: {
-    color: '#ef4444',
-    marginBottom: 14,
-    fontSize: 13,
-  },
-
-  /*
-    Row of action buttons 
-  */
-  buttonRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    marginBottom: 20,
-  },
-
-  /*
-    Loading overlay 
-  */
+  durationLabel: { fontSize: 14, fontWeight: '500', color: '#0369a1', marginRight: 6 },
+  durationValue: { fontSize: 14, fontWeight: 'bold', color: '#0369a1' },
+  errorText: { color: '#ef4444', marginBottom: 14, fontSize: 13 },
+  buttonRow: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 20 },
   loadingOverlay: {
     position: 'absolute',
-    top: 0, 
-    left: 0, 
-    right: 0, 
-    bottom: 0,
+    top: 0, left: 0, right: 0, bottom: 0,
     backgroundColor: 'rgba(255, 255, 255, 0.7)',
     justifyContent: 'center',
     alignItems: 'center',

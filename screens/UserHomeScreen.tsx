@@ -1,7 +1,7 @@
 // screens/UserHomeScreen.tsx
 import React, { useState, useEffect, useCallback } from 'react';
 import { View, Text, Pressable, Alert } from 'react-native';
-import { router, useFocusEffect } from 'expo-router';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { FontAwesome5 } from '@expo/vector-icons';
 import { auth } from '../config/firebase';
 import { Colors } from '../constants/Theme';
@@ -9,7 +9,6 @@ import Button from '../components/Button';
 import ManualEntryModal from '@/screens/ManualEntryModal';
 import { TimeEntry } from '../services/TimeEntry';
 import { ScrollView } from 'react-native';
-import { useLocalSearchParams } from 'expo-router';
 
 
 // Define your server URL as a constant
@@ -257,18 +256,15 @@ const UserHomeScreen = () => {
         return;
       }
   
-      // ========= CLOCK IN =========
+      // ========= CLOCK IN =========  
       if (!isClockedIn) {
         const now = new Date();
-        // Optimistic UI update
         setIsClockedIn(true);
         setClockInTime(formatDate(now));
-        // Clear any previous timer
         if (intervalId) {
           clearInterval(intervalId);
           setIntervalId(null);
         }
-        // Start a new timer
         const newIntervalId = setInterval(() => setTimer(prev => prev + 1), 1000);
         setIntervalId(newIntervalId);
   
@@ -299,7 +295,6 @@ const UserHomeScreen = () => {
         if (!response.ok) {
           console.error(`Clock-in failed. Status: ${response.status}`, data);
           Alert.alert('Error', data.error || 'Failed to clock in');
-          // Revert UI changes if needed
           setIsClockedIn(false);
           clearInterval(newIntervalId);
           setIntervalId(null);
@@ -311,7 +306,7 @@ const UserHomeScreen = () => {
         setCurrentShift(data.entry);
         setTimer(0);
   
-      // ========= CLOCK OUT =========
+      // ========= CLOCK OUT ========= needs a popup on clockout to task entry 
       } else {
         if (!currentShift) {
           Alert.alert('Error', 'No active shift found to clock out.');
@@ -325,7 +320,7 @@ const UserHomeScreen = () => {
   
         const payload = {
           userId: userId,
-          shiftId: currentShift.id, // use the primary key from the DB
+          shiftId: currentShift.id, 
           clockOutTime: now.toISOString(),
           duration: duration,
           isClockedIn: false,
@@ -355,7 +350,6 @@ const UserHomeScreen = () => {
         }
   
         console.log('Clock-out successful:', data);
-        // Clear active shift and timer
         if (intervalId) {
           clearInterval(intervalId);
           setIntervalId(null);
@@ -388,7 +382,7 @@ const UserHomeScreen = () => {
     };
   }, [userId]);
 
-  // Handle manual entry submission
+  // Handle manual entry submission needs to be completed 
   const handleSaveEntry = useCallback((entry: TimeEntry) => {
     console.log('Saving manual entry:', entry);
     setIsModalVisible(false);
@@ -397,7 +391,7 @@ const UserHomeScreen = () => {
     checkForActiveShift();
   }, [checkForActiveShift]);
 
-  // Navigate to reports screen
+  // Navigate to reports screen needs to be completed 
   const handleViewReport = useCallback(() => {
     router.push('/(tabs)/home');
   }, []);

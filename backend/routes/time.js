@@ -173,7 +173,7 @@ router.get('/get_one_time', (req, res) => {
 });
 
 
-// Update a time entry (clock out) using only userId
+// Converted to SQLite
 router.post('/updatetime', (req, res) => {
     console.log('[Clock Out] Received request body:', req.body);
     const { userId, clockOutTime } = req.body;
@@ -317,7 +317,7 @@ router.get('/entries/user/:userId', (req, res) => {
       return res.json({ entries: rows });
     });
   });
-  
+
 // Add a route to force reset a user's clocked-in status (admin function for stuck shifts)
 router.post('/reset-user-shift', (req, res) => {
     const { userId } = req.body;

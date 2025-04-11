@@ -2,21 +2,8 @@
 import React from 'react';
 import { Modal, View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { FontAwesome5 } from '@expo/vector-icons';
+import { RejectShiftModalProps } from '@/models/RejectShiftModal';
 
-interface RejectShiftModalProps {
-  visible: boolean;
-  onClose: () => void;
-  employeeName: string;
-  shiftDetails: {
-    clockOutDate: string;
-    clockInTime: string;
-    clockOutTime: string;
-    tasks: string;
-    description: string;
-  };
-
-  onReject: () => void;
-}
 //Calculation for the amount of hours worked during the specific shift
 const calculateShiftHours = (clockIn: string, clockOut: string) => {
   const parseTime = (timeStr: string) => new Date(`01/01/2000 ${timeStr}`);

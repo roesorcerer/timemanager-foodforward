@@ -1,15 +1,15 @@
 // screens/PendingShiftsScreen.tsx
 import {View, Text, StyleSheet, TouchableOpacity, Image, SafeAreaView, ScrollView, Pressable} from 'react-native';
 import React, { useState, useEffect } from 'react';
-import Screen from '../components/Screen';
+import Screen from '../../components/Screen';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { FontAwesome5 } from '@expo/vector-icons';
-import { Colors, GlobalStyles, Fonts } from '../constants/Theme';
+import { Colors, GlobalStyles, Fonts } from '../../constants/Theme';
 import ApproveShiftModal from './ApproveShiftModal';
 import RejectShiftModal from './RejectShiftModal';
 
 
-import mockData from '../json(manager)/data.json';
+import mockData from '../../json(manager)/data.json';
 
 
 // Key which is used to access AsyncStorage

@@ -2,9 +2,9 @@ import React, { useEffect, useState } from 'react';
 import { View, Text, TouchableOpacity, ScrollView } from 'react-native';
 import { FontAwesome5 } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import Screen from '../components/Screen';
-import { TimeEntry } from '../models/TimeEntry';
-import { User } from '../models/Users';
+import Screen from '../../components/Screen';
+import { TimeEntry } from '../../models/TimeEntry';
+import { User } from '../../models/Users';
 
 const ManagerHomeScreen = () => {
   const router = useRouter();
@@ -39,7 +39,7 @@ const ManagerHomeScreen = () => {
   })
   .slice(0, 3)
   .map((entry: TimeEntry) => {
-    const user = users.find((u: User) => u.id.toString() === entry.userId.toString());
+    const user = users.find((u: User) => u.id?.toString() === entry.userId.toString());
     return {
       name: user?.name ?? 'Unknown',
       duration: entry.duration ?? 0,

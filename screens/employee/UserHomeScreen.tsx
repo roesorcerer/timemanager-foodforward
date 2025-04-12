@@ -3,11 +3,11 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { View, Text, Pressable, Alert } from 'react-native';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { FontAwesome5 } from '@expo/vector-icons';
-import { auth } from '../config/firebase';
-import { Colors } from '../constants/Theme';
-import Button from '../components/Button';
-import ManualEntryModal from '@/screens/ManualEntryModal';
-import { TimeEntry } from '../services/TimeEntry';
+import { auth } from '../../config/firebase';
+import { Colors } from '../../constants/Theme';
+import Button from '../../components/Button';
+import ManualEntryModal from '@/screens/employee/ManualEntryModal';
+import { TimeEntry } from '../../services/TimeEntry';
 import { ScrollView } from 'react-native';
 
 
@@ -15,7 +15,7 @@ import { ScrollView } from 'react-native';
 const SERVER_URL = 'http://10.41.25.237:3000';
 const UserHomeScreen = () => {
   // User and UI state
-  const [userId, setUserId] = useState<string>('u2'); // test user hardcoded
+  const [userId, setUserId] = useState<string>(); // test user hardcoded
   const [isLoading, setIsLoading] = useState(false);
   const [isModalVisible, setIsModalVisible] = useState(false);
   

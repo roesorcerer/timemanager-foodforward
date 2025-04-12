@@ -1,7 +1,7 @@
-// routes/users.js
+
 const express = require('express');
 const router = express.Router();
-const db = require('../db'); // This is your SQLite DB connection
+const db = require('../db');
 
 // GET all users from SQLite table "users"
 router.get('/', (req, res) => {
@@ -18,7 +18,7 @@ router.get('/', (req, res) => {
   });
 });
 
-// GET single user by ID from SQLite table "users"
+
 router.get('/:id', (req, res) => {
   const userId = req.params.id;
   const sql = 'SELECT * FROM users WHERE id = ?';

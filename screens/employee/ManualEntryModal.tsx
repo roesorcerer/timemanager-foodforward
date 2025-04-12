@@ -11,13 +11,13 @@ import {
   KeyboardAvoidingView,
   ActivityIndicator,
 } from 'react-native';
-import Button from '../components/Button';
+import Button from '../../components/Button';
 import DatePicker from 'react-datepicker';
 import 'react-datepicker/dist/react-datepicker.css';  // date picker styles
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { Calendar } from 'react-native-calendars';
 import { FontAwesome5 } from '@expo/vector-icons';
-import { TimeEntry } from '../services/TimeEntry';
+import { TimeEntry } from '../../services/TimeEntry';
 import axios from 'axios';
 import { clockIn, clockOut } from '@/database/timeService';
 

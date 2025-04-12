@@ -9,14 +9,10 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-
-type UserData = {
-  name: string;
-  profilePic: string;
-};
+import { User } from '../../models/Users'
 
 export default function UserScreen() {
-  const [user, setUser] = useState<UserData | null>(null);
+  const [user, setUser] = useState<User | null>(null);
   const [activeModal, setActiveModal] = useState<string | null>(null);
   const router = useRouter();
 

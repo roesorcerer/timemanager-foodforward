@@ -3,13 +3,13 @@ import {View, Text, StyleSheet, TouchableOpacity, Image, SafeAreaView, ScrollVie
 import React, { useState, useEffect } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { FontAwesome5 } from '@expo/vector-icons';
-import { Colors, GlobalStyles, Fonts } from '../constants/Theme';
-import Button from '../components/Button';
-import MapButton from '../components/MapButton';
-import EditTaskModal from '../screens/EditTaskModal';
-import AddTaskModal from '../screens/AddTaskModal';
+import { Colors, GlobalStyles, Fonts } from '../../constants/Theme';
+import Button from '../../components/Button';
+import MapButton from '../../components/MapButton';
+import EditTaskModal from '../manager/EditTaskModal';
+import AddTaskModal from '../manager/AddTaskModal';
 
-import mockData from '../json(manager)/data.json';
+import mockData from '../../json(manager)/data.json';
 
 // Key which is used to access AsyncStorage
 const tasks_async = 'tasks_data';

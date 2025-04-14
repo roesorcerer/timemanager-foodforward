@@ -17,7 +17,7 @@ export default function UserScreen() {
   const router = useRouter();
 
   useEffect(() => {
-    fetch('http://10.41.25.237:3000/users/') 
+    fetch('http://10.41.25.234:3000/users/') 
       .then(res => res.json())
       .then(data => {
         if (data.users && data.users.length > 0) {

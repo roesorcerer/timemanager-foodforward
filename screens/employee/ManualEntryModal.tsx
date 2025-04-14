@@ -34,7 +34,7 @@ const AVAILABLE_TASKS = [
 ];
 
 // Update the API endpoint to use the createtime route
-const API_URL = 'http://10.41.25.237:3000/time/createtime';
+const API_URL = 'http:/10.41.25.234:3000/time/createtime';
 
 interface ManualEntryModalProps {
   visible: boolean;

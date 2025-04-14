@@ -12,22 +12,28 @@ const db = new sqlite3.Database(dbPath, (err) => {
   }
 });
 
-db.run(`
-  CREATE TABLE IF NOT EXISTS users (
-    id TEXT PRIMARY KEY,
-    name TEXT NOT NULL,
-    email TEXT NOT NULL,
-    profilePic TEXT,
-    role TEXT,
-    createdAt TEXT,
-    updatedAt TEXT
-  )
-`, (err) => {
-  if (err) {
-    console.error('Failed to create users table:', err.message);
-  } else {
-    console.log('Users table is ready.');
-  }
+const now = new Date().toISOString();
+const users = [
+  ['JehM07AQAiNYk3aeEFjZGSqUVPy2', 'Rowan Stratton', 'astratt89@gmail.com', '', 'admin', now, now],
+  ['u4plnAEc2VP3L2gzKQhIBlmgIvv1', 'Test User', 'test@example.com', '', 'user', now, now]
+];
+
+const insertSql = `
+INSERT INTO users (id, name, email, profilePic, role, createdAt, updatedAt)
+VALUES (?, ?, ?, ?, ?, ?, ?)
+ON CONFLICT(id) DO UPDATE SET
+  name = excluded.name,
+  email = excluded.email,
+  profilePic = excluded.profilePic,
+  role = excluded.role,
+  updatedAt = excluded.updatedAt;
+`;
+
+users.forEach(user => {
+  db.run(insertSql, user, err => {
+    if (err) console.error('Insert error:', err);
+    else console.log(`Inserted user ${user[1]}`);
+  });
 });
 
 

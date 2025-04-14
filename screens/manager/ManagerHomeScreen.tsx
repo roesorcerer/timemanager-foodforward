@@ -15,8 +15,8 @@ const ManagerHomeScreen = () => {
   useEffect(() => {
     const fetchData = async () => {
       try {
-        const userRes = await fetch('http://10.41.25.237:3000/users');
-        const timeRes = await fetch('http://10.41.25.237:3000/time/entries');
+        const userRes = await fetch('http://10.41.25.234:3000/users');
+        const timeRes = await fetch('http://10.41.25.234:3000/time/entries');
         const usersData = await userRes.json();
         const timeData = await timeRes.json();
 

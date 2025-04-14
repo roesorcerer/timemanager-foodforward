@@ -9,10 +9,15 @@ import Button from '../../components/Button';
 import ManualEntryModal from '@/screens/employee/ManualEntryModal';
 import { TimeEntry } from '../../services/TimeEntry';
 import { ScrollView } from 'react-native';
+import { API_URL } from '../../config/env';
+import { makeRedirectUri } from 'expo-auth-session';
 
 
 // Define your server URL as a constant
-const SERVER_URL = 'http://10.41.25.237:3000';
+  const redirectUri = makeRedirectUri({
+    useProxy: true,
+  } as any);
+
 const UserHomeScreen = () => {
   // User and UI state
   const [userId, setUserId] = useState<string>(); // test user hardcoded
@@ -194,11 +199,11 @@ const UserHomeScreen = () => {
     try {
       console.log('Fetching time entries for user:', userId);
       
-      const response = await fetch(`${SERVER_URL}/time/entries/user/${userId}`);
+      const response = await fetch(`${API_URL}/time/entries/user/${userId}`);
       if (!response.ok) {
         // If endpoint not found, try the general gettime endpoint
         if (response.status === 404) {
-          const allEntriesResponse = await fetch(`${SERVER_URL}/time/gettime`);
+          const allEntriesResponse = await fetch(`${API_URL}/time/gettime`);
           if (!allEntriesResponse.ok) {
             throw new Error(`Failed to get time entries: ${allEntriesResponse.status}`);
           }
@@ -278,7 +283,7 @@ const UserHomeScreen = () => {
   
         console.log('Clock-in payload:', payload);
   
-        const response = await fetch(`${SERVER_URL}/time/createtime`, {
+        const response = await fetch(`${API_URL}/time/createtime`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(payload),
@@ -328,7 +333,7 @@ const UserHomeScreen = () => {
   
         console.log('Clock-out payload:', payload);
   
-        const response = await fetch(`${SERVER_URL}/time/updatetime`, {
+        const response = await fetch(`${API_URL}/time/updatetime`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(payload),

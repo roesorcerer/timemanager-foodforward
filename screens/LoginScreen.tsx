@@ -2,26 +2,30 @@ import React, { useState, useEffect } from 'react';
 import { View, Text, Image, ScrollView, Alert } from 'react-native';
 import Screen from '../components/Screen';
 import Button from '../components/Button';
-import { GoogleAuthProvider, signInWithCredential, signInWithEmailAndPassword } from 'firebase/auth';
-import { auth, db, GOOGLE_CLIENT_IDS } from '../config/firebase';
-import { doc, getDoc, setDoc } from 'firebase/firestore';
+import {
+  GoogleAuthProvider,
+  signInWithCredential,
+  signInWithEmailAndPassword,
+} from 'firebase/auth';
+import { auth, GOOGLE_CLIENT_IDS } from '../config/firebase';
 import { Colors } from '../constants/Theme';
 import * as WebBrowser from 'expo-web-browser';
 import * as Google from 'expo-auth-session/providers/google';
 import { router } from 'expo-router';
-import * as AuthSession from 'expo-auth-session';
-import axios from 'axios';
+import { makeRedirectUri } from 'expo-auth-session';
+import { Platform } from 'react-native';
+import Constants from 'expo-constants';
+import { API_URL } from '../config/env';
 
 WebBrowser.maybeCompleteAuthSession();
-
-const DEBUG_AUTH = true;
 
 const LoginScreen = () => {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
-  const redirectUri = 'https://auth.expo.io/@roesorcerer/myapp1/';
-  
+  const redirectUri = makeRedirectUri({
+    useProxy: true,
+  } as any);
   const [request, response, promptAsync] = Google.useAuthRequest({
     clientId: GOOGLE_CLIENT_IDS.webClientId,
     iosClientId: GOOGLE_CLIENT_IDS.iosClientId,
@@ -30,52 +34,81 @@ const LoginScreen = () => {
     redirectUri,
   });
 
-  
+  // 📌 Call when we get a Google login response
+  useEffect(() => {
+    const signInWithGoogle = async () => {
+      if (response?.type === 'success') {
+        const { authentication } = response;
+        const credential = GoogleAuthProvider.credential(null, authentication?.accessToken);
+
+        try {
+          setLoading(true);
+          const userCred = await signInWithCredential(auth, credential);
+          const uid = userCred.user.uid;
+
+          const isAllowed = await checkAllowedUser(uid);
+          if (!isAllowed) {
+            Alert.alert('Access Denied', 'User not allowed to log in.');
+            setLoading(false);
+            return;
+          }
+
+          // 🧠 Optional: check for admin
+          const isAdmin = await checkIsAdmin(uid);
+          router.replace(isAdmin ? '/manager' : '/home');
+
+        } catch (err: any) {
+          setError('Google login failed: ' + err.message);
+        } finally {
+          setLoading(false);
+        }
+      } else if (response?.type === 'error') {
+        setError('Google login canceled or failed.');
+      }
+    };
+
+    signInWithGoogle();
+  }, [response]);
+
   async function checkAllowedUser(uid: string): Promise<boolean> {
     try {
-      const backendUrl = 'http://10.41.25.237:3000'; 
-      const response = await fetch(`${backendUrl}/users/${uid}`);
-      if (!response.ok) {
-
-        return false;
-      }
-      const userData = await response.json();
-      return userData ? true : false;
+      const response = await fetch(`${API_URL}/users/${uid}`);
+      return response.ok;
     } catch (err) {
       console.error('Error checking allowed user:', err);
       return false;
     }
   }
 
-
-  async function registerUserWithSQLite(userCred: any) {
-
+  async function checkIsAdmin(uid: string): Promise<boolean> {
+    try {
+      const response = await fetch(`${API_URL}/users/${uid}`);
+      const data = await response.json();
+      return data?.role === 'admin';
+    } catch {
+      return false;
+    }
   }
-
 
   const handleEmailLogin = async () => {
     try {
       setLoading(true);
-      
+      const email = 'astratt89@gmail.com'
+      const password = 'password';
 
-      const email = 'test@test.com';
-      const password = 'test123';
-      
       const userCred = await signInWithEmailAndPassword(auth, email, password);
       const uid = userCred.user.uid;
 
       const isAllowed = await checkAllowedUser(uid);
       if (!isAllowed) {
         Alert.alert('Access Denied', 'User not allowed to log in.');
-        setLoading(false);
         return;
       }
 
-      router.replace('/home');
-      
-    } catch (error) {
-      const err = error as { message?: string };
-      setError(`Email login failed: ${err.message || 'Unknown error'}`);
+      const isAdmin = await checkIsAdmin(uid);
+      router.replace(isAdmin ? '/manager' : '/home');
+    } catch (err: any) {
+      setError(`Email login failed: ${err.message}`);
     } finally {
       setLoading(false);
     }
@@ -83,16 +116,16 @@ const LoginScreen = () => {
 
   const handleRequestAccount = () => {
     Alert.alert(
-      "Request New Account",
-      "A notification will be sent to the administrator. They will contact you to set up your account.",
+      'Request New Account',
+      'A notification will be sent to the administrator.',
       [
-        { text: "Cancel", style: "cancel" },
-        { 
-          text: "Send Request", 
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Send Request',
           onPress: () => {
-            Alert.alert("Request Sent", "The administrator has been notified of your request.");
-          }
-        }
+            Alert.alert('Request Sent', 'The administrator has been notified.');
+          },
+        },
       ]
     );
   };
@@ -102,7 +135,6 @@ const LoginScreen = () => {
       <View>
         <ScrollView>
           <View className="flex-1 w-full items-center justify-center px-4 py-4">
-            {/* Logo */}
             <View className="mb-6">
               <Image
                 source={require('../assets/images/logo.jpeg')}
@@ -124,17 +156,22 @@ const LoginScreen = () => {
 
             <View className="w-full items-center mb-4">
               <Button
-                title="Sign in with Email (Test)"
-                onPress={handleEmailLogin}
+                title="Sign in with Google"
+                onPress={() => promptAsync()}
                 color={Colors.light.buttonPrimary}
                 width="80%"
               />
             </View>
 
-            <View style={{ flex: 1 }}>
-              {/* Spacer to push button to bottom */}
+            <View className="w-full items-center mb-4">
+              <Button
+                title="Sign in with Email (Test)"
+                onPress={handleEmailLogin}
+                color={Colors.light.buttonSecondary}
+                width="80%"
+              />
             </View>
-          
+
             <View className="w-full items-center pt-10">
               <Button
                 title="Request New Account"

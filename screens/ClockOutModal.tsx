@@ -55,6 +55,7 @@ const ClockOutModal: React.FC<ClockOutModalProps> = ({
   const [description, setDescription] = useState<string>('');
   const [error, setError] = useState<string>('');
   const [isLoading, setIsLoading] = useState<boolean>(false);
+  const [isClockedOut, setIsClockedOut] = useState(false);
   
   // UI state for task picker
   const [showTaskDropdown, setShowTaskDropdown] = useState<boolean>(false);
@@ -76,6 +77,7 @@ const ClockOutModal: React.FC<ClockOutModalProps> = ({
     setDescription('');
     setError('');
     setShowTaskDropdown(false);
+    setIsClockedOut(false);
   };
   
   // Create time + date combinations
@@ -131,12 +133,6 @@ const ClockOutModal: React.FC<ClockOutModalProps> = ({
       // Calculate duration in seconds
       const durationMs = clockOutTime.getTime() - clockInTime.getTime();
       const durationSeconds = Math.floor(durationMs / 1000);
-      
-      // Check if shift is unreasonably long
-      if (durationSeconds > 24 * 60 * 60) {
-        setError('Shift duration exceeds 24 hours. Please verify times.');
-        return;
-      }
 
       // Create time entry object
       const timeEntry: TimeEntry = {
@@ -295,7 +291,7 @@ const ClockOutModal: React.FC<ClockOutModalProps> = ({
                   
                 />
                 <Button 
-                  title={isLoading ? "Saving..." : "Save Entry"}
+                  title={isLoading ? "Saving..." : "Confirm Clock Out"}
                   onPress={validateAndSave}
                   color="#3b82f6"
                   width="45%"

@@ -1,9 +1,10 @@
 export interface TimeEntry {
     clockIn: Date;
     clockOut: Date;
-    taskId: string;
+    taskId: string | [];
     description: string;
     userId: string;
     duration?: number;
     shiftId?: string;
+    approved?: boolean;
   }

@@ -22,6 +22,7 @@ const UserHomeScreen = () => {
   const [isClockOutModalVisible, setIsClockOutModalVisible] = useState(false);
 
   const [isClockedIn, setIsClockedIn] = useState(false);
+  const [isClockedOut, setIsClockedOut] = useState(false);
   const [clockInTime, setClockInTime] = useState('');
   const [rawClockIn, setRawClockIn] = useState<Date | null>(null);
   const [timer, setTimer] = useState(0);
@@ -242,8 +243,8 @@ useEffect(() => {
       setClockInTime(formatDate(now));
       setRawClockIn(now);
 
-  
-      fetch('http://10.41.25.237:3000/time/log', {
+      /**
+       *       fetch('http://10.41.25.237:3000/time/log', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -267,6 +268,8 @@ useEffect(() => {
         setIsClockedIn(false);
         setClockInTime('');
       });
+       */
+
 
      
       const id = setInterval(() => {
@@ -277,63 +280,15 @@ useEffect(() => {
      
       console.log('Attempting to clock out');
 
-      handleClockOutModal();
-
-      const currentIsClockedIn = isClockedIn; 
-      const currentTimer = timer; 
-      
-
-      setIsClockedIn(false);
-      
-
-      if (intervalId) {
-        clearInterval(intervalId);
-        setIntervalId(null);
+      handleClockOutModalOpen();
+  
+      if(!isClockedIn) {
+        if (intervalId) {
+          clearInterval(intervalId);
+          setIntervalId(null);
+        }
       }
-      
 
-
-      fetch('http://10.41.25.237:3000/time/log', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          userId: userId, 
-          type: 'clock-out',
-          timestamp: now.toISOString(),
-          duration: currentTimer,
-        }),
-      })
-      .then(res => {
-        if (!res.ok) {
-          throw new Error('Server returned an error');
-        }
-        return res.json();
-      })
-      .then(data => {
-        console.log('Clock-out successful:', data);
-        
-     
-        setHoursWorked(prev => prev + (currentTimer / 3600));
-        
-   
-        setLastShiftDate(formatDate(now));
-        
-    
-        setTimer(0);
-      })
-      .catch(error => {
-        console.error('Clock-out failed:', error);
-      
-        setIsClockedIn(currentIsClockedIn);
-        
-      
-        if (currentIsClockedIn) {
-          const id = setInterval(() => {
-            setTimer(prev => prev + 1);
-          }, 1000);
-          setIntervalId(id);
-        }
-      });
     }
   };
 
@@ -341,17 +296,23 @@ useEffect(() => {
   const handleSaveEntry = (entry: TimeEntry) => {
     console.log('Saving manual entry:', entry);
     
-    
     setIsModalVisible(false);
-    
-
   };
 
   const handleManualEntry = () => {
     setIsModalVisible(true);
   };
 
-  const handleClockOutModal = () => {
+  const handleClockOutModalSave = () => {
+    setIsClockOutModalVisible(false);
+    setIsClockedIn(false);
+  }
+
+  const handleClockOutModalClose = () => {
+    setIsClockOutModalVisible(false);
+  }
+
+  const handleClockOutModalOpen = () => {
     setIsClockOutModalVisible(true);
   }
 
@@ -476,8 +437,8 @@ useEffect(() => {
 
   <ClockOutModal
     visible={isClockOutModalVisible}
-    onClose={() => setIsClockOutModalVisible(false)}
-    onSave={handleClockOutModal}
+    onClose={handleClockOutModalClose}
+    onSave={handleClockOutModalSave}
     ClockInTime={rawClockIn}
     userId={1}
   />

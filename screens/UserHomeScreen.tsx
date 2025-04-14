@@ -10,6 +10,7 @@ import Button from '../components/Button';
 import ManualEntryModal from '@/screens/ManualEntryModal';
 import { TimeEntry } from '../services/TimeEntry';
 import { ScrollView } from 'react-native';
+import ClockOutModal from './ClockOutModal';
 
 const UserHomeScreen = () => {
   const [userName, setUserName] = useState('');
@@ -18,8 +19,11 @@ const UserHomeScreen = () => {
   const [hoursWorked, setHoursWorked] = useState(0);
   const [totalHoursTarget, setTotalHoursTarget] = useState(10);
   const [isModalVisible, setIsModalVisible] = useState(false);
+  const [isClockOutModalVisible, setIsClockOutModalVisible] = useState(false);
+
   const [isClockedIn, setIsClockedIn] = useState(false);
   const [clockInTime, setClockInTime] = useState('');
+  const [rawClockIn, setRawClockIn] = useState<Date | null>(null);
   const [timer, setTimer] = useState(0);
   const [intervalId, setIntervalId] = useState<NodeJS.Timeout | null>(null);
   const [userId, setUserId] = useState<string>(''); 
@@ -182,6 +186,7 @@ useEffect(() => {
             console.log('User is currently clocked in');
             setIsClockedIn(true);
             setClockInTime(formatDate(new Date(mostRecentEntry.clockIn)));
+
             
          
             const clockInTime = new Date(mostRecentEntry.clockIn).getTime();
@@ -235,6 +240,7 @@ useEffect(() => {
       console.log('Attempting to clock in');
       setIsClockedIn(true);
       setClockInTime(formatDate(now));
+      setRawClockIn(now);
 
   
       fetch('http://10.41.25.237:3000/time/log', {
@@ -270,6 +276,9 @@ useEffect(() => {
     } else {
      
       console.log('Attempting to clock out');
+
+      handleClockOutModal();
+
       const currentIsClockedIn = isClockedIn; 
       const currentTimer = timer; 
       
@@ -341,6 +350,10 @@ useEffect(() => {
   const handleManualEntry = () => {
     setIsModalVisible(true);
   };
+
+  const handleClockOutModal = () => {
+    setIsClockOutModalVisible(true);
+  }
 
   const handleViewReport = () => {
     router.replace('/userReports');
@@ -460,6 +473,17 @@ useEffect(() => {
     onSave={handleSaveEntry}
     userId={1}
   />
+
+  <ClockOutModal
+    visible={isClockOutModalVisible}
+    onClose={() => setIsClockOutModalVisible(false)}
+    onSave={handleClockOutModal}
+    ClockInTime={rawClockIn}
+    userId={1}
+  />
+
+
+
     </View>
 
   );

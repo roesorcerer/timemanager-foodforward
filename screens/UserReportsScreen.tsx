@@ -24,27 +24,43 @@ const userReportsPage = () => {
   const userId = 'your-user-id'; // Replace with actual logic or prop
 
   const fetchEntries = async () => {
-    try {
-      const data = await TimeEntryService.getUserEntries(1);
 
-      const filtered = data.entries.filter((entry: any) => {
-        const entryDate = new Date(entry.clockOut || entry.timestamp);
-        return (
-          entry.userId?.toString() === userId &&
-          entryDate >= startDate &&
-          entryDate <= endDate
-        );
-      });
+      setEntries([
+        {
+          "shiftId": "1ac3f543-cdce-46be-9db1-93be8be3b410",
+          "userId": "u4plnAEc2VP3L2gzKQhIBlmgIvv1",
+          "type": "clock-in",
+          "timestamp": "2025-04-08T00:57:53.470Z",
+          "clockIn": "2025-04-08T00:57:53.470Z",
+          "clockOut": "2025-04-08T00:58:09.684Z",
+          "duration": 120,
+          "taskId": null,
+          "description": ""
+        },
+        {
+          "shiftId": "a3abff98-071c-4dc4-8b08-04cdf6c97780",
+          "userId": "u4plnAEc2VP3L2gzKQhIBlmgIvv1",
+          "type": "clock-in",
+          "timestamp": "2025-04-08T01:55:17.147Z",
+          "clockIn": "2025-04-08T01:55:17.147Z",
+          "clockOut": "2025-04-08T01:55:18.979Z",
+          "duration": 3600,
+          "taskId": null,
+          "description": ""
+        },
+        {
+          "shiftId": "06605d3f-7f69-43ff-83fd-35801992f9f9",
+          "userId": "u4plnAEc2VP3L2gzKQhIBlmgIvv1",
+          "type": "clock-in",
+          "timestamp": "2025-04-08T01:55:19.773Z",
+          "clockIn": "2025-04-08T01:55:19.773Z",
+          "clockOut": "2025-04-08T01:55:21.334Z",
+          "duration": 3600,
+          "taskId": null,
+          "description": ""
+        }
+      ]);
 
-      const sorted = filtered.sort((a: TimeEntry, b: TimeEntry) =>
-        new Date(b.clockOut || b.clockIn).getTime() -
-        new Date(a.clockOut || a.clockIn).getTime()
-      );
-
-      setEntries(sorted);
-    } catch (error) {
-      console.error('Failed to fetch entries:', error);
-    }
   };
 
   useEffect(() => {

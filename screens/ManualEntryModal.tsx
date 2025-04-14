@@ -193,7 +193,7 @@ const ManualEntryModal: React.FC<ManualEntryModalProps> = ({
         clockOut: fullClockOut,
         taskId: selectedTaskId,
         description: description.trim(),
-        userId: userId, // From props
+        userId: "2", // From props
         duration: durationSeconds
       };
 

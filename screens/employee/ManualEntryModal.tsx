@@ -192,17 +192,24 @@ const ManualEntryModal: React.FC<ManualEntryModalProps> = ({
       const timeEntry: TimeEntry = {
         id: 0,  // set to 0 (or omit if your API assigns the ID)
         userId: userId,
-        clockIn: fullClockIn.toISOString(),  // convert Date to ISO string
+
         isClockedIn: 0,                      // For a manual entry, the shift is complete
-        clockOut: fullClockOut.toISOString(),
+ 
         hours_worked: null,                  // You can compute this if needed
         duration: durationSeconds,
         createdAt: new Date().toISOString(), // or use fullClockIn if that makes sense
         updatedAt: new Date().toISOString(),
         description: description,
-        tasks: task
+        tasks: task,
+
+
+        clockIn: fullClockIn,
+        clockOut: fullClockOut,
+        taskId: selectedTaskId,
+
       };
 
+      // Show loading indicator
       setIsLoading(true);
       await submitTimeEntry(timeEntry);
       onSave(timeEntry);  // Let the parent know a new entry was made
@@ -381,6 +388,37 @@ const ManualEntryModal: React.FC<ManualEntryModalProps> = ({
                 )}
               </View>
               {/* DESCRIPTION */}
+              </View>
+
+              {/* Task Dropdown */}
+              {showTaskDropdown && (
+                <View style={styles.dropdownContainer}>
+                  <ScrollView contentContainerStyle={{ flexGrow: 1 }}>
+                  {AVAILABLE_TASKS.map(task => (
+                    <TouchableOpacity 
+                      key={task.id}
+                      style={[
+                        styles.dropdownItem,
+                        selectedTaskId === task.id && styles.dropdownItemSelected
+                      ]}
+                      onPress={() => {
+                        setSelectedTaskId(task.id);
+                        setShowTaskDropdown(false);
+                      }}
+                    >
+                      <Text style={[
+                        styles.dropdownItemText,
+                        selectedTaskId === task.id && styles.dropdownItemTextSelected
+                      ]}>
+                        {task.label}
+                      </Text>
+                    </TouchableOpacity>
+                  ))}
+                  </ScrollView>
+                </View>
+              )}
+
+              {/* Description Input */}
               <View style={styles.inputGroup}>
                 <Text style={styles.inputLabel}>Description:</Text>
                 <TextInput
@@ -405,6 +443,19 @@ const ManualEntryModal: React.FC<ManualEntryModalProps> = ({
               {error ? <Text style={styles.errorText}>{error}</Text> : null}
               {/* ACTION BUTTONS */}
               <View style={styles.buttonRow}>
+
+              {/* Action Buttons */}
+              <View style={styles.buttonContainer}>
+
+              <ScrollView contentContainerStyle={{ flexGrow: 1 }}>
+
+                <Button 
+                  title="Cancel" 
+                  onPress={onClose}
+                  color="#6b7280"
+                  width="45%"
+                  
+                />
                 <Button 
                   title={isLoading ? "Saving..." : "Save Entry"}
                   onPress={validateAndSave}
@@ -417,6 +468,8 @@ const ManualEntryModal: React.FC<ManualEntryModalProps> = ({
                   color="#6b7280"
                   width="45%"
                 />
+
+                </ScrollView>
               </View>
             </View>
           </ScrollView>

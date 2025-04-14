@@ -18,6 +18,7 @@ import { Calendar } from 'react-native-calendars';
 import { FontAwesome5 } from '@expo/vector-icons';
 import { TimeEntry } from '../services/TimeEntry';
 import axios from 'axios';
+import { clockOut } from '@/services/userHomeScreen/clockService';
 
 // Define available tasks
 const AVAILABLE_TASKS = [
@@ -37,16 +38,19 @@ const API_URL = 'https://localhost:3000/api/timeEntries';
 interface ClockOutModalProps {
   visible: boolean;
   onClose: () => void;
-  onSave: (entry: TimeEntry) => void;
+  onSave: () => void;
   ClockInTime: Date | null;
-  userId: number; // User ID from authentication
+  ShiftId: string,
+  UserId: string; // User ID from authentication
 }
 
 const ClockOutModal: React.FC<ClockOutModalProps> = ({ 
   visible, 
   onClose, 
   onSave,
-  userId 
+  UserId,
+  ClockInTime,
+  ShiftId
 }) => {
   // Form state
   const [clockInTime, setClockInTime] = useState<Date>(new Date());
@@ -55,7 +59,8 @@ const ClockOutModal: React.FC<ClockOutModalProps> = ({
   const [description, setDescription] = useState<string>('');
   const [error, setError] = useState<string>('');
   const [isLoading, setIsLoading] = useState<boolean>(false);
-  const [isClockedOut, setIsClockedOut] = useState(false);
+  const [shiftId, setShiftId] = useState<string>('');
+  const [userId, setUserId] = useState<string>('');
   
   // UI state for task picker
   const [showTaskDropdown, setShowTaskDropdown] = useState<boolean>(false);
@@ -77,34 +82,10 @@ const ClockOutModal: React.FC<ClockOutModalProps> = ({
     setDescription('');
     setError('');
     setShowTaskDropdown(false);
-    setIsClockedOut(false);
+    setShiftId(ShiftId);
+    setUserId(UserId);
   };
   
-  // Create time + date combinations
-  const combineDateTime = (date: Date, time: Date): Date => {
-    const combined = new Date(date);
-    combined.setHours(time.getHours());
-    combined.setMinutes(time.getMinutes());
-    return combined;
-  };
-
-  // Format date for display
-  const formatDate = (date: Date): string => {
-    return date.toLocaleDateString([], { 
-      weekday: 'short',
-      month: 'short', 
-      day: 'numeric',
-      year: 'numeric'
-    });
-  };
-
-  // Format time for display
-  const formatTime = (date: Date): string => {
-    return date.toLocaleTimeString([], { 
-      hour: '2-digit', 
-      minute: '2-digit' 
-    });
-  };
 
 
   // Calculate duration in minutes
@@ -130,28 +111,25 @@ const ClockOutModal: React.FC<ClockOutModalProps> = ({
         return;
       }
 
-      // Calculate duration in seconds
-      const durationMs = clockOutTime.getTime() - clockInTime.getTime();
-      const durationSeconds = Math.floor(durationMs / 1000);
-
-      // Create time entry object
-      const timeEntry: TimeEntry = {
-        clockIn: clockInTime,
-        clockOut: clockOutTime,
-        taskId: selectedTaskId,
-        description: description.trim(),
-        userId: "2", // From props
-        duration: durationSeconds
-      };
-
       // Show loading indicator
       setIsLoading(true);
+      
+      const success = await clockOut(shiftId,
+                                     clockInTime,
+                                     clockOutTime,
+                                     selectedTaskId,
+                                     userId );
+
+      
+      if (!success) {
+        throw "service failed to save entry";
+      }
 
       // Send to backend
       //await submitTimeEntry(timeEntry);
       
       // Save entry locally via callback
-      onSave(timeEntry);
+      onSave();
       
       // Close modal
       onClose();

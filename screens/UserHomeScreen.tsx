@@ -11,6 +11,7 @@ import ManualEntryModal from '@/screens/ManualEntryModal';
 import { TimeEntry } from '../services/TimeEntry';
 import { ScrollView } from 'react-native';
 import ClockOutModal from './ClockOutModal';
+import { clockOut } from '@/services/userHomeScreen/clockService';
 
 const UserHomeScreen = () => {
   const [userName, setUserName] = useState('');
@@ -20,15 +21,16 @@ const UserHomeScreen = () => {
   const [totalHoursTarget, setTotalHoursTarget] = useState(10);
   const [isModalVisible, setIsModalVisible] = useState(false);
   const [isClockOutModalVisible, setIsClockOutModalVisible] = useState(false);
-
+ 
   const [isClockedIn, setIsClockedIn] = useState(false);
-  const [isClockedOut, setIsClockedOut] = useState(false);
   const [clockInTime, setClockInTime] = useState('');
-  const [rawClockIn, setRawClockIn] = useState<Date | null>(null);
+  const [rawClockIn, setRawClockIn] = useState<Date>(new Date());
   const [timer, setTimer] = useState(0);
   const [intervalId, setIntervalId] = useState<NodeJS.Timeout | null>(null);
   const [userId, setUserId] = useState<string>(''); 
 
+  const [currentEntryId, setCurrentEntryId] = useState<string>('');
+  const [taskId, setTaskId] = useState<string | []>('');
 
   const formatTime = (timeInSeconds: number) => {
     const hours = Math.floor(timeInSeconds / 3600);
@@ -242,52 +244,18 @@ useEffect(() => {
       setIsClockedIn(true);
       setClockInTime(formatDate(now));
       setRawClockIn(now);
-
-      /**
-       *       fetch('http://10.41.25.237:3000/time/log', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          userId: userId,
-          type: 'clock-in',
-          timestamp: now.toISOString(),
-        }),
-      })
-      .then(res => {
-        if (!res.ok) {
-          throw new Error('Server returned an error');
-        }
-        return res.json();
-      })
-      .then(data => {
-        console.log('Clock-in successful:', data);
-      })
-      .catch(error => {
-        console.error('Clock-in failed:', error);
-     
-        setIsClockedIn(false);
-        setClockInTime('');
-      });
-       */
-
-
-     
+      setTimer(0);
+    
       const id = setInterval(() => {
         setTimer(prev => prev + 1);
       }, 1000);
       setIntervalId(id);
+    
     } else {
      
       console.log('Attempting to clock out');
 
       handleClockOutModalOpen();
-  
-      if(!isClockedIn) {
-        if (intervalId) {
-          clearInterval(intervalId);
-          setIntervalId(null);
-        }
-      }
 
     }
   };
@@ -306,6 +274,15 @@ useEffect(() => {
   const handleClockOutModalSave = () => {
     setIsClockOutModalVisible(false);
     setIsClockedIn(false);
+    setClockInTime('');
+    setRawClockIn(new Date());
+    setTimer(0);
+
+    if (intervalId) {
+      clearInterval(intervalId);
+      setIntervalId(null);
+    }
+    
   }
 
   const handleClockOutModalClose = () => {
@@ -440,7 +417,8 @@ useEffect(() => {
     onClose={handleClockOutModalClose}
     onSave={handleClockOutModalSave}
     ClockInTime={rawClockIn}
-    userId={1}
+    ShiftId={currentEntryId}
+    UserId={"1"}
   />
 
 

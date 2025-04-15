@@ -173,17 +173,20 @@ const PendingShiftsScreen = () => {
 
 
   return (
-    <Screen>
-       {/* Main Card */}
-       {/* App Title */}
-      <View style={styles.appTitleContainer}>
-        <Text style={styles.appTitle}>Pending Shifts</Text>
+    <View className='flex-1 bg-[#eef3f9] px-4 py-6'>
+       <ScrollView>
+      {/* Header */}
+      <View className="mb-6">
+        <Text className='text-2xl font-semibold text-gray-800 text-center'>
+          Pending Shifts
+        </Text>
       </View>
 
 
       {/* Loop through pending shifts and display each pending shift card */}
-      <ScrollView contentContainerStyle={styles.scrollContainer}>
-      <View style={styles.listContainer}>
+      <View className='bg-white rounded-lg px-5 py-5 mb-6 shadow-md'>
+        <Text className='text-lg font-medium text-gray-800 mb-3'>Current Pending Shifts</Text>
+        
         {pendingShifts.map((shift) => {
           const employee = mockData.employees.find(
             (employee) => employee.id == shift.employee_id
@@ -196,36 +199,36 @@ const PendingShiftsScreen = () => {
 
 
           return (
-            <View key={shift.id} style={styles.card}>
+            <View key={shift.id} className="my-2 px-4 py-3 bg-[#f9f4ee] rounded-full border-2 border-[#f4eef9] shadow-sm">
             {/* Employee Info */}
-            <View style={styles.employeeContainer}>
+            <View className="flex-row items-center mb-2.5">
               <FontAwesome5 name="user-circle" size={26} color="#515151" />
-              <Text style={styles.employeeName}>
+              <Text className="text-[20px] text-[#515151] font-[FiraSansExtraCondensed] ml-3">
                 {employee ? employee.name : 'Unknown'}
               </Text>
             </View>
          
       {/* Approve and Reject Buttons */}
-      <View style={styles.buttonRow}>
+      <View className="flex-row justify-center mb-2">
       {/* Approve button that triggers the handleAcceptShift function */}
-      <TouchableOpacity style={styles.approveButton} onPress={() => handleAcceptShift(shift)}>
-        <Text style={styles.buttonText}>Approve</Text>
+      <TouchableOpacity className="bg-[#cde4b3] rounded-full py-1 px-3 mr-2" onPress={() => handleAcceptShift(shift)}>
+        <Text className="text-sm font-light font-[SourceSansPro] text-black">Approve</Text>
       </TouchableOpacity>
 
 
       {/* Reject button that triggers the handleRejectShift function */}
-      <TouchableOpacity style={styles.rejectButton} onPress={() => handleRejectShift(shift)}>
-        <Text style={styles.buttonText}>Reject</Text>
+      <TouchableOpacity className="bg-[#f4a3a3] rounded-full py-1 px-3" onPress={() => handleRejectShift(shift)}>
+        <Text className="text-sm font-light font-[SourceSansPro] text-black">Reject</Text>
       </TouchableOpacity>
       </View>
          
             {/* Shift Details */}
-            <View style={styles.detailsContainer}>
+            <View className="mt-2" >
 
 
-              <View style={styles.detailRow}>
+              <View className="flex-row items-center mb-1">
                 <FontAwesome5 name="calendar" size={12} color="#030303" />
-                <Text style={styles.detailText}>
+                <Text className="ml-2 text-xs font-light font-[Martel] text-[#030303]">
                 {new Date(shift.clock_out_time).toLocaleDateString('en-US', {
                   month: 'long',
                   day: 'numeric',
@@ -233,9 +236,9 @@ const PendingShiftsScreen = () => {
                 })}
               </Text>
             </View>
-              <View style={styles.detailRow}>
+              <View className="flex-row items-center mb-1">
                 <FontAwesome5 name="clock" size={13} color="#030303" />
-                <Text style={styles.detailText}>
+                <Text className="ml-2 text-xs font-light font-[Martel] text-[#030303]" >
                   {new Date(shift.clock_in_time).toLocaleTimeString([], {
                     hour: '2-digit',
                     minute: '2-digit',
@@ -251,14 +254,14 @@ const PendingShiftsScreen = () => {
                 </Text>
               </View>
          
-              <View style={styles.detailRow}>
+              <View className="flex-row items-center mb-1" >
                 <FontAwesome5 name="tasks" size={13} color="#030303" />
-                <Text style={styles.detailText}>Task(s): {taskNames}</Text>
+                <Text className="ml-2 text-xs font-light font-[Martel] text-[#030303]">Task(s): {taskNames}</Text>
               </View>
          
-              <View style={styles.detailRow}>
+              <View className="flex-row items-center mb-1" >
                 <FontAwesome5 name="info-circle" size={13} color="#030303" />
-                <Text style={styles.detailText}>Desc: {shift.description}</Text>
+                <Text className="ml-2 text-xs font-light font-[Martel] text-[#030303]">Desc: {shift.description}</Text>
               </View>
             </View>
           </View>
@@ -309,98 +312,11 @@ const PendingShiftsScreen = () => {
         onReject={rejectShift} // Pass the approveShift function
       />
     )}
-    </Screen>
+    </View>
   );
 };
 
 
-const styles = StyleSheet.create({
-  appTitle: {
-    fontSize: 36,
-    fontWeight: Fonts.weightBold,
-    color: Colors.light.text,
-    fontFamily: Fonts.primary,
-    lineHeight: 100,
-  },
-  appTitleContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 4,
-  },
-  approveButton: {
-    backgroundColor: '#cde4b3',
-    borderRadius: 25,
-    paddingVertical: 4,
-    paddingHorizontal: 12,
-    marginRight: 8,
-  },
-  buttonRow: {
-    flexDirection: 'row',
-    justifyContent: 'center',
-    marginBottom: 8,
-  },
-  buttonText: {
-    fontSize: 14,
-    fontFamily: 'Source Sans Pro',
-    fontWeight: '300',
-    color: '#000',
-  },
-  card: {
-    marginVertical: 10,
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    backgroundColor: '#f9f4ee',
-    borderRadius: 25,
-    borderWidth: 2,
-    borderColor: '#f4eef9',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
-    elevation: 2,
-  },
-  detailRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: 4,
-  },
-  detailText: {
-    marginLeft: 8,
-    fontSize: 12,
-    fontFamily: 'Martel',
-    fontWeight: '300',
-    color: '#030303',
-  },
-  detailsContainer: {
-    marginTop: 8,
-  },
-  employeeContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: 10,
-  },
-  employeeName: {
-    fontSize: 20,
-    color: '#515151',
-    fontFamily: 'Fira Sans Extra Condensed',
-    marginLeft: 12,
-  },
-
-
-  listContainer: {
-    marginTop: 10,
-  },
-  rejectButton: {
-    backgroundColor: '#f4a3a3',
-    borderRadius: 25,
-    paddingVertical: 4,
-    paddingHorizontal: 12,
-  },
-  scrollContainer: {
-    paddingBottom: 20,
-  },
-});
 
 
 

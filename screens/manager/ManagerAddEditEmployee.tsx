@@ -1,7 +1,6 @@
-// screens/EmployeeManagerScreen.tsx
-import { View, Text, ScrollView } from 'react-native';
+// User list fetch from backend
+import { View, Text, ScrollView, Image } from 'react-native';
 import React, { useState, useEffect } from 'react';
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { FontAwesome5 } from '@expo/vector-icons';
 import { Colors } from '../../constants/Theme';
 import Button from '../../components/Button';
@@ -9,14 +8,17 @@ import MapButton from '../../components/MapButton';
 import AddEmployeeModal from './AddEmployeeModal';
 import EditEmployeeModal from './EditEmployeeModel';
 import { User } from '../../models/Users';
-
-const EMPLOYEE_STORAGE_KEY = 'employee_list';
+import { useRegisterUser } from '@/hooks/useRegisterUser';
+import { API_URL } from '../../config/env';
+import { useUserList } from '../../hooks/useUsersList';
 
 const EmployeeManagerScreen = () => {
-  const [employeeList, setEmployeeList] = useState<User[]>([]);
+
   const [selectedEmployee, setSelectedEmployee] = useState<User | null>(null);
   const [isAddModalVisible, setAddModalVisible] = useState(false);
   const [isEditModalVisible, setEditModalVisible] = useState(false);
+  const { users: employeeList, loading, refreshUsers } = useUserList();
+  const { registerUser, isRegistering } = useRegisterUser();
 
   const openEditModal = (employee: User) => {
     setSelectedEmployee(employee);
@@ -26,79 +28,51 @@ const EmployeeManagerScreen = () => {
   const handleAddEmployee = () => setAddModalVisible(true);
 
   const handleSaveNewEmployee = async (newEmployee: Omit<User, 'id'>) => {
-    const newId = Date.now().toString();
-    const employeeToAdd: User = { id: newId, ...newEmployee };
-    const updatedList = [...employeeList, employeeToAdd];
-    setEmployeeList(updatedList);
-
-    try {
-      await AsyncStorage.setItem(EMPLOYEE_STORAGE_KEY, JSON.stringify(updatedList));
-    } catch (error) {
-      console.error('Error saving employee:', error);
+    const result = await registerUser(newEmployee);
+    if (result) {
+      await refreshUsers();
     }
-
     setAddModalVisible(false);
-  }
+  };
 
   const handleSaveEditedEmployee = async (updatedEmployee: User) => {
-    const updatedList = employeeList.map((User) =>
-      User.id === updatedEmployee.id ? updatedEmployee : User
-    );
-    setEmployeeList(updatedList);
-
-    try {
-      await AsyncStorage.setItem(EMPLOYEE_STORAGE_KEY, JSON.stringify(updatedList));
-    } catch (error) {
-      console.error('Error updating employee:', error);
-    }
-
+   
+    await refreshUsers(); 
     setEditModalVisible(false);
   };
 
-  const handleRemoveEmployee = async (id: string) => {
-    const filteredList = employeeList.filter(User => User.id !== id);
-    setEmployeeList(filteredList);
 
-    try {
-      await AsyncStorage.setItem(EMPLOYEE_STORAGE_KEY, JSON.stringify(filteredList));
-    } catch (error) {
-      console.error('Error removing employee:', error);
-    }
-  };
 
-  useEffect(() => {
-    const loadEmployees = async () => {
-      try {
-        const stored = await AsyncStorage.getItem(EMPLOYEE_STORAGE_KEY);
-        if (stored) {
-          setEmployeeList(JSON.parse(stored));
-        }
-      } catch (error) {
-        console.error('Error loading employees:', error);
-      }
-    };
-    loadEmployees();
-  }, []);
 
   return (
     <View className='flex-1 bg-[#eef3f9] px-4 py-6'>
       <ScrollView>
         <Text className='text-2xl font-semibold text-gray-800 text-center mb-6'>
-          Employee Manager
+          Registered Employees
         </Text>
 
         <View className='bg-white rounded-lg px-5 py-5 mb-6 shadow-md'>
           <Text className='text-lg font-medium text-gray-800 mb-3'>Employee List</Text>
-          {employeeList.map((User) => (
-            <View key={User.id} className='my-2 px-4 py-3 rounded-[25px] border-2 border-[#f4eef9] bg-[#f9f4ee] shadow-md flex-row justify-between items-center'>
-              <View className='flex-1 pr-4'>
-                <Text className='text-lg font-semibold text-gray-800'>{User.name}</Text>
-                <Text className='text-sm text-gray-600'>{User.email}</Text>
+          {employeeList.map((user) => (
+            <View
+              key={user.id}
+              className='my-3 px-4 py-4 rounded-[25px] border-2 border-[#f4eef9] bg-[#f9f4ee] shadow-md flex-row items-center'
+            >
+              {user.profilePic ? (
+                <Image
+                  source={{ uri: user.profilePic }}
+                  className='w-12 h-12 rounded-full mr-4'
+                />
+              ) : (
+                <View className='w-12 h-12 rounded-full bg-gray-300 mr-4 items-center justify-center'>
+                  <Text className='text-white'>👤</Text>
+                </View>
+              )}
+              <View className='flex-1'>
+                <Text className='text-lg font-semibold text-gray-800'>{user.name}</Text>
+                <Text className='text-sm text-gray-600'>{user.email}</Text>
               </View>
-              <View className='flex-row space-x-2'>
-                <MapButton onPress={() => openEditModal(User)} title='Edit' color={Colors.light.buttonPrimary} />
-                {/*<MapButton onPress={() => handleRemoveEmployee(User.name)} title='Remove' color='#ff4444' /> */}
-              </View>
+              <MapButton onPress={() => openEditModal(user)} title='Edit' color={Colors.light.buttonPrimary} />
             </View>
           ))}
         </View>

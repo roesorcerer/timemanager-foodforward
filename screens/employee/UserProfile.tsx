@@ -6,27 +6,29 @@ import {
   Image,
   Modal,
   Pressable,
+  ActivityIndicator,
+  StyleSheet,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import { User } from '../../models/Users'
+import { auth } from '../../config/firebase';
+import { useUserInfo } from '@/hooks/useUserInfo';
 
-export default function UserScreen() {
-  const [user, setUser] = useState<User | null>(null);
+
+const router = useRouter(); 
+const UserProfile = () => {
+  const userId = auth.currentUser?.uid;
+  const { userInfo, loading, error } = useUserInfo(userId);
   const [activeModal, setActiveModal] = useState<string | null>(null);
-  const router = useRouter();
 
-  useEffect(() => {
-    fetch('http://10.41.25.234:3000/users/') 
-      .then(res => res.json())
-      .then(data => {
-        if (data.users && data.users.length > 0) {
-          setUser(data.users[0]); // ✅ Set the first user object
-        }
-      })
-      .catch(err => console.error('User fetch error:', err));
-  }, []);
 
+  if (loading) {
+    return <ActivityIndicator style={styles.loader} size="large" color="#3b82f6" />;
+  }
+
+  if (error || !userInfo) {
+    return <Text style={styles.errorText}>Failed to load profile.</Text>;
+  }
   const settings = [
     { title: 'Change Weekly Hour Limit', key: 'limit' },
     { title: 'Edit Display Name', key: 'name' },
@@ -42,17 +44,17 @@ export default function UserScreen() {
       </View>
 
       {/* User Info */}
-      {user && (
-        <View className="items-center mb-6">
-          <Text className="text-gray-800 text-lg">{user.name}</Text>
+      <View className="items-center mb-6">
+        <Text className="text-gray-800 text-lg">{userInfo.name}</Text>
+        {userInfo.profilePic && (
           <Image
-            source={{ uri: user.profilePic }}
+            source={{ uri: userInfo.profilePic }}
             className="w-24 h-24 rounded-full mt-2"
             resizeMode="cover"
           />
-        </View>
-      )}
-
+        )}
+      </View>
+    
       {/* Settings List */}
       <View className="bg-[#fffbe6] rounded-xl shadow-sm">
         {settings.map((item) => (
@@ -115,3 +117,44 @@ export default function UserScreen() {
     </View>
   );
 }
+
+const styles = StyleSheet.create({
+  container: {
+    padding: 20,
+    alignItems: 'center',
+    backgroundColor: '#eef3f9',
+    flex: 1,
+  },
+  loader: {
+    flex: 1,
+    justifyContent: 'center',
+  },
+  avatar: {
+    width: 100,
+    height: 100,
+    borderRadius: 50,
+    marginBottom: 12,
+  },
+  name: {
+    fontSize: 20,
+    fontWeight: '600',
+    color: '#1f2937',
+  },
+  email: {
+    fontSize: 16,
+    color: '#6b7280',
+    marginVertical: 4,
+  },
+  role: {
+    fontSize: 14,
+    color: '#9ca3af',
+    marginTop: 6,
+  },
+  errorText: {
+    color: '#ef4444',
+    textAlign: 'center',
+    marginTop: 20,
+  },
+});
+
+export default UserProfile;

@@ -1,10 +1,20 @@
 export interface TimeEntry {
-    clockIn: Date;
-    clockOut: Date;
-    taskId: string;
+  clockIn: string | Date;
+  clockOut: string | Date | null;
+    taskId: string | [];
     description: string;
     userId: string;
     duration?: number;
     shiftId?: string;
-    type?: 'clock-in' | 'manual-entry';
+    approved?: boolean;
+  id: number;          
+    
+  isClockedIn: number;  
+
+  hours_worked: number | null;
+
+  createdAt: string;
+  updatedAt: string;
+  tasks: string;
+
   }

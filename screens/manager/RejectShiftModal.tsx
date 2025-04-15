@@ -1,25 +1,8 @@
-// screens/ApproveShiftModal.tsx
+// screens/RejectShiftModal.tsx
 import React from 'react';
 import { Modal, View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { FontAwesome5 } from '@expo/vector-icons';
-
-
-interface ApproveShiftModalProps {
-  visible: boolean;
-  onClose: () => void;
-  employeeName: string;
-  shiftDetails: {
-    clockOutDate: string;
-    clockInTime: string;
-    clockOutTime: string;
-    tasks: string;
-    description: string;
-  };
-
-
-  onAccept: () => void;
-}
-
+import { RejectShiftModalProps } from '@/models/RejectShiftModal';
 
 //Calculation for the amount of hours worked during the specific shift
 const calculateShiftHours = (clockIn: string, clockOut: string) => {
@@ -29,15 +12,14 @@ const calculateShiftHours = (clockIn: string, clockOut: string) => {
   return Math.round((end.getTime() - start.getTime()) / 3600000);
 };
 
-
-const ApproveShiftModal: React.FC<ApproveShiftModalProps> = ({ visible, onClose, employeeName, shiftDetails, onAccept }) => {
+const RejectShiftModal: React.FC<RejectShiftModalProps> = ({ visible, onClose, employeeName, shiftDetails, onReject }) => {
   return (
     <Modal visible={visible} transparent animationType="slide">
       <View style={styles.modalContainer}>
         <View style={styles.modalContent}>
-          <Text style={styles.modalTitle}>Approval</Text>
-          <Text style={styles.modalText}>Are you sure you want to approve hours for {employeeName}?</Text>
-         
+          <Text style={styles.modalTitle}>Rejection</Text>
+          <Text style={styles.modalText}>Are you sure you want to reject hours for {employeeName}?</Text>
+          
           <View style={styles.card}>
           <View style={styles.employeeContainer}>
           {/* Placeholder for profile picture */}
@@ -74,8 +56,8 @@ const ApproveShiftModal: React.FC<ApproveShiftModalProps> = ({ visible, onClose,
             <TouchableOpacity style={styles.cancelButton} onPress={onClose}>
               <Text style={styles.buttonText}>Cancel</Text>
             </TouchableOpacity>
-            <TouchableOpacity style={styles.acceptButton} onPress={() => { onAccept(); onClose();}}>
-              <Text style={styles.buttonText}>Accept</Text>
+            <TouchableOpacity style={styles.rejectButton} onPress={() => { onReject(); onClose();}}>
+              <Text style={styles.buttonText}>Reject</Text>
             </TouchableOpacity>
           </View>
         </View>
@@ -83,7 +65,6 @@ const ApproveShiftModal: React.FC<ApproveShiftModalProps> = ({ visible, onClose,
     </Modal>
   );
 };
-
 
 const styles = StyleSheet.create({
   modalContainer: {
@@ -149,8 +130,8 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     paddingHorizontal: 20,
   },
-  acceptButton: {
-    backgroundColor: '#cde4b3',
+  rejectButton: {
+    backgroundColor: '#f4a3a3',
     borderRadius: 25,
     paddingVertical: 10,
     paddingHorizontal: 20,
@@ -162,7 +143,6 @@ const styles = StyleSheet.create({
     color: '#000',
   },
 
-
   employeeContainer: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -172,7 +152,8 @@ const styles = StyleSheet.create({
     fontSize: 20,
     color: '#515151',
     fontFamily: 'Fira Sans Extra Condensed',
-    marginLeft: 12,
+    marginLeft: 12, 
   },
 });
-export default ApproveShiftModal;
+
+export default RejectShiftModal;

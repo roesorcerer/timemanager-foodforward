@@ -1,3 +1,4 @@
+// components/Header.tsx
 import React, { useEffect, useState } from 'react';
 import {
   Modal,
@@ -12,31 +13,43 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-
+import { auth } from '../config/firebase';
 import woman from '../assets/images/woman.png';
+import { User } from '../models/Users';
+import { API_URL } from '../config/env';
 
+export interface HeaderProps {
+  isVisible: boolean;
+  onClose: () => void;
+  onOpen: () => void;
+}
 
-type UserData = {
-  name: string;
-  profilePic: string;
-};
+const Header: React.FC<HeaderProps> = ({ isVisible, onClose, onOpen  }) => {
 
-export default function CustomHeaderLeft() {
   const router = useRouter();
-  const [menuVisible, setMenuVisible] = useState(false);
-  const [user, setUser] = useState<UserData | null>(null);
-
-  const toggleMenu = () => setMenuVisible(prev => !prev);
+  const [user, setUser] = useState<User | null>(null);
 
   useEffect(() => {
-    fetch('http://10.140.7.138:3000/users/')
-      .then(res => res.json())
-      .then(data => {
-        if (data.users && data.users.length > 0) {
-          setUser(data.users[0]);
-        }
-      })
-      .catch(err => console.error('Header user fetch error:', err));
+    async function fetchUserData() {
+      const currentUser = auth.currentUser;
+      if (!currentUser) return;
+
+      const uid = currentUser.uid;
+      try {
+        const response = await fetch(`${API_URL}/users/${uid}`);
+        if (!response.ok) throw new Error('Failed to fetch user');
+        const userData = await response.json();
+        setUser({
+          name: userData.name,
+          profilePic: userData.profilePic,
+          role: userData.role,
+        });
+      } catch (error) {
+        console.error('Error fetching user:', error);
+      }
+    }
+
+    fetchUserData();
   }, []);
 
   return (
@@ -48,23 +61,38 @@ export default function CustomHeaderLeft() {
           paddingTop: Platform.OS === 'android' ? StatusBar.currentHeight : 0,
         }}
       >
-        <View className="flex-row items-center justify-between px-4 h-16">
-          {/* LEFT: Menu Button */}
-          <TouchableOpacity onPress={toggleMenu} className="p-2">
+        <View style={{ 
+          flexDirection: 'row', 
+          alignItems: 'center', 
+          justifyContent: 'space-between', 
+          paddingHorizontal: 16, 
+          height: 64 
+        }}>
+          <TouchableOpacity onPress={onOpen} style={{ padding: 8 }}>
             <Ionicons name="menu" size={24} color="#fff" />
           </TouchableOpacity>
 
-          {/* CENTER: Welcome Message */}
-          <Text className="flex-1 text-center text-white font-bold text-lg">
+          <Text style={{ 
+            flex: 1, 
+            textAlign: 'center', 
+            color: 'white', 
+            fontWeight: 'bold', 
+            fontSize: 18 
+          }}>
             Welcome {user?.name?.split(' ')[0] || 'User'}
           </Text>
 
-          {/* RIGHT: Profile Picture (tap to go to profile) */}
           <TouchableOpacity
             onPress={() => router.push('/(tabs)/user')}
-            className="p-2"
+            style={{ padding: 8 }}
           >
-            <View className="w-8 h-8 rounded-full overflow-hidden bg-white">
+            <View style={{ 
+              width: 32, 
+              height: 32, 
+              borderRadius: 16, 
+              overflow: 'hidden', 
+              backgroundColor: 'white' 
+            }}>
               <Image
                 source={user?.profilePic ? { uri: user.profilePic } : woman}
                 style={{ width: '100%', height: '100%' }}
@@ -77,57 +105,67 @@ export default function CustomHeaderLeft() {
 
       {/* MODAL MENU */}
       <Modal
-        visible={menuVisible}
+        visible={isVisible}
         transparent
         animationType="slide"
-        onRequestClose={() => setMenuVisible(false)}
+        onRequestClose={onClose}
       >
         <Pressable
-          className="flex-1 bg-black/30 justify-start"
-          onPress={() => setMenuVisible(false)}
+          style={{ 
+            flex: 1, 
+            backgroundColor: 'rgba(0,0,0,0.3)', 
+            justifyContent: 'flex-start' 
+          }}
+          onPress={onClose}
         >
-          <Pressable className="w-4/5 bg-white p-4 mt-12 ml-4 rounded-lg">
-            <Text className="text-xl font-bold mb-3">Navigation</Text>
+          <Pressable style={{ 
+            width: '80%', 
+            backgroundColor: 'white', 
+            padding: 16, 
+            marginTop: 48, 
+            marginLeft: 16, 
+            borderRadius: 12 
+          }}>
+            <Text style={{ fontSize: 20, fontWeight: 'bold', marginBottom: 12 }}>Navigation</Text>
 
             <TouchableOpacity
               onPress={() => {
                 router.push('/(tabs)/home');
-                setMenuVisible(false);
+                onClose();
               }}
-              className="py-2"
+              style={{ paddingVertical: 8 }}
             >
-              <Text className="text-base text-gray-800">Home Screen</Text>
+              <Text style={{ fontSize: 16, color: '#1f2937' }}>Home Screen</Text>
             </TouchableOpacity>
 
             <TouchableOpacity
               onPress={() => {
                 router.push('/');
-                setMenuVisible(false);
+                onClose();
               }}
-              className="py-2"
+              style={{ paddingVertical: 8 }}
             >
-              <Text className="text-base text-gray-800">Clock In</Text>
+              <Text style={{ fontSize: 16, color: '#1f2937' }}>Reports</Text>
             </TouchableOpacity>
 
             <TouchableOpacity
               onPress={() => {
                 router.push('/(tabs)/user');
-                setMenuVisible(false);
+                onClose();
               }}
-              className="py-2"
+              style={{ paddingVertical: 8 }}
             >
-              <Text className="text-base text-gray-800">User Profile</Text>
+              <Text style={{ fontSize: 16, color: '#1f2937' }}>User Profile</Text>
             </TouchableOpacity>
 
-            <TouchableOpacity
-              onPress={() => setMenuVisible(false)}
-              className="mt-4 self-end"
-            >
-              <Text className="text-sm text-blue-600">Close</Text>
+            <TouchableOpacity onPress={onClose} style={{ marginTop: 16, alignSelf: 'flex-end' }}>
+              <Text style={{ fontSize: 14, color: '#3b82f6' }}>Close</Text>
             </TouchableOpacity>
           </Pressable>
         </Pressable>
       </Modal>
     </>
   );
-}
+};
+
+export default Header;

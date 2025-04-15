@@ -2,9 +2,9 @@ import React, { useEffect, useState } from 'react';
 import { View, Text, TouchableOpacity, ScrollView } from 'react-native';
 import { FontAwesome5 } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import Screen from '../components/Screen';
-import { TimeEntry } from '../models/TimeEntry';
-import { User } from '../models/Users';
+import Screen from '../../components/Screen';
+import { TimeEntry } from '../../models/TimeEntry';
+import { User } from '../../models/Users';
 
 const ManagerHomeScreen = () => {
   const router = useRouter();
@@ -15,8 +15,8 @@ const ManagerHomeScreen = () => {
   useEffect(() => {
     const fetchData = async () => {
       try {
-        const userRes = await fetch('http://10.41.25.237:3000/users');
-        const timeRes = await fetch('http://10.140.7.138:3000/time/entries');
+        const userRes = await fetch('http://10.41.25.234:3000/users');
+        const timeRes = await fetch('http://10.41.25.234:3000/time/entries');
         const usersData = await userRes.json();
         const timeData = await timeRes.json();
 
@@ -39,9 +39,8 @@ const ManagerHomeScreen = () => {
   })
   .slice(0, 3)
   .map((entry: TimeEntry) => {
-    const user = users.find((u: User) => u.id.toString() === entry.userId.toString());
+    const user = users.find((u: User) => u.id?.toString() === entry.userId.toString());
     return {
-      id: entry.shiftId ?? `${entry.userId}-${entry.clockIn}`,
       name: user?.name ?? 'Unknown',
       duration: entry.duration ?? 0,
       userId: entry.userId,
@@ -66,7 +65,7 @@ const ManagerHomeScreen = () => {
           <Text className="text-sm text-gray-600 mb-4">Employees Recently Clocked In & Out</Text>
 
           {recentShifts.map(shift => (
-            <View key={shift.id} className="flex-row items-center py-3 border-b border-gray-200">
+            <View  className="flex-row items-center py-3 border-b border-gray-200">
               <FontAwesome5 name="user-circle" size={36} color="#4b5563" className="mr-3" />
 
               <View className="flex-1">

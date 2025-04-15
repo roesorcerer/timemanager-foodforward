@@ -1,246 +1,218 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, Image, ScrollView, Alert  } from 'react-native';
+import { View, Text, Image, ScrollView, Alert } from 'react-native';
 import Screen from '../components/Screen';
 import Button from '../components/Button';
-import { GoogleAuthProvider, signInWithCredential, signInWithEmailAndPassword } from 'firebase/auth';
-import { auth, db, GOOGLE_CLIENT_IDS } from '../config/firebase';
-import { doc, getDoc, setDoc } from 'firebase/firestore';
+import {
+  GoogleAuthProvider,
+  signInWithCredential,
+  signInWithEmailAndPassword,
+} from 'firebase/auth';
+import { auth, GOOGLE_CLIENT_IDS } from '../config/firebase';
 import { Colors } from '../constants/Theme';
 import * as WebBrowser from 'expo-web-browser';
 import * as Google from 'expo-auth-session/providers/google';
 import { router } from 'expo-router';
-import * as AuthSession from 'expo-auth-session';
+import { makeRedirectUri } from 'expo-auth-session';
+import { Platform } from 'react-native';
+import Constants from 'expo-constants';
+import { API_URL } from '../config/env';
 
-WebBrowser.maybeCompleteAuthSession();
-
-const DEBUG_AUTH = true;
+//WebBrowser.maybeCompleteAuthSession();
 
 const LoginScreen = () => {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
-
-  const redirectUri = 'https://auth.expo.io/@roesorcerer/myapp1/';
-  
-
-
-  useEffect(() => {
-    
-  }, []);
+  const redirectUri = "https://auth.expo.io/@roesorcerer/myapp1";
 
   const [request, response, promptAsync] = Google.useAuthRequest({
     clientId: GOOGLE_CLIENT_IDS.webClientId,
     iosClientId: GOOGLE_CLIENT_IDS.iosClientId,
     androidClientId: GOOGLE_CLIENT_IDS.androidClientId,
     scopes: ['profile', 'email'],
-    redirectUri
+    redirectUri,
   });
+  console.log("Using redirect URI:", redirectUri);
 
-  useEffect(() => {
-    if (!response) return;
-    
-    const handleLogin = async () => {
-      
-      
-      if (response.type === 'success') {
-        try {
-          setLoading(true);
-          
-          
-    
-          if (!response.authentication) {
-            throw new Error('No authentication data received');
-          }
-          
-        
-          const { idToken, accessToken } = response.authentication;
-          
-          
-          if (!idToken) {
-            throw new Error('No ID token received from Google');
-          }
+
+    useEffect(() => {
+      const signInWithGoogle = async () => {
+        if (response?.type === 'success') {
+          console.log('✅ Google Auth Response:', response);
+          const { authentication } = response;
+          const credential = GoogleAuthProvider.credential(null, authentication?.accessToken);
           
           try {
-        
-            
-            const credential = GoogleAuthProvider.credential(idToken, accessToken);
-            
-          
-           
+            setLoading(true);
             const userCred = await signInWithCredential(auth, credential);
-           
-            
-          
-            const userRef = doc(db, 'users', userCred.user.uid);
-            let role = 'user';
-            
-            const userSnap = await getDoc(userRef);
-            if (!userSnap.exists()) {
-             
-              await setDoc(userRef, {
-                name: userCred.user.displayName || 'Anonymous',
-                email: userCred.user.email,
-                role: 'user',
-                profilePic: userCred.user.photoURL || '',
-                createdAt: new Date(),
-              });
-            } else {
-              
-              role = userSnap.data()?.role || 'user';
-            }
-            
-           
-          
-            
-           
-            setTimeout(() => {
-              if (role === 'admin') {
-               
-                router.replace('/manager');
-              } else {
-                
-                router.replace('/home');
-              }
-            }, 500);
-            
-          } catch (error) {
-            const firebaseError = error as { message?: string };
-            
-            setError(`Firebase authentication failed: ${firebaseError.message || 'Unknown error'}`);
-          }
-        } catch (error) {
-          const err = error as { message?: string };
-          
-          setError(`Login failed: ${err.message || 'Unknown error'}`);
-        } finally {
-          setLoading(false);
-        }
-      } else if (response.type === 'error') {
-       
-        setError(`Google sign-in error: ${response.error?.message || 'Unknown error'}`);
-        setLoading(false);
-      }
-    };
+            const { uid, displayName, email, photoURL } = userCred.user;
+            console.log('✅ Firebase User:', userCred.user);
     
-    handleLogin();
-  }, [response]);
+            // Only register if not already in SQLite
+            await ensureUserRegistered({
+              id: uid,
+              name: displayName || '',
+              email: email || '',
+              profilePic: photoURL || '',
+            });
+    
+            const isAllowed = await checkAllowedUser(uid);
+            if (!isAllowed) {
+              Alert.alert('Access Denied', 'User not allowed to log in.');
+              return;
+            }
+    
+            const isAdmin = await checkIsAdmin(uid);
+            router.replace(isAdmin ? '/manager' : '/home');
+          } catch (err: any) {
+            setError('Google login failed: ' + err.message);
+          } finally {
+            setLoading(false);
+          }
+        } else if (response?.type === 'error') {
+          setError('Google login canceled or failed.');
+        }
+      };
+    
+      signInWithGoogle();
+    }, [response]);
+    
 
-  
+  async function checkAllowedUser(uid: string): Promise<boolean> {
+    try {
+      const response = await fetch(`${API_URL}/users/${uid}`);
+      return response.ok;
+    } catch (err) {
+      console.error('Error checking allowed user:', err);
+      return false;
+    }
+  }
+
+  async function checkIsAdmin(uid: string): Promise<boolean> {
+    try {
+      const response = await fetch(`${API_URL}/users/${uid}`);
+      const data = await response.json();
+      return data?.role === 'admin';
+    } catch {
+      return false;
+    }
+  }
+
+  //handle login defaulting to test user 
   const handleEmailLogin = async () => {
     try {
       setLoading(true);
-     
-      
-      
-      const email = 'test@test.com'; 
-      const password = 'test123';  
-      
+      const email = 'strat238@d.umn.edu'; //change for user tyoe 
+      const password = 'Password';
+  
       const userCred = await signInWithEmailAndPassword(auth, email, password);
-     
-      
-      // Check user role in Firestore
-      const userRef = doc(db, 'users', userCred.user.uid);
-      const userSnap = await getDoc(userRef);
-      
-      let role = 'user';
-      
-      if (!userSnap.exists()) {
-       
-        await setDoc(userRef, {
-          name: email.split('@')[0],
-          email,
-          role: 'user',
-          createdAt: new Date(),
-        });
-      } else {
-       
-        role = userSnap.data()?.role || 'user';
+      const { uid, displayName, photoURL } = userCred.user;
+  
+      // Only register if not already in SQLite
+      await ensureUserRegistered({
+        id: uid,
+        name: displayName || 'Test User',
+        email,
+        profilePic: photoURL || '',
+      });
+  
+      const isAllowed = await checkAllowedUser(uid);
+      if (!isAllowed) {
+        Alert.alert('Access Denied', 'User not allowed to log in.');
+        return;
       }
-      
-     
-      if (role === 'admin') {
-        router.replace('/manager');
-      } else {
-        router.replace('/home');
-      }
-    } catch (error) {
-      const err = error as { message?: string };
-      
-      setError(`Email login failed: ${err.message || 'Unknown error'}`);
+  
+      const isAdmin = await checkIsAdmin(uid);
+      router.replace(isAdmin ? '/manager' : '/home');
+    } catch (err: any) {
+      setError(`Email login failed: ${err.message}`);
     } finally {
       setLoading(false);
     }
   };
+  
 
   const handleRequestAccount = () => {
     Alert.alert(
-      "Request New Account",
-      "A notification will be sent to the administrator. They will contact you to set up your account.",
+      'Request New Account',
+      'A notification will be sent to the administrator.',
       [
-        { text: "Cancel", style: "cancel" },
-        { 
-          text: "Send Request", 
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Send Request',
           onPress: () => {
-            
-            Alert.alert("Request Sent", "The administrator has been notified of your request.");
-          } 
-        }
+            Alert.alert('Request Sent', 'The administrator has been notified.');
+          },
+        },
       ]
     );
   };
+//check if registered 
+  async function ensureUserRegistered(user: {
+    id: string;
+    name: string;
+    email: string;
+    profilePic?: string;
+  }) {
+    const alreadyExists = await checkAllowedUser(user.id);
+    if (!alreadyExists) {
+      await fetch(`${API_URL}/users/register`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          ...user,
+          role: 'user', // default if new
+        }),
+      });
+    }
+  }
+  
 
   return (
-    <View>
-      <ScrollView>
-        <View className="flex-1 w-full items-center justify-center px-4 py-4">
-          {/* Logo */}
-          <View className=" mb-6">
-            <Image
-              source={require('../assets/images/logo.jpeg')}
-              className="w-full aspect-[100] rounded-xl"
-              resizeMode="contain"
-            />
-          </View>
-
-          <Text className="text-4xl font-bold text-center text-gray-800 mb-2">
-            🍳FoodForward TimeManagement
-          </Text>
-          <Text className="text-base text-gray-600 text-center mb-4">
-            Log your work hours effortlessly
-          </Text>
-
-          {error ? (
-            <Text className="text-red-600 text-center mb-3">{error}</Text>
-          ) : null}
-
-
-
-          <View className="w-full items-center mb-4">
-            <Button
-              title="Sign in with Email (Test)"
-              onPress={handleEmailLogin}
-              color={Colors.light.buttonPrimary}
-              width="80%"
-            />
-          </View>
-
-          <View style={{ flex: 1 }}>
-          {/* Spacer to push button to bottom */}
+    <Screen>
+      <View>
+        <ScrollView>
+          <View className="flex-1 w-full items-center justify-center px-4 py-4">
+            <View className="mb-6">
+              <Image
+                source={require('../assets/images/logo.jpeg')}
+                className="w-full aspect-[100] rounded-xl"
+                resizeMode="contain"
+              />
             </View>
-        
-        <View className="w-full items-center pt-10">
-          <Button
-            title="Request New Account"
-            onPress={handleRequestAccount}
-            color={Colors.light.buttonSecondary}
-            width="40%"
-          />
-        </View>
-      
-          
-        </View>
-      </ScrollView>
-    </View>
+
+            <Text className="text-4xl font-bold text-center text-gray-800 mb-2">
+              🍳FoodForward TimeManagement
+            </Text>
+            <Text className="text-base text-gray-600 text-center mb-4">
+              Log your work hours effortlessly
+            </Text>
+
+            {error ? (
+              <Text className="text-red-600 text-center mb-3">{error}</Text>
+            ) : null}
+
+            <View className="w-full items-center mb-4">
+              <Button
+                title="Sign in with Email (Test)"
+                onPress={handleEmailLogin}
+                color={Colors.light.buttonSecondary}
+                width="80%"
+              />
+            </View>
+
+            <View className="w-full items-center pt-10">
+              <Button
+                title="Request New Account"
+                onPress={handleRequestAccount}
+                color={Colors.light.buttonSecondary}
+                width="40%"
+              />
+            </View>
+          </View>
+        </ScrollView>
+      </View>
+    </Screen>
   );
 };
 

@@ -1,4 +1,3 @@
-// components/Button.tsx
 import React from 'react';
 import { TouchableOpacity, Text, StyleSheet, ViewStyle, TextStyle } from 'react-native';
 import { Colors, Fonts } from '../constants/Theme';
@@ -9,14 +8,28 @@ interface ButtonProps {
   color?: string;
   style?: ViewStyle;
   textStyle?: TextStyle;
-  width?: number | string;
+  width?: number | string;   // we’ll use this to override width
   className?: string;
 }
 
-const Button: React.FC<ButtonProps> = ({ title, onPress, color = Colors.light.buttonPrimary, style, textStyle, className }) => {
+const Button: React.FC<ButtonProps> = ({ 
+  title, 
+  onPress, 
+  color = Colors.light.buttonPrimary, 
+  style, 
+  textStyle, 
+  width 
+}) => {
   return (
-    <TouchableOpacity style={[styles.button, { backgroundColor: color }, style ]} onPress={onPress}>
-      <Text style={styles.text}>{title}</Text>
+    <TouchableOpacity
+      onPress={onPress}
+      style={[
+        styles.button,
+        { backgroundColor: color },
+        style,
+      ]}
+    >
+      <Text style={[styles.text, textStyle]}>{title}</Text>
     </TouchableOpacity>
   );
 };
@@ -28,7 +41,8 @@ const styles = StyleSheet.create({
     borderRadius: 25,
     justifyContent: 'center',
     alignItems: 'center',
-    width: '80%',
+    // Remove or comment out the default width here:
+    // width: '80%',
   },
   text: {
     color: '#f9f4ee',

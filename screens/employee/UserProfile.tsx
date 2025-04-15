@@ -9,19 +9,15 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-
-type UserData = {
-  name: string;
-  profilePic: string;
-};
+import { User } from '../../models/Users'
 
 export default function UserScreen() {
-  const [user, setUser] = useState<UserData | null>(null);
+  const [user, setUser] = useState<User | null>(null);
   const [activeModal, setActiveModal] = useState<string | null>(null);
   const router = useRouter();
 
   useEffect(() => {
-    fetch('http://10.140.7.138:3000/users/') 
+    fetch('http://10.41.25.234:3000/users/') 
       .then(res => res.json())
       .then(data => {
         if (data.users && data.users.length > 0) {

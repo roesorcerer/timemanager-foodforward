@@ -104,7 +104,7 @@ const ManagerHomeScreen = () => {
             </View>
             <TouchableOpacity
               className="bg-[#3b82f6] py-2 rounded-lg items-center mt-2"
-              onPress={() => router.push('/pending')}
+              onPress={() => router.push('/tasks')}
             >
               <Text className="text-white text-xs font-medium">Open</Text>
             </TouchableOpacity>
@@ -120,7 +120,7 @@ const ManagerHomeScreen = () => {
             </View>
             <TouchableOpacity
               className="bg-[#3b82f6] py-2 rounded-lg items-center mt-2"
-              onPress={() => router.push('/pending')}
+              onPress={() => router.push('/listemployee')}
             >
               <Text className="text-white text-xs font-medium">Open</Text>
             </TouchableOpacity>

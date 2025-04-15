@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { View, Text, TouchableOpacity, ScrollView } from 'react-native';
+import { View, Text, TouchableOpacity, ScrollView, StyleSheet } from 'react-native';
 import { FontAwesome5 } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import Screen from '../../components/Screen';
@@ -49,20 +49,18 @@ const ManagerHomeScreen = () => {
 
 
   return (
-    <Screen>
-      <ScrollView className="flex-1 bg-[#eef3f9] px-4 py-6">
+    <View style={styles.container}>
+      <ScrollView>
         {/* Header */}
-        <View className="mb-6">
-          <Text className="text-2xl font-semibold text-gray-800 text-center">FoodForward Manager</Text>
-          <Text className="text-center text-gray-600 mt-1">
-            Today is {new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}
-          </Text>
+        <View style={styles.header}>
+          <Text style={styles.headerTitle}>Welcome Manager! 👋</Text>
+          <Text style={styles.headerSubtitle}>Today is {new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}</Text>
         </View>
 
-        {/* Recent Shifts */}
-        <View className="bg-white rounded-lg px-5 py-4 mb-6 shadow-md">
-          <Text className="text-lg font-medium text-gray-800 mb-1">Recent Shifts Worked</Text>
-          <Text className="text-sm text-gray-600 mb-4">Employees Recently Clocked In & Out</Text>
+        {/* Recent Shifts Card */}
+        <View style={styles.card}>
+          <Text style={styles.cardTitle}>Recent Shifts Worked</Text>
+          <Text style={styles.cardSubtext}>Employees Recently Clocked In & Out</Text>
 
           {recentShifts.map(shift => (
             <View  className="flex-row items-center py-3 border-b border-gray-200">
@@ -127,8 +125,135 @@ const ManagerHomeScreen = () => {
           </View>
         </View>
       </ScrollView>
-    </Screen>
+    </View>
   );
 };
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+    backgroundColor: '#eef3f9',
+    padding: 24,
+  },
+  header: {
+    marginBottom: 24,
+  },
+  headerTitle: {
+    fontSize: 24,
+    fontWeight: '600',
+    color: '#1f2937',
+    textAlign: 'center',
+  },
+  headerSubtitle: {
+    fontSize: 14,
+    color: '#6b7280',
+    textAlign: 'center',
+    marginTop: 4,
+  },
+  card: {
+    backgroundColor: 'white',
+    borderRadius: 12,
+    padding: 20,
+    marginBottom: 24,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+    elevation: 2,
+  },
+  cardTitle: {
+    fontSize: 18,
+    fontWeight: '500',
+    color: '#1f2937',
+    marginBottom: 8,
+  },
+  cardSubtext: {
+    fontSize: 14,
+    color: '#6b7280',
+    marginBottom: 4,
+  },
+  progressBar: {
+    height: 10,
+    backgroundColor: '#e5e7eb',
+    borderRadius: 5,
+    marginVertical: 12,
+  },
+  progressBarFill: {
+    height: '100%',
+    backgroundColor: '#1d3f58',
+    borderRadius: 5,
+  },
+  progressText: {
+    fontSize: 14,
+    color: '#6b7280',
+    textAlign: 'right',
+  },
+  activeTracking: {
+    marginBottom: 16,
+  },
+  activeTrackingText: {
+    textAlign: 'center',
+    backgroundColor: '#e0f9e7',
+    padding: 8,
+    borderRadius: 8,
+    fontWeight: '500',
+  },
+  clockedInTime: {
+    textAlign: 'center',
+    fontSize: 14,
+    color: '#6b7280',
+    marginTop: 4,
+  },
+  clockButtonContainer: {
+    alignItems: 'center',
+    marginVertical: 16,
+  },
+  clockButton: {
+    width: 160,
+    height: 160,
+    borderRadius: 80,
+    justifyContent: 'center',
+    alignItems: 'center',
+    shadowColor: '#000',
+    shadowOpacity: 0.25,
+    shadowRadius: 4,
+    elevation: 5,
+  },
+  clockButtonText: {
+    color: 'white',
+    fontSize: 20,
+    fontWeight: 'bold',
+  },
+  actionButtonsRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginBottom: 24,
+  },
+  actionCard: {
+    flex: 1,
+    backgroundColor: 'white',
+    borderRadius: 12,
+    padding: 12,
+    marginHorizontal: 6,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 3,
+    elevation: 2,
+  },
+  actionIcon: {
+    marginBottom: 6,
+  },
+  actionTitle: {
+    fontWeight: 'bold',
+    color: '#1f2937',
+    marginBottom: 4,
+  },
+  actionDescription: {
+    fontSize: 12,
+    color: '#6b7280',
+    marginBottom: 8,
+  },
+});
 
 export default ManagerHomeScreen;

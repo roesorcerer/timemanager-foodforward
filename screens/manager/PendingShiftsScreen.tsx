@@ -187,6 +187,7 @@ const PendingShiftsScreen = () => {
       <View className='bg-white rounded-lg px-5 py-5 mb-6 shadow-md'>
         <Text className='text-lg font-medium text-gray-800 mb-3'>Current Pending Shifts</Text>
         
+        <View className="mt-[10px]">
         {pendingShifts.map((shift) => {
           const employee = mockData.employees.find(
             (employee) => employee.id == shift.employee_id
@@ -199,7 +200,7 @@ const PendingShiftsScreen = () => {
 
 
           return (
-            <View key={shift.id} className="my-2 px-4 py-3 bg-[#f9f4ee] rounded-full border-2 border-[#f4eef9] shadow-sm">
+            <View key={shift.id} className="my-2 px-4 py-3 rounded-[25px] border-2 border-[#f4eef9] bg-[#f9f4ee] shadow-md">
             {/* Employee Info */}
             <View className="flex-row items-center mb-2.5">
               <FontAwesome5 name="user-circle" size={26} color="#515151" />
@@ -207,6 +208,7 @@ const PendingShiftsScreen = () => {
                 {employee ? employee.name : 'Unknown'}
               </Text>
             </View>
+         
          
       {/* Approve and Reject Buttons */}
       <View className="flex-row justify-center mb-2">
@@ -267,6 +269,7 @@ const PendingShiftsScreen = () => {
           </View>
           );
         })}
+        </View>
       </View>
       </ScrollView>
 

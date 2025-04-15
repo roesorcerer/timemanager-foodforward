@@ -4,7 +4,7 @@ import DateTimePicker from '@react-native-community/datetimepicker';
 import { useNavigation } from 'expo-router';
 import { format } from 'date-fns';
 import { FontAwesome5 } from '@expo/vector-icons';
-import { Colors } from '../constants/Theme';
+import { Colors } from '../../constants/Theme';
 import { TimeEntry, TimeEntryService } from '@/services/TimeEntry';
 import DateInput from '@/components/DateInput';
 

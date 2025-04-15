@@ -1,7 +1,7 @@
 // app/(tabs)/userReports.tsx
 import React from 'react';
 import { View, Text } from 'react-native';
-import UserReportsPage from '../../screens/UserReportsScreen';
+import UserReportsPage from '../../screens/employee/UserReportsScreen';
 
 const UserReportScreen = () => {
   return (

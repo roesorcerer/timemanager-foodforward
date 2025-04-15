@@ -17,15 +17,14 @@ import { Platform } from 'react-native';
 import Constants from 'expo-constants';
 import { API_URL } from '../config/env';
 
-WebBrowser.maybeCompleteAuthSession();
+//WebBrowser.maybeCompleteAuthSession();
 
 const LoginScreen = () => {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
-  const redirectUri = makeRedirectUri({
-    useProxy: true,
-  } as any);
+  const redirectUri = "https://auth.expo.io/@roesorcerer/myapp1";
+
   const [request, response, promptAsync] = Google.useAuthRequest({
     clientId: GOOGLE_CLIENT_IDS.webClientId,
     iosClientId: GOOGLE_CLIENT_IDS.iosClientId,
@@ -33,42 +32,51 @@ const LoginScreen = () => {
     scopes: ['profile', 'email'],
     redirectUri,
   });
+  console.log("Using redirect URI:", redirectUri);
 
-  // 📌 Call when we get a Google login response
-  useEffect(() => {
-    const signInWithGoogle = async () => {
-      if (response?.type === 'success') {
-        const { authentication } = response;
-        const credential = GoogleAuthProvider.credential(null, authentication?.accessToken);
 
-        try {
-          setLoading(true);
-          const userCred = await signInWithCredential(auth, credential);
-          const uid = userCred.user.uid;
-
-          const isAllowed = await checkAllowedUser(uid);
-          if (!isAllowed) {
-            Alert.alert('Access Denied', 'User not allowed to log in.');
+    useEffect(() => {
+      const signInWithGoogle = async () => {
+        if (response?.type === 'success') {
+          console.log('✅ Google Auth Response:', response);
+          const { authentication } = response;
+          const credential = GoogleAuthProvider.credential(null, authentication?.accessToken);
+          
+          try {
+            setLoading(true);
+            const userCred = await signInWithCredential(auth, credential);
+            const { uid, displayName, email, photoURL } = userCred.user;
+            console.log('✅ Firebase User:', userCred.user);
+    
+            // Only register if not already in SQLite
+            await ensureUserRegistered({
+              id: uid,
+              name: displayName || '',
+              email: email || '',
+              profilePic: photoURL || '',
+            });
+    
+            const isAllowed = await checkAllowedUser(uid);
+            if (!isAllowed) {
+              Alert.alert('Access Denied', 'User not allowed to log in.');
+              return;
+            }
+    
+            const isAdmin = await checkIsAdmin(uid);
+            router.replace(isAdmin ? '/manager' : '/home');
+          } catch (err: any) {
+            setError('Google login failed: ' + err.message);
+          } finally {
             setLoading(false);
-            return;
           }
-
-          // 🧠 Optional: check for admin
-          const isAdmin = await checkIsAdmin(uid);
-          router.replace(isAdmin ? '/manager' : '/home');
-
-        } catch (err: any) {
-          setError('Google login failed: ' + err.message);
-        } finally {
-          setLoading(false);
+        } else if (response?.type === 'error') {
+          setError('Google login canceled or failed.');
         }
-      } else if (response?.type === 'error') {
-        setError('Google login canceled or failed.');
-      }
-    };
-
-    signInWithGoogle();
-  }, [response]);
+      };
+    
+      signInWithGoogle();
+    }, [response]);
+    
 
   async function checkAllowedUser(uid: string): Promise<boolean> {
     try {
@@ -90,21 +98,30 @@ const LoginScreen = () => {
     }
   }
 
+  //handle login defaulting to test user 
   const handleEmailLogin = async () => {
     try {
       setLoading(true);
-      const email = 'astratt89@gmail.com'
-      const password = 'password';
-
+      const email = 'strat238@d.umn.edu'; //change for user tyoe 
+      const password = 'Password';
+  
       const userCred = await signInWithEmailAndPassword(auth, email, password);
-      const uid = userCred.user.uid;
-
+      const { uid, displayName, photoURL } = userCred.user;
+  
+      // Only register if not already in SQLite
+      await ensureUserRegistered({
+        id: uid,
+        name: displayName || 'Test User',
+        email,
+        profilePic: photoURL || '',
+      });
+  
       const isAllowed = await checkAllowedUser(uid);
       if (!isAllowed) {
         Alert.alert('Access Denied', 'User not allowed to log in.');
         return;
       }
-
+  
       const isAdmin = await checkIsAdmin(uid);
       router.replace(isAdmin ? '/manager' : '/home');
     } catch (err: any) {
@@ -113,6 +130,7 @@ const LoginScreen = () => {
       setLoading(false);
     }
   };
+  
 
   const handleRequestAccount = () => {
     Alert.alert(
@@ -129,6 +147,26 @@ const LoginScreen = () => {
       ]
     );
   };
+//check if registered 
+  async function ensureUserRegistered(user: {
+    id: string;
+    name: string;
+    email: string;
+    profilePic?: string;
+  }) {
+    const alreadyExists = await checkAllowedUser(user.id);
+    if (!alreadyExists) {
+      await fetch(`${API_URL}/users/register`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          ...user,
+          role: 'user', // default if new
+        }),
+      });
+    }
+  }
+  
 
   return (
     <Screen>
@@ -153,15 +191,6 @@ const LoginScreen = () => {
             {error ? (
               <Text className="text-red-600 text-center mb-3">{error}</Text>
             ) : null}
-
-            <View className="w-full items-center mb-4">
-              <Button
-                title="Sign in with Google"
-                onPress={() => promptAsync()}
-                color={Colors.light.buttonPrimary}
-                width="80%"
-              />
-            </View>
 
             <View className="w-full items-center mb-4">
               <Button

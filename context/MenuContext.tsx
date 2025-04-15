@@ -1,6 +1,8 @@
 // context/MenuContext.tsx
 import React, { createContext, useState, useContext } from 'react';
-import AppMenu from '../components/Menu';
+
+// We need to import the correct Header component
+import Header from '../components/Header';
 
 interface MenuContextType {
   openMenu: () => void;
@@ -17,22 +19,18 @@ export const useMenu = () => {
   return context;
 };
 
-export const MenuProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+const MenuProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [isMenuVisible, setIsMenuVisible] = useState(false);
-  
+
   const openMenu = () => setIsMenuVisible(true);
   const closeMenu = () => setIsMenuVisible(false);
-  
+
   return (
     <MenuContext.Provider value={{ openMenu, closeMenu }}>
       {children}
-      <AppMenu 
-        isVisible={isMenuVisible} 
-        onClose={closeMenu}
-        userName="Sarah Smith"
-        userEmail="sarahsmith@email.abc"
-        profileImage={require('../assets/images/logo.jpeg')} // Replace with actual profile image
-      />
+      <Header isVisible={isMenuVisible} onClose={closeMenu} onOpen={openMenu}/>
     </MenuContext.Provider>
   );
 };
+
+export default MenuProvider;

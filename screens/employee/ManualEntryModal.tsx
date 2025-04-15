@@ -445,7 +445,7 @@ const ManualEntryModal: React.FC<ManualEntryModalProps> = ({
               <View style={styles.buttonRow}>
 
               {/* Action Buttons */}
-              <View style={styles.buttonContainer}>
+              <View style={styles.durationContainer}>
 
               <ScrollView contentContainerStyle={{ flexGrow: 1 }}>
 

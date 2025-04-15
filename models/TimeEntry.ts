@@ -1,6 +1,6 @@
 export interface TimeEntry {
-    clockIn: Date;
-    clockOut: Date;
+  clockIn: string | Date;
+  clockOut: string | Date | null;
     taskId: string | [];
     description: string;
     userId: string;

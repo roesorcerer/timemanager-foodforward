@@ -7,25 +7,19 @@ import TabBarBackground from '@/components/ui/TabBarBackground';
 import { Colors } from '@/constants/Colors';
 import { useColorScheme } from '@/hooks/useColorScheme';
 import '../../global.css'
-import Header from '../../components/Header'
+import MenuProvider from '@/context/MenuContext';
 import React, { useEffect, useState } from 'react';
 
 
 export default function TabLayout() {
   const colorScheme = useColorScheme();
+  const [isMenuVisible, setIsMenuVisible] = useState(false);
 
   return (
-    
-    <Tabs
+    <MenuProvider>
+    <Tabs  
       screenOptions={{
-       
-        header: () => (
-          <Header
-
-          />
-        ),
-
-       
+        headerShown: false,
         tabBarActiveTintColor: Colors[colorScheme ?? 'light'].tint,
         tabBarButton: HapticTab,
         tabBarBackground: TabBarBackground,
@@ -61,9 +55,9 @@ export default function TabLayout() {
           
         })}
       />
-    
+     
     </Tabs>
-
+ </MenuProvider > 
     
   );
 }

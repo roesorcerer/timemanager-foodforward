@@ -2,6 +2,7 @@
 const express = require('express');
 const router = express.Router();
 const db = require('../db');
+const admin = require('../firebaseAdmin');
 
 // GET all users from SQLite table "users"
 router.get('/', (req, res) => {
@@ -40,6 +41,16 @@ router.post('/register', (req, res) => {
   if (!id || !name || !email) {
     return res.status(400).json({ error: 'Missing required fields (id, name, or email)' });
   }
+  try {
+    // Create Firebase Auth user
+    const userRecord =  admin.auth().createUser({
+      email,
+      password,
+      displayName: name,
+      photoURL: profilePic || '',
+    });
+
+  const uid = userRecord.uid;
   const now = new Date().toISOString();
   const sql = `
     INSERT INTO users (id, name, email, profilePic, role, createdAt, updatedAt)
@@ -51,17 +62,18 @@ router.post('/register', (req, res) => {
       role = excluded.role,
       updatedAt = excluded.updatedAt
   `;
-  db.run(
-    sql,
-    [id, name, email, profilePic || '', role || 'user', now, now],
-    function (err) {
+  db.run(sql, [uid, name, email, profilePic || '', role || 'user', now, now], function (err) {
       if (err) {
         console.error('Error registering/updating user:', err);
         return res.status(500).json({ error: 'Failed to register/update user' });
       }
       return res.status(201).json({ message: 'User registered/updated successfully' });
-    }
-  );
+
+});
+} catch (error) {
+  console.error('Firebase Admin Error:', error.message);
+  return res.status(500).json({ error: 'Firebase Admin user creation failed' });
+}
 });
 
 module.exports = router;

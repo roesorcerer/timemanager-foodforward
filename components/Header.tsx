@@ -17,6 +17,8 @@ import { auth } from '../config/firebase';
 import woman from '../assets/images/woman.png';
 import { User } from '../models/Users';
 import { API_URL } from '../config/env';
+import { useHeaderUser } from '../context/HeaderUserContext';
+
 
 export interface HeaderProps {
   isVisible: boolean;
@@ -27,30 +29,10 @@ export interface HeaderProps {
 const Header: React.FC<HeaderProps> = ({ isVisible, onClose, onOpen  }) => {
 
   const router = useRouter();
-  const [user, setUser] = useState<User | null>(null);
 
-  useEffect(() => {
-    async function fetchUserData() {
-      const currentUser = auth.currentUser;
-      if (!currentUser) return;
+  const { user, loading } = useHeaderUser();
 
-      const uid = currentUser.uid;
-      try {
-        const response = await fetch(`${API_URL}/users/${uid}`);
-        if (!response.ok) throw new Error('Failed to fetch user');
-        const userData = await response.json();
-        setUser({
-          name: userData.name,
-          profilePic: userData.profilePic,
-          role: userData.role,
-        });
-      } catch (error) {
-        console.error('Error fetching user:', error);
-      }
-    }
 
-    fetchUserData();
-  }, []);
 
   return (
     <>
@@ -118,49 +100,46 @@ const Header: React.FC<HeaderProps> = ({ isVisible, onClose, onOpen  }) => {
           }}
           onPress={onClose}
         >
-          <Pressable style={{ 
-            width: '80%', 
-            backgroundColor: 'white', 
-            padding: 16, 
-            marginTop: 48, 
-            marginLeft: 16, 
-            borderRadius: 12 
-          }}>
-            <Text style={{ fontSize: 20, fontWeight: 'bold', marginBottom: 12 }}>Navigation</Text>
+<Pressable style={{ 
+  width: '80%', 
+  backgroundColor: 'white', 
+  padding: 16, 
+  marginTop: 48, 
+  marginLeft: 16, 
+  borderRadius: 12 
+}}>
+  <Text style={{ fontSize: 20, fontWeight: 'bold', marginBottom: 12 }}>Navigation</Text>
 
-            <TouchableOpacity
-              onPress={() => {
-                router.push('/(tabs)/home');
-                onClose();
-              }}
-              style={{ paddingVertical: 8 }}
-            >
-              <Text style={{ fontSize: 16, color: '#1f2937' }}>Home Screen</Text>
-            </TouchableOpacity>
+  {user?.role === 'admin' && (
+    <>
+      <TouchableOpacity onPress={() => { router.push('/(tabs)/manager'); onClose(); }}>
+        <Text style={{ fontSize: 16, color: '#1f2937', paddingVertical: 8 }}>Manage Employees</Text>
+      </TouchableOpacity>
+      <TouchableOpacity onPress={() => { router.push('/(tabs)/pending'); onClose(); }}>
+        <Text style={{ fontSize: 16, color: '#1f2937', paddingVertical: 8 }}>Admin Reports</Text>
+      </TouchableOpacity>
+    </>
+  )}
 
-            <TouchableOpacity
-              onPress={() => {
-                router.push('/');
-                onClose();
-              }}
-              style={{ paddingVertical: 8 }}
-            >
-              <Text style={{ fontSize: 16, color: '#1f2937' }}>Reports</Text>
-            </TouchableOpacity>
+  {user?.role === 'employee' && (
+    <>
+      <TouchableOpacity onPress={() => { router.push('/(tabs)/home'); onClose(); }}>
+        <Text style={{ fontSize: 16, color: '#1f2937', paddingVertical: 8 }}>Home</Text>
+      </TouchableOpacity>
+      <TouchableOpacity onPress={() => { router.push('/(tabs)/tasks'); onClose(); }}>
+        <Text style={{ fontSize: 16, color: '#1f2937', paddingVertical: 8 }}>My Tasks</Text>
+      </TouchableOpacity>
+    </>
+  )}
 
-            <TouchableOpacity
-              onPress={() => {
-                router.push('/(tabs)/user');
-                onClose();
-              }}
-              style={{ paddingVertical: 8 }}
-            >
-              <Text style={{ fontSize: 16, color: '#1f2937' }}>User Profile</Text>
-            </TouchableOpacity>
+  <TouchableOpacity onPress={() => { router.push('/(tabs)/user'); onClose(); }}>
+    <Text style={{ fontSize: 16, color: '#1f2937', paddingVertical: 8 }}>User Profile</Text>
+  </TouchableOpacity>
 
-            <TouchableOpacity onPress={onClose} style={{ marginTop: 16, alignSelf: 'flex-end' }}>
-              <Text style={{ fontSize: 14, color: '#3b82f6' }}>Close</Text>
-            </TouchableOpacity>
+  <TouchableOpacity onPress={onClose} style={{ marginTop: 16, alignSelf: 'flex-end' }}>
+    <Text style={{ fontSize: 14, color: '#3b82f6' }}>Close</Text>
+  </TouchableOpacity>
+
           </Pressable>
         </Pressable>
       </Modal>

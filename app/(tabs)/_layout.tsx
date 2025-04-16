@@ -7,7 +7,7 @@ import TabBarBackground from '@/components/ui/TabBarBackground';
 import { Colors } from '@/constants/Colors';
 import { useColorScheme } from '@/hooks/useColorScheme';
 import '../../global.css'
-import MenuProvider from '@/context/MenuContext';
+import HeaderUserProvider from '@/context/HeaderUserContext';
 import React, { useEffect, useState } from 'react';
 
 
@@ -16,7 +16,7 @@ export default function TabLayout() {
   const [isMenuVisible, setIsMenuVisible] = useState(false);
 
   return (
-    <MenuProvider>
+    <HeaderUserProvider>
     <Tabs  
       screenOptions={{
         headerShown: false,
@@ -57,7 +57,7 @@ export default function TabLayout() {
       />
      
     </Tabs>
- </MenuProvider > 
+ </HeaderUserProvider > 
     
   );
 }

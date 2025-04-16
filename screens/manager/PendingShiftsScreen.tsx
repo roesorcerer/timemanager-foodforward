@@ -53,81 +53,42 @@ const PendingShiftsScreen = () => {
   // Variable to control Reject Modal Visibility
   const [isRejectModalVisible, setIsRejectModalVisible] = useState(false);
  
-  //Functions for changing pending shift status depending on whether it has been approved or rejected
-  /**************************************************************************************************/
-  // Function that is called when a shift is approved
-  const approveShift = async () => {
+  //Function for changing pending shift status depending on whether it has been approved or rejected
+  const updateShiftStatus = async (action: 'approved' | 'rejected') => {
     if (selectedShift) {
-        try {
-            // Grabs existing data from storage
-            const shiftsData = await AsyncStorage.getItem(shifts_async);
-            let shifts = shiftsData ? JSON.parse(shiftsData).shifts : [];
- 
-            // Change the selected shift's status to "approved"
-            shifts = shifts.map((shift: Shift) => {
-                if (shift.id == selectedShift.id) {
-                    return { ...shift, status: 'approved' };
-                }
-                return shift;
-            });
- 
-            //Save the updated data back into storage
-            await AsyncStorage.setItem(
-              shifts_async,
-              JSON.stringify({
-                ...(shiftsData ? JSON.parse(shiftsData) : {}), shifts,
-              })
-            );
- 
-            // Removed the approved shift from the list shown on screen
-            setPendingShifts(pendingShifts.filter((shift) => shift.id !== selectedShift.id));
- 
-            // Close the modal and clear the selected shift
-            setSelectedShift(null);
-            setIsAcceptModalVisible(false);
-        } catch (error) {
-            console.error('Error updating shift status:', error);
-        }
+      try {
+        const shiftsData = await AsyncStorage.getItem(shifts_async);
+        let shifts = shiftsData ? JSON.parse(shiftsData).shifts : [];
+        
+        // Update the selected shift's status
+        shifts = shifts.map((shift: Shift) => {
+          if (shift.id === selectedShift.id) {
+            return { ...shift, status: action };
+          }
+          return shift;
+        });
+  
+        // Save updated data back to storage
+        await AsyncStorage.setItem(
+          shifts_async,
+          JSON.stringify({ ...(shiftsData ? JSON.parse(shiftsData) : {}), shifts })
+        );
+  
+        // Remove the updated shift from pending list
+        setPendingShifts(pendingShifts.filter((shift) => shift.id !== selectedShift.id));
+  
+        // Clear selection and close modal
+        setSelectedShift(null);
+        
+        // Close corresponding modal based on action
+        if (action === 'approved') setIsAcceptModalVisible(false);
+        else if (action === 'rejected') setIsRejectModalVisible(false);
+  
+      } catch (error) {
+        console.error(`Error updating shift status to ${action}:`, error);
+      }
     }
   };
-
-
-  // Function that is called when a shift is rejected
-  const rejectShift = async () => {
-    if (selectedShift) {
-        try {
-            // Grabs existing data from storage
-            const shiftsData = await AsyncStorage.getItem(shifts_async);
-            let shifts = shiftsData ? JSON.parse(shiftsData).shifts : [];
- 
-            // Change the selected shift's status to "rejected"
-            shifts = shifts.map((shift: Shift) => {
-                if (shift.id == selectedShift.id) {
-                    return { ...shift, status: 'rejected' };
-                }
-                return shift;
-            });
- 
-            //Save the updated data back into storage
-            await AsyncStorage.setItem(
-              shifts_async,
-              JSON.stringify({
-                ...(shiftsData ? JSON.parse(shiftsData) : {}), shifts,
-              })
-            );
- 
-            // Removed the approved shift from the list shown on screen
-            setPendingShifts(pendingShifts.filter((shift) => shift.id !== selectedShift.id));
- 
-            // Close the modal and clear the selected shift
-            setSelectedShift(null);
-            setIsRejectModalVisible(false);
-        } catch (error) {
-            console.error('Error updating shift status:', error);
-        }
-    }
-  };
- /**************************************************************************************************/
 
 
     // Runs just once when the screen loads to setup the data
@@ -143,7 +104,7 @@ const PendingShiftsScreen = () => {
                   const parsedData = JSON.parse(shiftsData);
                   // Only keep the shifts which are "pending" (filter)
                   setPendingShifts(
-                      parsedData.shifts.filter((shift: Shift) => shift.status == 'pending')
+                      parsedData.shifts.filter((shift: Shift) => shift.status === 'pending')
                   );
               }
           } catch (error) {
@@ -189,11 +150,11 @@ const PendingShiftsScreen = () => {
         
         {pendingShifts.map((shift) => {
           const employee = mockData.employees.find(
-            (employee) => employee.id == shift.employee_id
+            (employee) => employee.id === shift.employee_id
           );
           const taskNames = shift.tasks
             .map((taskId) =>
-              mockData.tasks.find((task) => task.id == taskId)?.name
+              mockData.tasks.find((task) => task.id === taskId)?.name
             )
             .join(', ');
 
@@ -276,7 +237,7 @@ const PendingShiftsScreen = () => {
         <ApproveShiftModal
           visible={isAcceptModalVisible}
           onClose={() => setIsAcceptModalVisible(false)} // Function to close the modal
-          employeeName={mockData.employees.find(employee => employee.id == selectedShift.employee_id)?.name || 'Unknown'} // Get the employee name
+          employeeName={mockData.employees.find(employee => employee.id === selectedShift.employee_id)?.name || 'Unknown'} // Get the employee name
           shiftDetails={{ // Shift details whcih will be displayed in the accept modal
           clockInTime: new Date(selectedShift.clock_in_time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', timeZone: 'UTC' }),
           clockOutTime: new Date(selectedShift.clock_out_time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', timeZone: 'UTC' }),
@@ -284,10 +245,10 @@ const PendingShiftsScreen = () => {
               month: 'long', day: 'numeric',
               year: 'numeric'
           }),
-          tasks: selectedShift.tasks.map(taskId => mockData.tasks.find(task => task.id == taskId)?.name).join(', ') || '',
+          tasks: selectedShift.tasks.map(taskId => mockData.tasks.find(task => task.id === taskId)?.name).join(', ') || '',
           description: selectedShift.description || '',
       }}
-      onAccept={approveShift} // Pass the approveShift function
+      onAccept={() => updateShiftStatus('approved')} // Pass the approveShift function
 />
       )}
 
@@ -297,19 +258,19 @@ const PendingShiftsScreen = () => {
       <RejectShiftModal
         visible={isRejectModalVisible} // Modal Visibility
         onClose={() => setIsRejectModalVisible(false)} // Function to close the modal
-        employeeName={mockData.employees.find(employee => employee.id == selectedShift.employee_id)?.name || 'Unknown'} // Get the employee name
+        employeeName={mockData.employees.find(employee => employee.id === selectedShift.employee_id)?.name || 'Unknown'} // Get the employee name
         shiftDetails={{ // Shift details whcih will be displayed in the accept modal
           clockInTime: new Date(selectedShift.clock_in_time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', timeZone: 'UTC' }),
           clockOutTime: new Date(selectedShift.clock_out_time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', timeZone: 'UTC' }),
           clockOutDate: new Date(selectedShift.clock_out_time).toLocaleDateString('en-US', {month: 'long', day: 'numeric',
             year: 'numeric'
           }),
-          tasks: selectedShift.tasks.map(taskId => mockData.tasks.find(task => task.id == taskId)?.name).join(', ') || '',
+          tasks: selectedShift.tasks.map(taskId => mockData.tasks.find(task => task.id === taskId)?.name).join(', ') || '',
           description: selectedShift.description || '',
         }}
 
 
-        onReject={rejectShift} // Pass the approveShift function
+        onReject={() => updateShiftStatus('rejected')} // Pass the approveShift function
       />
     )}
     </View>

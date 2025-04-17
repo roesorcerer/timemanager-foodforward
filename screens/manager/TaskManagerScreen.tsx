@@ -8,6 +8,7 @@ import Button from '../../components/Button';
 import MapButton from '../../components/MapButton';
 import EditTaskModal from '../manager/EditTaskModal';
 import AddTaskModal from '../manager/AddTaskModal';
+import RemoveTaskModal from '../manager/RemoveTaskModal';
 
 import mockData from '../../json(manager)/data.json';
 
@@ -30,21 +31,31 @@ const TaskManagerScreen = () => {
   const [selectedTask, setSelectedTask] = useState<Task | null>(null);
 
   // Controls EditTaskModal visibility
-  const [isModalVisible, setModalVisible] = useState(false);
+  const [isEditModalVisible, setEditModalVisible] = useState(false);
+
+  // Controls AddTaskModal visibility
+  const [isAddModalVisible, setAddModalVisible] = useState(false);
 
   // Controls whether the add task modal is shown
-  const [isAddModalVisible, setAddModalVisible] = useState(false);
+  const [isRemoveModalVisible, setRemoveModalVisible] = useState(false);
 
   // Opens the edit modal with the selected task
   const openEditModal = (task: Task) => {
     setSelectedTask(task);
-    setModalVisible(true);
+    setEditModalVisible(true);
   };
 
   // Opens the modal for adding a new task
   const handleAddTask = () => {
     setAddModalVisible(true);
   };
+
+  // Opens the modal for deleting a task
+  const handleRemoveTask = () => {
+    setRemoveModalVisible(true);
+  };
+
+  
 
   // Saves a new task to AsyncStorage and updates the UI
   const handleSaveNewTask = async (newTask: { name: string; description: string }) => {
@@ -88,7 +99,32 @@ const TaskManagerScreen = () => {
       console.error('Failed to update AsyncStorage:', error);
     }
 
-    setModalVisible(false);
+    setEditModalVisible(false);
+  };
+
+
+  const handleSaveRemovedTask = async (taskId: number) => {
+    try {
+      // Load current tasks from AsyncStorage
+      const stored = await AsyncStorage.getItem(tasks_async);
+      let currentTasks: Task[] = [];
+  
+      if (stored) {
+        const parsed = JSON.parse(stored);
+        currentTasks = parsed.tasks || [];
+      }
+  
+      // Remove the task
+      const updatedTasks = currentTasks.filter(task => task.id !== taskId);
+  
+      // Update state and AsyncStorage
+      setTasks(updatedTasks);
+      await AsyncStorage.setItem(tasks_async, JSON.stringify({ tasks: updatedTasks }));
+    } catch (error) {
+      console.error('Failed to delete task from AsyncStorage:', error);
+    }
+
+    setRemoveModalVisible(false);
   };
 
   // Loads initial task data into the app when it starts
@@ -165,7 +201,7 @@ const TaskManagerScreen = () => {
               Remove a task for employees
             </Text>
             <Button
-              onPress={handleAddTask}
+              onPress={handleRemoveTask}
               title='Remove'
               color={Colors.light.buttonPrimary}
               width="100%"
@@ -199,8 +235,8 @@ const TaskManagerScreen = () => {
       {/* Show Edit Modal */}
       {selectedTask && (
         <EditTaskModal
-          visible={isModalVisible}
-          onClose={() => setModalVisible(false)}
+          visible={isEditModalVisible}
+          onClose={() => setEditModalVisible(false)}
           task={selectedTask}
           onSave={handleSaveEditedTask}
         />
@@ -212,7 +248,18 @@ const TaskManagerScreen = () => {
         onClose={() => setAddModalVisible(false)}
         onAdd={handleSaveNewTask}
       />
+
+      <RemoveTaskModal
+        visible={isRemoveModalVisible}
+        tasks={taskList}
+        onClose={() => setRemoveModalVisible(false)}
+        onConfirm = {handleSaveRemovedTask}
+      />
+
+      
     </View>
+
+    
   );
 };
 

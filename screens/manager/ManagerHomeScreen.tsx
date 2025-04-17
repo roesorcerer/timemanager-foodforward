@@ -1,10 +1,12 @@
 import React, { useEffect, useState } from 'react';
-import { View, Text, TouchableOpacity, ScrollView, StyleSheet } from 'react-native';
+import { View, Text, TouchableOpacity, ScrollView } from 'react-native';
+import { Colors, GlobalStyles, Fonts } from '../../constants/Theme';
 import { FontAwesome5 } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import Screen from '../../components/Screen';
 import { TimeEntry } from '../../models/TimeEntry';
 import { User } from '../../models/Users';
+import Button from '../../components/Button';
 
 const ManagerHomeScreen = () => {
   const router = useRouter();
@@ -49,7 +51,7 @@ const ManagerHomeScreen = () => {
 
 
   return (
-    <View style={styles.container}>
+    <View className='flex-1 bg-[#eef3f9] px-4 py-6'>
       <ScrollView>
         {/* Header */}
         <View style={styles.header}>
@@ -80,180 +82,104 @@ const ManagerHomeScreen = () => {
           ))}
         </View>
 
-        {/* Approvals Section */}
-        <TouchableOpacity
-          className="bg-green-600 py-3 rounded-lg items-center mb-6"
-          onPress={() => router.push('/pending')}
-        >
-          <Text className="text-white font-medium">Go to Approvals</Text>
-        </TouchableOpacity>
+        {/* Currenty Clocked-In */}
+        <View className="bg-white rounded-lg px-5 py-4 mb-6 shadow-md">
+          <Text className="text-lg font-medium text-gray-800 mb-1">Currently Clocked-In</Text>
+          <Text className="text-sm text-gray-600 mb-4">Employees who are currently clocked-in</Text>
 
-        {/* Management Cards */}
-        <Text className="text-lg font-medium text-gray-800 mb-3">Management Tools</Text>
+          {/*PLACEHOLDER: Will be replaced with a map of employees clocked in*/}
+          {recentShifts.map(shift => (
+            <View  className="flex-row items-center py-3 border-b border-gray-200">
+              <FontAwesome5 name="user-circle" size={36} color="#4b5563" className="mr-3" />
 
-        <View className="flex-row space-x-3 mb-3">
-          {/* Manage Tasks */}
-          <View className="flex-1 bg-white rounded-lg px-3 py-4 shadow-md">
-            <View className="items-center mb-2">
-              <View className="w-10 h-10 rounded-full bg-indigo-500 items-center justify-center mb-2">
-                <FontAwesome5 name="tasks" size={16} color="#fff" />
+              <View className="flex-1">
+                <Text className="font-bold text-gray-800">{shift.name}</Text>
+                <Text className="text-sm text-gray-600">
+                  Duration: {(shift.duration / 60).toFixed(1)} mins
+                </Text>
               </View>
-              <Text className="font-bold text-gray-800 text-center" numberOfLines={2}>Manage Tasks</Text>
+
+              <TouchableOpacity className="bg-gray-200 p-2 rounded-md">
+                <FontAwesome5 name="calendar-check" size={14} color="#4b5563" />
+              </TouchableOpacity>
             </View>
-            <TouchableOpacity
-              className="bg-[#3b82f6] py-2 rounded-lg items-center mt-2"
-              onPress={() => router.push('/pending')}
-            >
-              <Text className="text-white text-xs font-medium">Open</Text>
-            </TouchableOpacity>
+          ))}
+        </View>
+
+       
+        <View className="mb-6">
+          {/* First Row: Mange Tasks & Manage Employees*/}
+          <View className="flex-row space-x-3 mb-3">
+          <View className="flex-1 bg-white rounded-lg px-3 py-4 shadow-md">
+            <FontAwesome5
+              name="tasks"
+              size={18}
+              color="#4b5563"
+              style={{ marginBottom: 6 }}
+            />
+            <Text className="font-bold text-gray-800 mb-1" numberOfLines={1}>
+              Manage Tasks
+            </Text>
+            <Text className='text-xs text-gray-600 mb-2' numberOfLines={2}>
+              Modfiy the current task list
+            </Text>
+            <Button
+              onPress={() => router.push('/tasks')}
+              title='Tasks'
+              color={Colors.light.buttonPrimary}
+              width="100%"
+            />
           </View>
+    
 
-          {/* Manage Employees */}
+          {/* Manage Users Box */}
           <View className="flex-1 bg-white rounded-lg px-3 py-4 shadow-md">
-            <View className="items-center mb-2">
-              <View className="w-10 h-10 rounded-full bg-indigo-500 items-center justify-center mb-2">
-                <FontAwesome5 name="user-cog" size={16} color="#fff" />
-              </View>
-              <Text className="font-bold text-gray-800 text-center" numberOfLines={2}>Manage Employees</Text>
-            </View>
-            <TouchableOpacity
-              className="bg-[#3b82f6] py-2 rounded-lg items-center mt-2"
+            <FontAwesome5
+              name="user-cog"
+              size={18}
+              color="#4b5563"
+              style={{ marginBottom: 6 }}
+            />
+            <Text className="font-bold text-gray-800 mb-1" numberOfLines={1}>
+              Manage Employees
+            </Text>
+            <Text className='text-xs text-gray-600 mb-2' numberOfLines={2}>
+              Register or Remove employees
+            </Text>
+            <Button
+              onPress={() => router.push('/listemployee')}
+              title='Add/Remove Employees'
+              color={Colors.light.buttonSecondary}
+              width="100%"
+            />
+          </View>
+        </View>
+
+          {/* Second Row: Pending Shifts */}
+          <View className="flex-1 bg-white rounded-lg px-3 py-4 shadow-md">
+            <FontAwesome5
+              name="user-cog"
+              size={18}
+              color="#4b5563"
+              style={{ marginBottom: 6 }}
+            />
+            <Text className="font-bold text-gray-800 mb-1" numberOfLines={1}>
+              Approve Shifts
+            </Text>
+            <Text className='text-xs text-gray-600 mb-2' numberOfLines={2}>
+              Approve or reject current pending shifts
+            </Text>
+            <Button
               onPress={() => router.push('/pending')}
-            >
-              <Text className="text-white text-xs font-medium">Open</Text>
-            </TouchableOpacity>
+              title='Pending Shifts'
+              color={Colors.light.buttonSecondary}
+              width="100%"
+            />
           </View>
         </View>
       </ScrollView>
     </View>
   );
 };
-
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#eef3f9',
-    padding: 24,
-  },
-  header: {
-    marginBottom: 24,
-  },
-  headerTitle: {
-    fontSize: 24,
-    fontWeight: '600',
-    color: '#1f2937',
-    textAlign: 'center',
-  },
-  headerSubtitle: {
-    fontSize: 14,
-    color: '#6b7280',
-    textAlign: 'center',
-    marginTop: 4,
-  },
-  card: {
-    backgroundColor: 'white',
-    borderRadius: 12,
-    padding: 20,
-    marginBottom: 24,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
-    elevation: 2,
-  },
-  cardTitle: {
-    fontSize: 18,
-    fontWeight: '500',
-    color: '#1f2937',
-    marginBottom: 8,
-  },
-  cardSubtext: {
-    fontSize: 14,
-    color: '#6b7280',
-    marginBottom: 4,
-  },
-  progressBar: {
-    height: 10,
-    backgroundColor: '#e5e7eb',
-    borderRadius: 5,
-    marginVertical: 12,
-  },
-  progressBarFill: {
-    height: '100%',
-    backgroundColor: '#1d3f58',
-    borderRadius: 5,
-  },
-  progressText: {
-    fontSize: 14,
-    color: '#6b7280',
-    textAlign: 'right',
-  },
-  activeTracking: {
-    marginBottom: 16,
-  },
-  activeTrackingText: {
-    textAlign: 'center',
-    backgroundColor: '#e0f9e7',
-    padding: 8,
-    borderRadius: 8,
-    fontWeight: '500',
-  },
-  clockedInTime: {
-    textAlign: 'center',
-    fontSize: 14,
-    color: '#6b7280',
-    marginTop: 4,
-  },
-  clockButtonContainer: {
-    alignItems: 'center',
-    marginVertical: 16,
-  },
-  clockButton: {
-    width: 160,
-    height: 160,
-    borderRadius: 80,
-    justifyContent: 'center',
-    alignItems: 'center',
-    shadowColor: '#000',
-    shadowOpacity: 0.25,
-    shadowRadius: 4,
-    elevation: 5,
-  },
-  clockButtonText: {
-    color: 'white',
-    fontSize: 20,
-    fontWeight: 'bold',
-  },
-  actionButtonsRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    marginBottom: 24,
-  },
-  actionCard: {
-    flex: 1,
-    backgroundColor: 'white',
-    borderRadius: 12,
-    padding: 12,
-    marginHorizontal: 6,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 3,
-    elevation: 2,
-  },
-  actionIcon: {
-    marginBottom: 6,
-  },
-  actionTitle: {
-    fontWeight: 'bold',
-    color: '#1f2937',
-    marginBottom: 4,
-  },
-  actionDescription: {
-    fontSize: 12,
-    color: '#6b7280',
-    marginBottom: 8,
-  },
-});
 
 export default ManagerHomeScreen;

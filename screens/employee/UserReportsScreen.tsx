@@ -5,7 +5,8 @@ import { useNavigation } from 'expo-router';
 import { format } from 'date-fns';
 import { FontAwesome5 } from '@expo/vector-icons';
 import { Colors } from '../../constants/Theme';
-import { TimeEntry, TimeEntryService } from '@/services/TimeEntry';
+import { TimeEntry } from '../../models/TimeEntry';
+//TimeEntryService
 import DateInput from '@/components/DateInput';
 
 

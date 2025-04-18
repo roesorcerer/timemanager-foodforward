@@ -13,6 +13,7 @@ import {
 import PieChart from 'react-native-expo-pie-chart';
 import { BarChart } from 'react-native-gifted-charts';   // <--- NEW IMPORT
 
+
 /* ───── MOCK HELPERS (replace with DB calls later) ───── */
 function getEmployees(): string[] {
   return ['Sarah Smith', 'John Doe', 'Alice Johnson'];

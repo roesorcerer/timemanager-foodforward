@@ -17,7 +17,7 @@ import 'react-datepicker/dist/react-datepicker.css';  // date picker styles
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { Calendar } from 'react-native-calendars';
 import { FontAwesome5 } from '@expo/vector-icons';
-import { TimeEntry } from '../../services/TimeEntry';
+import { TimeEntry } from '../../models/TimeEntry';
 import axios from 'axios';
 import { clockIn, clockOut } from '@/database/timeService';
 

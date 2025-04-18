@@ -24,8 +24,8 @@ app.use('/time', timesRoute);
 
 
 
-const port = process.env.PORT || 3000; // You can use environment variables for port configuration
+const port = process.env.PORT || 3000; 
 
-app.listen(3000, '0.0.0.0', () => {
-    console.log('Server running on port 3000');
+app.listen(port, '0.0.0.0', () => {
+    console.log('Server running on port ${port}');
   });

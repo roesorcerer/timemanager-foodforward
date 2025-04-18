@@ -1,0 +1,24 @@
+services:
+  - type: web
+    name: ff-time-backend
+    env: node
+    plan: free
+    region: oregon
+
+    # ── tell Render that the app lives in /backend
+    rootDir: backend
+
+    buildCommand: npm ci --omit=dev
+    startCommand: npm start
+    nodeVersion: 20
+
+    autoDeploy: false          # CI will trigger deploys
+
+    disk:
+      name: sqldb
+      mountPath: /data
+      sizeGB: 1
+
+    envVars:
+      - key: DB_PATH
+        value: /data/time-log.db

@@ -123,7 +123,7 @@ const LoginScreen = () => {
       }
   
       const isAdmin = await checkIsAdmin(uid);
-      router.replace(isAdmin ? '/manager' : '/home');
+      router.replace(isAdmin ? '/(admin)/manager' : '/(tabs)/home');
     } catch (err: any) {
       setError(`Email login failed: ${err.message}`);
     } finally {

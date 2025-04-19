@@ -1,63 +1,18 @@
 import { Tabs } from 'expo-router';
+import { useState } from 'react';
+import Header from '@/components/Header';
 
-import { Platform } from 'react-native';
-
-import { HapticTab } from '@/components/HapticTab';
-import TabBarBackground from '@/components/ui/TabBarBackground';
-import { Colors } from '@/constants/Colors';
-import { useColorScheme } from '@/hooks/useColorScheme';
-import '../../global.css'
-import HeaderUserProvider from '@/context/HeaderUserContext';
-import React, { useEffect, useState } from 'react';
-
-
-export default function TabLayout() {
-  const colorScheme = useColorScheme();
-  const [isMenuVisible, setIsMenuVisible] = useState(false);
+export default function AppLayout() {
+  const [menuOpen, setMenuOpen] = useState(false);
 
   return (
-    <HeaderUserProvider>
-    <Tabs  
-      screenOptions={{
-        headerShown: false,
-        tabBarActiveTintColor: Colors[colorScheme ?? 'light'].tint,
-        tabBarButton: HapticTab,
-        tabBarBackground: TabBarBackground,
-        tabBarStyle: Platform.select({
-          ios: { position: 'absolute' },
-          default: {},
-        }),
-      }}
-    >
-
-       
-      <Tabs.Screen //Welcome to the Appplication Screen Either Login or Create New Account
-        name="index"
-        options={({
-            headerShown: false, // or some other header config
-
-          
-        })}
+    <>
+      <Header
+        isVisible={menuOpen}
+        onOpen={() => setMenuOpen(true)}
+        onClose={() => setMenuOpen(false)}
       />
-     
-        <Tabs.Screen //User HomeScreen 
-        name="home"
-        options={({
-          title: 'Home',
-         
-        })}
-      />
-   
-              <Tabs.Screen //User HomeScreen 
-        name="user"
-        options={({
-          title: 'User',
-          
-        })}
-      />
-     
-    </Tabs>
- </HeaderUserProvider > 
-    
+      <Tabs screenOptions={{ headerShown: false }} />
+    </>
   );
 }

@@ -4,6 +4,7 @@ export interface User {
     profilePic?: string;
     email?: string;
     password?: string;
+    weeklyLimit?: number;
     role: 'admin' | 'employee';
   }
   

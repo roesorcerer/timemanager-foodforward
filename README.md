@@ -1,3 +1,5 @@
 ## To do: 
 
-SQLite implementation
+SQLite implementation{🟢}
+Fly.io deply[🟢]
+

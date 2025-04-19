@@ -15,7 +15,7 @@ yarn-error.log*
 config/firebase.ts
 
 # Firebase Service Accounts & Google Services
-firebase.json
+
 google-services.json
 ios/GoogleService-Info.plist
 android/app/google-services.json

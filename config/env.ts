@@ -1,16 +1,17 @@
 import { Platform } from 'react-native';
 import Constants from 'expo-constants';
 
-// 👇 Change this when you switch networks
-const LOCAL_IP = '10.41.25.234'; // Your current IPv4 address
+// 👇 Update this when you switch Wi‑Fi networks
+const LOCAL_IP = '192.168.0.13';
 
-const isDev = !Constants.appOwnership || __DEV__;
+const isDev = __DEV__;
 const isWeb = Platform.OS === 'web';
-const isAndroid = Platform.OS === 'android';
 
-// In dev, use localhost or your current IP
+// the URL of your Fly deployment:
+const PROD_URL = 'https://ff-time-backend-weathered-glitter-4884.fly.dev';
+
 export const API_URL = isDev
   ? isWeb
-    ? `http://localhost:3000`
+    ? 'http://localhost:3000'
     : `http://${LOCAL_IP}:3000`
-  : 'https://api.foodforward.com';
+  : PROD_URL;

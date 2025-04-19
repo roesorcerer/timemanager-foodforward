@@ -13,11 +13,11 @@
     }
   },
   "include": [
-    "global.d.ts", 
+    "global.d.ts",
     "**/*.ts",
     "**/*.tsx",
+    "nativewind-env.d.ts",
     ".expo/types/**/*.ts",
-    "expo-env.d.ts",
-    "nativewind-env.d.ts"
+    "expo-env.d.ts"
   ]
 }

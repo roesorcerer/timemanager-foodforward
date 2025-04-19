@@ -120,11 +120,10 @@ const UserProfile = () => {
       <Ionicons name="chevron-forward" size={20} color="#333" />
     </TouchableOpacity>
   ))}
-</View>
+  </View>
 
 
-
-      {/* Back Button */}
+{/* Back Button */}
       <View className="absolute bottom-6 left-4">
         <TouchableOpacity
           onPress={() => router.back()}

@@ -14,11 +14,7 @@ yarn-error.log*
 .env.test
 
 
-# Firebase Service Accounts & Google Services
 
-google-services.json
-ios/GoogleService-Info.plist
-android/app/google-services.json
 
 # Expo
 .expo/

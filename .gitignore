@@ -12,7 +12,7 @@ yarn-error.log*
 .env.development
 .env.production
 .env.test
-config/firebase.ts
+
 
 # Firebase Service Accounts & Google Services
 

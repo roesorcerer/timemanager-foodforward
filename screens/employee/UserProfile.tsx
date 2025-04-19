@@ -106,8 +106,8 @@ const UserProfile = () => {
         <Text className="text-gray-500 italic text-xs">{userInfo.role}</Text>
       </View>
 
-      {/* Settings List */}
-      <View className="bg-white rounded-xl shadow-sm">
+{/* Settings List */}
+<View className="bg-white rounded-xl shadow-sm">
   {settings.map((item) => (
     <TouchableOpacity
       key={item.key}
@@ -121,6 +121,7 @@ const UserProfile = () => {
     </TouchableOpacity>
   ))}
 </View>
+
 
 
       {/* Back Button */}

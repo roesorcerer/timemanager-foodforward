@@ -16,10 +16,12 @@ app.get('/', (req, res) => {
 // Include route files
 const usersRoute = require('./routes/users');
 const timesRoute = require('./routes/time');
+const tasksRouter = require('./routes/tasks');
 
 // Use routes
 app.use('/users', usersRoute);
 app.use('/time', timesRoute);
+app.use('/tasks', tasksRouter);
 
 
 

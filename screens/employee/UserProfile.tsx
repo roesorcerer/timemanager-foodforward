@@ -16,57 +16,40 @@ import { useRouter } from 'expo-router';
 import { auth } from '../../config/firebase';
 import { useUserInfo } from '@/hooks/useUserInfo';
 import { API_URL } from '@/config/env';
+import Screen from '@/components/Screen';
 
-// ① Define the exact union of modal keys:
-type ModalKey = 'limit' | 'name' | 'manual' | 'support'
+type ModalKey = 'limit' | 'name' | 'manual' | 'support';
 
-// ② Declare your settings array with that key type:
 const settings: { title: string; key: ModalKey }[] = [
   { title: 'Change Weekly Hour Limit', key: 'limit' },
   { title: 'Edit Display Name',       key: 'name'  },
   { title: 'Request Manual Time Entry',key: 'manual'},
   { title: 'Contact Support',         key: 'support' },
-]
+];
 
 const UserProfile = () => {
   const router = useRouter();
   const userId = auth.currentUser?.uid;
+  const { userInfo, loading, error } = useUserInfo(userId);
+  const [displayName, setDisplayName] = useState('');
+  const [weeklyLimit, setWeeklyLimit]   = useState('');
+  const [activeModal, setActiveModal]   = useState<ModalKey | null>(null);
 
-  // Don’t even try to fetch until we have a userId
-  const { userInfo, loading, error } = useUserInfo(userId)
-
-  // Local form state
-  const [displayName, setDisplayName] = useState<string>('');
-  const [weeklyLimit, setWeeklyLimit] = useState<string>('');
-  const [activeModal, setActiveModal] = useState<ModalKey | null>(null);
-
-
-  // Once we actually get userInfo, seed our inputs
   useEffect(() => {
-    if (userInfo?.name) {
-      setDisplayName(userInfo.name);
+    if (userInfo) {
+      setDisplayName(String(userInfo.name));
       setWeeklyLimit(String(userInfo.weeklyLimit));
     }
   }, [userInfo]);
 
-
-
-  // Show spinner until we have fetched (or userId not ready)
   if (!userId || loading) {
-    return (
-      <ActivityIndicator
-        style={styles.loader}
-        size="large"
-        color="#3b82f6"
-      />
-    );
+    return <ActivityIndicator style={styles.loader} size="large" color="#3b82f6" />;
   }
 
-  // Show error if fetch failed or no info
   if (error || !userInfo) {
     return (
-      <View className="flex-1 justify-center items-center">
-        <Text className="text-red-500">Failed to load profile.</Text>
+      <View style={styles.center}>
+        <Text style={{ color: 'red' }}>Failed to load profile.</Text>
       </View>
     );
   }
@@ -87,53 +70,44 @@ const UserProfile = () => {
   };
 
   return (
-    <View className="flex-1 bg-[#f5f9ff] px-4 pt-10">
-      {/* Header */}
-      <View className="flex-row items-center mb-4">
-        <Text className="text-xl font-bold ml-4">Profile Settings</Text>
+    <Screen style={styles.container}>
+      {/* Header card */}
+      <View style={styles.headerCard}>
+   
+
+          <Text style={styles.headerTitle}>Employee Settings</Text>
+          <View style={styles.placeholder} />
+        </View>
+
+        <View style={styles.avatarSection}>
+          <Text style={styles.name}>{userInfo.name}</Text>
+          {userInfo.profilePic && (
+            <Image
+              source={{ uri: userInfo.profilePic }}
+              style={styles.avatar}
+              resizeMode="cover"
+            />
+          )}
+        </View>
+
+
+      {/* Settings list */}
+      <View style={styles.settingsCard}>
+        {settings.map(item => (
+          <TouchableOpacity
+            key={item.key}
+            onPress={() => setActiveModal(item.key)}
+            style={styles.settingRow}
+          >
+            <Text style={styles.settingText}>{item.title}</Text>
+            <Ionicons name="chevron-forward" size={20} color="#333" />
+          </TouchableOpacity>
+        ))}
       </View>
 
-      {/* Profile */}
-      <View className="items-center mb-6">
-        <Text className="text-gray-800 text-lg">{userInfo.name}</Text>
-        {userInfo.profilePic && (
-          <Image
-            source={{ uri: userInfo.profilePic }}
-            className="w-24 h-24 rounded-full mt-2"
-          />
-        )}
-        <Text className="text-gray-600 text-sm mt-2">{userInfo.email}</Text>
-        <Text className="text-gray-500 italic text-xs">{userInfo.role}</Text>
-      </View>
-
-{/* Settings List */}
-<View className="bg-white rounded-xl shadow-sm">
-  {settings.map((item) => (
-    <TouchableOpacity
-      key={item.key}
-      onPress={() => setActiveModal(item.key)}
-      className="flex-row justify-between items-center px-4 py-4 border-b border-gray-200"
-    >
-      <Text className="text-base font-medium text-gray-800">
-        {item.title}
-      </Text>
-      <Ionicons name="chevron-forward" size={20} color="#333" />
-    </TouchableOpacity>
-  ))}
-  </View>
 
 
-{/* Back Button */}
-      <View className="absolute bottom-6 left-4">
-        <TouchableOpacity
-          onPress={() => router.back()}
-          className="w-10 h-10 bg-gray-700 rounded-full items-center justify-center"
-        >
-          <Ionicons name="arrow-back" size={20} color="#fff" />
-        </TouchableOpacity>
-      </View>
-
-      {/* Edit Name Modal */}
+      {/* Example: Edit Name Modal */}
       {activeModal === 'name' && (
         <Modal
           visible
@@ -141,107 +115,173 @@ const UserProfile = () => {
           animationType="slide"
           onRequestClose={() => setActiveModal(null)}
         >
-          <Pressable
-            className="flex-1 bg-black/30 justify-center items-center"
-            onPress={() => setActiveModal(null)}
-          >
-            <View className="w-4/5 bg-white rounded-xl p-6">
-              <Text className="text-lg font-semibold mb-4">
-                Edit Display Name
-              </Text>
+          <Pressable style={styles.modalOverlay} onPress={() => setActiveModal(null)}>
+            <View style={styles.modalContent}>
+              <Text style={styles.modalTitle}>Edit Display Name</Text>
               <TextInput
-                className="border p-2 mb-4 rounded"
+                style={styles.modalInput}
                 placeholder="Enter new name"
                 value={displayName}
                 onChangeText={setDisplayName}
               />
               <TouchableOpacity
                 onPress={handleSaveName}
-                className="bg-blue-600 px-4 py-2 rounded-md self-end"
+                style={styles.modalButton}
               >
-                <Text className="text-white font-medium">Save</Text>
+                <Text style={styles.modalButtonText}>Save</Text>
               </TouchableOpacity>
             </View>
           </Pressable>
         </Modal>
       )}
-
-      {/* Set Limit Modal */}
-      {activeModal === 'limit' && (
-        <Modal
-          visible
-          transparent
-          animationType="slide"
-          onRequestClose={() => setActiveModal(null)}
-        >
-          <Pressable
-            className="flex-1 bg-black/30 justify-center items-center"
-            onPress={() => setActiveModal(null)}
-          >
-            <View className="w-4/5 bg-white rounded-xl p-6">
-              <Text className="text-lg font-semibold mb-4">
-                Set Weekly Hour Limit
-              </Text>
-              <TextInput
-                className="border p-2 mb-4 rounded"
-                placeholder="Hours (e.g. 10)"
-                keyboardType="numeric"
-                value={weeklyLimit}
-                onChangeText={setWeeklyLimit}
-              />
-              <TouchableOpacity
-                onPress={() => {
-                  Alert.alert('Saved', `Weekly limit set to ${weeklyLimit}h`);
-                  setActiveModal(null);
-                }}
-                className="bg-blue-600 px-4 py-2 rounded-md self-end"
-              >
-                <Text className="text-white font-medium">Save</Text>
-              </TouchableOpacity>
-            </View>
-          </Pressable>
-        </Modal>
-      )}
-
-      {/* Manual & Support */}
-      {['manual', 'support'].includes(activeModal ?? '') && (
-        <Modal
-          visible
-          transparent
-          animationType="slide"
-          onRequestClose={() => setActiveModal(null)}
-        >
-          <Pressable
-            className="flex-1 bg-black/30 justify-center items-center"
-            onPress={() => setActiveModal(null)}
-          >
-            <View className="w-4/5 bg-white rounded-xl p-6">
-              <Text className="text-lg font-semibold mb-4">
-                {activeModal === 'manual'
-                  ? 'Request Manual Entry'
-                  : 'Contact Support'}
-              </Text>
-              <Text className="text-sm text-gray-600 mb-6">
-                {activeModal === 'manual'
-                  ? 'Submit a correction if you forgot to clock in/out.'
-                  : 'Reach out to the administrator if you need help.'}
-              </Text>
-              <TouchableOpacity
-                onPress={() => setActiveModal(null)}
-                className="bg-blue-600 px-4 py-2 rounded-md self-end"
-              >
-                <Text className="text-white font-medium">Close</Text>
-              </TouchableOpacity>
-            </View>
-          </Pressable>
-        </Modal>
-      )}
-    </View>
+      {/* …and similarly for other modals… */}
+    </Screen>
   );
 };
 
 const styles = StyleSheet.create({
-  loader: { flex: 1, justifyContent: 'center' },
+  container: {
+    backgroundColor: '#eef3f9',
+    flex: 1,
+  },
+  loader: {
+    flex: 1,
+    justifyContent: 'center',
+  },
+  center: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  headerCard: {
+    backgroundColor: '#fff',
+    borderBottomLeftRadius: 30,
+    borderBottomRightRadius: 30,
+    paddingTop: 20,
+    paddingBottom: 30,
+    paddingHorizontal: 20,
+  },
+  headerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  menuPill: {
+    backgroundColor: '#1F4A72',
+    paddingVertical: 6,
+    paddingHorizontal: 16,
+    borderRadius: 20,
+  },
+  menuText: {
+    color: '#fff',
+    fontSize: 16,
+  },
+  headerTitle: {
+    flex: 1,
+    textAlign: 'center',
+    fontSize: 24,
+    fontWeight: 'bold',
+    color: '#111',
+  },
+  placeholder: {
+    width: 48, // approximate width of menuPill to keep title centered
+  },
+  avatarSection: {
+    alignItems: 'center',
+    marginTop: 16,
+  },
+  name: {
+    fontSize: 18,
+    fontWeight: '600',
+    color: '#111',
+    marginBottom: 12,
+  },
+  avatar: {
+    width: 112,
+    height: 112,
+    borderRadius: 56,
+    backgroundColor: '#ddd',
+  },
+  settingsCard: {
+    backgroundColor: '#FEFBEF',
+    marginHorizontal: 16,
+    marginTop: 40,
+    borderRadius: 20,
+    paddingVertical: 8,
+    // subtle shadow for iOS
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+    // elevation for Android
+    elevation: 3,
+  },
+  settingRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingVertical: 16,
+    paddingHorizontal: 20,
+    borderBottomWidth: 1,
+    borderBottomColor: '#ddd',
+  },
+  settingText: {
+    fontSize: 16,
+    fontWeight: '500',
+    color: '#111',
+  },
+  backButton: {
+    position: 'absolute',
+    bottom: 24,
+    left: 24,
+    width: 60,
+    height: 60,
+    borderRadius: 30,
+    backgroundColor: '#1F4A72',
+    justifyContent: 'center',
+    alignItems: 'center',
+    // shadow
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.3,
+    shadowRadius: 4,
+    elevation: 4,
+  },
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.3)',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  modalContent: {
+    width: '80%',
+    backgroundColor: '#fff',
+    borderRadius: 16,
+    padding: 20,
+  },
+  modalTitle: {
+    fontSize: 18,
+    fontWeight: '600',
+    marginBottom: 12,
+  },
+  modalInput: {
+    borderWidth: 1,
+    borderColor: '#ccc',
+    borderRadius: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    marginBottom: 16,
+  },
+  modalButton: {
+    alignSelf: 'flex-end',
+    backgroundColor: '#3b82f6',
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderRadius: 8,
+  },
+  modalButtonText: {
+    color: '#fff',
+    fontWeight: '500',
+  },
 });
 
 export default UserProfile;

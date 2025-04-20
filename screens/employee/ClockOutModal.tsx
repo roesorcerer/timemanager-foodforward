@@ -10,6 +10,7 @@ interface ClockOutModalProps {
   setTaskId: (taskId: string) => void;
   description: string;
   setDescription: (desc: string) => void;
+  availableTasks: string[]; 
 }
 
 const ClockOutModal: React.FC<ClockOutModalProps> = ({
@@ -20,6 +21,7 @@ const ClockOutModal: React.FC<ClockOutModalProps> = ({
   setTaskId,
   description,
   setDescription,
+  availableTasks
 }) => {
   return (
     <Modal
@@ -34,19 +36,17 @@ const ClockOutModal: React.FC<ClockOutModalProps> = ({
 
           <Text style={styles.label}>Select Task</Text>
           <View style={styles.pickerWrapper}>
-            <Picker
-              selectedValue={taskId}
-              onValueChange={(itemValue) => setTaskId(itemValue)}
-              style={styles.picker}
-            >
-              <Picker.Item label="Select a task" value="" />
-              <Picker.Item label="Admin" value="admin" />
-              <Picker.Item label="Deliveries" value="deliveries" />
-              <Picker.Item label="Client Support" value="client-support" />
-              <Picker.Item label="Packing" value="packing" />
-              <Picker.Item label="Restock" value="restock" />
-            </Picker>
-          </View>
+  <Picker
+    selectedValue={taskId}
+    onValueChange={(itemValue) => setTaskId(itemValue)}
+    style={styles.picker}
+  >
+    <Picker.Item label="Select a task" value="" />
+    {availableTasks.map((taskName) => (
+      <Picker.Item key={taskName} label={taskName} value={taskName} />
+    ))}
+  </Picker>
+</View>
 
           <Text style={styles.label}>Description</Text>
           <TextInput

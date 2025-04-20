@@ -128,6 +128,44 @@ export const useClockShift = (userId: string, maxWeeklyHours: number) => {
       setLoading(false);
     }
   };
+
+  const clockOutWithDetails = async (taskId: string, description: string) => {
+    if (!currentShift) {
+      Alert.alert('Error', 'No active shift found to clock out.');
+      return;
+    }
+  
+    if (!taskId) {
+      Alert.alert('Missing Task', 'Please select a task before clocking out.');
+      return;
+    }
+  
+    setLoading(true);
+    try {
+      const now = new Date().toISOString();
+      const payload = {
+        userId,
+        shiftId: currentShift.id,
+        clockOutTime: now,
+        taskId,
+        description,
+      };
+  
+      const res = await fetch(`${API_URL}/time/updatetime`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+  
+      if (!res.ok) throw new Error('Clock-out failed');
+      await refreshState();
+    } catch (err) {
+      Alert.alert('Error', 'Clock-out failed.');
+    } finally {
+      setLoading(false);
+    }
+  };
+  
   const fetchLatestShift = async () => {
     try {
       const res = await fetch(`${API_URL}/time/entries/user/${userId}`);
@@ -170,5 +208,6 @@ export const useClockShift = (userId: string, maxWeeklyHours: number) => {
     loading,
     clockIn,
     clockOut,
+    clockOutWithDetails,
   };
 };

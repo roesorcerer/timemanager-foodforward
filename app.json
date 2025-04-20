@@ -8,23 +8,15 @@
     "icon": "./assets/images/icon.png",
     "scheme": "myapp",
     "userInterfaceStyle": "automatic",
-    "newArchEnabled": true,
     "ios": {
-      "supportsTablet": true,
-      "customBuildFlags": [
-        "-DSQLITE_ENABLE_DBSTAT_VTAB=1 -DSQLITE_ENABLE_SNAPSHOT=1"
-      ]
+      "supportsTablet": true
     },
-    "enableFTS": true,
-    "useSQLCipher": true,
     "android": {
       "googleServicesFile": "./google-services.json",
       "package": "com.umd.ff_time",
       "adaptiveIcon": {
         "foregroundImage": "./assets/images/adaptive-icon.png",
-        "backgroundColor": "#ffffff",
-        "enableFTS": false,
-        "useSQLCipher": false
+        "backgroundColor": "#ffffff"
       }
     },
     "web": {

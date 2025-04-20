@@ -63,7 +63,7 @@ const LoginScreen = () => {
             }
     
             const isAdmin = await checkIsAdmin(uid);
-            router.replace(isAdmin ? '/manager' : '/home');
+            router.replace(isAdmin ? '/' : '/');
           } catch (err: any) {
             setError('Google login failed: ' + err.message);
           } finally {
@@ -172,27 +172,27 @@ const LoginScreen = () => {
     <Screen>
       <View>
         <ScrollView>
-          <View className="flex-1 w-full items-center justify-center px-4 py-4">
-            <View className="mb-6">
+          <View >
+            <View >
               <Image
                 source={require('../assets/images/logo.jpeg')}
-                className="w-full aspect-[100] rounded-xl"
+                
                 resizeMode="contain"
               />
             </View>
 
-            <Text className="text-4xl font-bold text-center text-gray-800 mb-2">
+            <Text >
               🍳FoodForward TimeManagement
             </Text>
-            <Text className="text-base text-gray-600 text-center mb-4">
+            <Text>
               Log your work hours effortlessly
             </Text>
 
             {error ? (
-              <Text className="text-red-600 text-center mb-3">{error}</Text>
+              <Text >{error}</Text>
             ) : null}
 
-            <View className="w-full items-center mb-4">
+            <View>
               <Button
                 title="Sign in with Email (Test)"
                 onPress={handleEmailLogin}
@@ -201,7 +201,7 @@ const LoginScreen = () => {
               />
             </View>
 
-            <View className="w-full items-center pt-10">
+            <View>
               <Button
                 title="Request New Account"
                 onPress={handleRequestAccount}

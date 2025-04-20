@@ -7,13 +7,49 @@ import { Colors } from '../../constants/Theme';
 import { useClockShift } from '../../hooks/useClockShift';
 import { auth } from '../../config/firebase';
 import ClockOutModal from './ClockOutModal';
+import { router } from 'expo-router';
+import { 
+  useTaskList, 
+  useCreateTask, 
+  useUpdateTask, 
+  useDeleteTask 
+} from '../../hooks/useTasks';
+import { Tasks } from '@/models/Tasks';
+import { API_URL } from '@/config/env';
 
 const UserHomeScreen = () => {
   const currentUser = auth.currentUser;
   const userId = currentUser?.uid || '';
   const userName = currentUser?.displayName || 'User';
   const maxWeeklyHours = 10;
+ // 1. Fetch & refresh tasks
+ const {
+  tasks,
+  loading: tasksLoading,
+  error: tasksError,
+  refreshTasks
+} = useTaskList();
 
+// 2. Create
+const {
+  createTask,
+  loading: creatingTask,
+  error: createError
+} = useCreateTask();
+
+// 3. Update
+const {
+  updateTask,
+  loading: updatingTask,
+  error: updateError
+} = useUpdateTask();
+
+// 4. Delete
+const {
+  deleteTask,
+  loading: deletingTask,
+  error: deleteError
+} = useDeleteTask();
   const {
     isClockedIn,
     currentShift,
@@ -22,12 +58,18 @@ const UserHomeScreen = () => {
     loading,
     clockIn,
     clockOut,
+    clockOutWithDetails,
   } = useClockShift(userId, maxWeeklyHours);
   const [description, setDescription] = useState('');
   const [selectedTask, setSelectedTask] = useState('');
   const [isModalVisible, setIsModalVisible] = useState(false);
   const [isClockOutModalVisible, setIsClockOutModalVisible] = useState(false);
-
+  const [isAddModalVisible, setAddModalVisible]      = useState(false);
+  const [isEditModalVisible, setEditModalVisible]    = useState(false);
+  const [taskToEdit, setTaskToEdit]                  = useState<Tasks | null>(null);
+  const [newTaskName, setNewTaskName]                = useState('');
+  const [newTaskDesc, setNewTaskDesc]                = useState('');
+  const [taskOptions, setTaskOptions] = useState<string[]>([]);
   const formatTime = (seconds: number) => {
     const h = Math.floor(seconds / 3600);
     const m = Math.floor((seconds % 3600) / 60);
@@ -39,9 +81,6 @@ const UserHomeScreen = () => {
     setIsModalVisible(false);
   };
 
-  const handleViewReport = () => {
-    Alert.alert('Reports', 'This will take you to the reports page.');
-  };
 
   const handleClockButtonPress = () => {
     if (isClockedIn) {
@@ -50,9 +89,9 @@ const UserHomeScreen = () => {
       clockIn();
     }
   };
-  const handleConfirmClockOut = async () => {
+  const handleConfirmClockOut = () => {
+    clockOutWithDetails(selectedTask, description); // from useClockShift
     setIsClockOutModalVisible(false);
-    await clockOut();
   };
 
   const getWeekRangeString = () => {
@@ -70,6 +109,20 @@ const UserHomeScreen = () => {
   const weekRange = getWeekRangeString();
   const progressPercentage = Math.min((weeklyHours / maxWeeklyHours) * 100, 100);
 
+  useEffect(() => {
+    const fetchTasks = async () => {
+      try {
+        const res = await fetch(`${API_URL}/tasks`);
+        const data = await res.json();
+        const taskNames = data.tasks.map((t: any) => t.name); // assuming each task has { id, name }
+        setTaskOptions(taskNames);
+      } catch (err) {
+        console.error('Failed to load tasks:', err);
+      }
+    };
+  
+    fetchTasks();
+  }, []);
   return (
     <View style={styles.container}>
       <ScrollView>
@@ -121,7 +174,7 @@ const UserHomeScreen = () => {
               <Text style={styles.actionTitle} numberOfLines={1}>View Reports</Text>
               <Text style={styles.actionDescription} numberOfLines={2}>Generate time reports</Text>
               <Button
-                onPress={handleViewReport}
+                 onPress={() => router.push('/(tabs)/userReports')}
                 title='View'
                 color={Colors.light.buttonPrimary}
                 width="100%"
@@ -149,8 +202,8 @@ const UserHomeScreen = () => {
         visible={isModalVisible}
         onClose={() => setIsModalVisible(false)}
         onSave={handleSaveEntry}
-        userId={userId}
-      />
+        userId={userId} shiftId={''}      />
+      
       <ClockOutModal
         visible={isClockOutModalVisible}
         onClose={() => setIsClockOutModalVisible(false)}
@@ -159,6 +212,8 @@ const UserHomeScreen = () => {
         setTaskId={setSelectedTask}
         description={description}
         setDescription={setDescription}
+        availableTasks={taskOptions} 
+        
       />
     </View>
   );

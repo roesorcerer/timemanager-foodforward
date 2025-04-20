@@ -85,7 +85,7 @@ router.get('/:id', (req, res) => {
 // Changing to SQLite instead of Json 
 router.post('/createtime', (req, res) => {
     try {
-     const { userId, clockInTime, isClockedIn, clockOutTime, hours_worked } = req.body;
+     const { userId, clockInTime, isClockedIn, clockOutTime, hours_worked, task, desc } = req.body;
      
      if (!userId || !clockInTime) {
        return res.status(400).json({ error: 'Missing required fields (userId or clockInTime)' });
@@ -103,8 +103,10 @@ router.post('/createtime', (req, res) => {
           hours_worked,
           duration,
           createdAt,
-          updatedAt
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+          updatedAt,
+          task,
+          desc
+        ) VALUES (? , ?, ?, ?, ?, ?, ?, ?, ?, ?)
       `;
     
      const now = new Date().toISOString(); 
@@ -119,7 +121,9 @@ router.post('/createtime', (req, res) => {
          hours_worked || null,
          0,    
          now,
-         now
+         now,
+         task,
+         desc,
        ],
        function (err) {
          if (err) {
@@ -175,89 +179,86 @@ router.get('/get_one_time', (req, res) => {
 
 // Converted to SQLite
 router.post('/updatetime', (req, res) => {
-    console.log('[Clock Out] Received request body:', req.body);
-    const { userId, clockOutTime } = req.body;
-    
-    if (!userId || !clockOutTime) {
-      return res.status(400).json({ error: 'Missing required fields (userId or clockOutTime)' });
-    }
-    
-    try {
-      // First, retrieve the active shift for this user.
-      // We assume the active shift is the one where isClockedIn = 1.
-      const selectActiveSql = `
-        SELECT * FROM time_entries
+  console.log('[Clock Out] Received request body:', req.body);
+  const { userId, clockOutTime, task, desc } = req.body;
+
+  if (!userId || !clockOutTime) {
+    return res.status(400).json({ error: 'Missing required fields (userId or clockOutTime)' });
+  }
+
+  try {
+    const selectActiveSql = `
+      SELECT * FROM time_entries
+      WHERE userId = ? AND isClockedIn = 1
+      ORDER BY createdAt DESC
+      LIMIT 1
+    `;
+
+    db.get(selectActiveSql, [userId], (err, activeRow) => {
+      if (err) {
+        console.error('Error selecting active shift:', err);
+        return res.status(500).json({ error: 'Failed to retrieve active shift' });
+      }
+
+      if (!activeRow) {
+        console.log('[Clock Out] No active shift found for user:', userId);
+        return res.status(404).json({ error: 'No active shift found for update' });
+      }
+
+      const clockInMs = new Date(activeRow.clockIn).getTime();
+      const clockOutMs = new Date(clockOutTime).getTime();
+      const duration = Math.floor((clockOutMs - clockInMs) / 1000);
+      const now = new Date().toISOString();
+
+      const updateSql = `
+        UPDATE time_entries
+        SET clockOut = ?,
+            duration = ?,
+            isClockedIn = 0,
+            updatedAt = ?,
+            task = ?,
+            description = ?
         WHERE userId = ? AND isClockedIn = 1
-        ORDER BY createdAt DESC
-        LIMIT 1
       `;
-      
-      db.get(selectActiveSql, [userId], (err, activeRow) => {
-        if (err) {
-          console.error('Error selecting active shift:', err);
-          return res.status(500).json({ error: 'Failed to retrieve active shift' });
-        }
-        
-        if (!activeRow) {
-          console.log('[Clock Out] No active shift found for user:', userId);
-          return res.status(404).json({ error: 'No active shift found for update' });
-        }
-        
-        // Calculate the duration in seconds
-        const clockInMs = new Date(activeRow.clockIn).getTime();
-        const clockOutMs = new Date(clockOutTime).getTime();
-        const duration = Math.floor((clockOutMs - clockInMs) / 1000);
-        
-        // Prepare values for the update
-        const now = new Date().toISOString();
-        
-        const updateSql = `
-          UPDATE time_entries
-          SET clockOut = ?,
-              duration = ?,
-              isClockedIn = 0,
-              updatedAt = ?
-          WHERE userId = ? AND isClockedIn = 1
-        `;
-        
-        db.run(
-          updateSql,
-          [clockOutTime, duration, now, userId],
-          function (err) {
-            if (err) {
-              console.error('Failed to update time entry:', err);
-              return res.status(500).json({ error: 'Failed to update time entry' });
-            }
-            
-            if (this.changes === 0) {
-              console.log('[Clock Out] No active shift found for update after run, user:', userId);
-              return res.status(404).json({ error: 'No active shift found for update' });
-            }
-            
-            // Fetch the updated row to return
-            const selectSql = `
-              SELECT * FROM time_entries
-              WHERE userId = ? AND isClockedIn = 0
-              ORDER BY updatedAt DESC
-              LIMIT 1
-            `;
-            db.get(selectSql, [userId], (err, row) => {
-              if (err) {
-                console.error('Failed to select updated row:', err);
-                return res.status(500).json({ error: 'Update succeeded, but failed to retrieve the entry' });
-              }
-              
-              console.log('[Clock Out] Successfully updated shift:', row);
-              return res.status(200).json({ message: 'Clock-out successful', shift: row });
-            });
+
+      db.run(
+        updateSql,
+        [clockOutTime, duration, now, task || '', desc || '', userId],
+        function (err) {
+          if (err) {
+            console.error('Failed to update time entry:', err);
+            return res.status(500).json({ error: 'Failed to update time entry' });
           }
-        );
-      });
-    } catch (error) {
-      console.error('Error updating time entry:', error);
-      return res.status(500).json({ error: 'Server error updating time entry' });
-    }
-  });
+
+          if (this.changes === 0) {
+            console.log('[Clock Out] No active shift found for update after run, user:', userId);
+            return res.status(404).json({ error: 'No active shift found for update' });
+          }
+
+          const selectSql = `
+            SELECT * FROM time_entries
+            WHERE userId = ? AND isClockedIn = 0
+            ORDER BY updatedAt DESC
+            LIMIT 1
+          `;
+          db.get(selectSql, [userId], (err, row) => {
+            if (err) {
+              console.error('Failed to select updated row:', err);
+              return res.status(500).json({ error: 'Update succeeded, but failed to retrieve the entry' });
+            }
+
+            console.log('[Clock Out] Successfully updated shift:', row);
+            return res.status(200).json({ message: 'Clock-out successful', shift: row });
+          });
+        }
+      );
+    });
+  } catch (error) {
+    console.error('Error updating time entry:', error);
+    return res.status(500).json({ error: 'Server error updating time entry' });
+  }
+});
+
   
 
 // Delete a time entry

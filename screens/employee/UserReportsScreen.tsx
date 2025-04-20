@@ -18,6 +18,7 @@ import { format, differenceInCalendarDays, addDays } from 'date-fns';
 import { Ionicons, FontAwesome5 } from '@expo/vector-icons';
 import Screen from '@/components/Screen';
 import PieChart from 'react-native-expo-pie-chart';
+import { startOfWeek, endOfWeek } from 'date-fns';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
@@ -41,7 +42,14 @@ export default function UserReports() {
 
   // which day is “selected” (for highlight)
   const [selectedDate, setSelectedDate] = useState<Date>(new Date());
+  const [selectedWeekStart, setSelectedWeekStart] = useState<Date>(getStartOfThisWeek());
+const [selectedWeekEnd, setSelectedWeekEnd] = useState<Date>(getEndOfThisWeek());
 
+
+  //colors for piechart
+  const TASK_COLORS: string[] = [
+    '#f97316', '#dc2626', '#6b7280', '#3b82f6', '#10b981', '#eab308', '#a855f7', '#ef4444'
+  ];
   // load entries whenever window changes
   useEffect(() => {
     if (!userId) return;
@@ -62,11 +70,25 @@ export default function UserReports() {
   }, [userId, startDate, endDate]);
 
   // WEEK HEADER text
-  const weekHeader = `Week of: ${format(startDate, 'MMMM do')} to ${format(
-    endDate,
-    'MMMM do'
-  )}`;
+  const weekStart = startOfWeek(selectedDate, { weekStartsOn: 0 }); // Sunday
+  const weekEnd = endOfWeek(selectedDate, { weekStartsOn: 0 });
+  
+  const weekHeader = `Week of: ${format(weekStart, 'MMMM do')} to ${format(weekEnd, 'MMMM do')}`;
+  
 
+  function getStartOfThisWeek(date = new Date()) {
+    const start = new Date(date);
+    start.setDate(start.getDate() - start.getDay() + 1);
+    start.setHours(0, 0, 0, 0);
+    return start;
+  }
+  
+  function getEndOfThisWeek(date = new Date()) {
+    const end = new Date(date);
+    end.setDate(end.getDate() - end.getDay() + 7);
+    end.setHours(23, 59, 59, 999);
+    return end;
+  }
   // build array of all days in window
   const dayList = useMemo(() => {
     const days = [];
@@ -88,11 +110,36 @@ export default function UserReports() {
     });
     return byDate;
   }, [entries]);
-
+  const filteredEntries = useMemo(() => {
+    return entries.filter(entry => {
+      const time = new Date(entry.clockOut || entry.clockIn);
+      return time >= weekStart && time <= weekEnd;
+    });
+  }, [entries, weekStart, weekEnd]);
   // total hours in window
   const totalHours = useMemo(() => {
-    return entries.reduce((sum, e) => sum + (e.duration || 0) / 3600, 0);
-  }, [entries]);
+    return filteredEntries.reduce((sum, e) => sum + (e.duration || 0) / 3600, 0);
+  }, [filteredEntries]);
+
+  const taskBreakdown = useMemo(() => {
+    const counts: Record<string, number> = {};
+  
+    filteredEntries.forEach(entry => {
+      if (!entry.taskId || !entry.duration) return;
+  
+      const task = entry.taskId;
+      if (!counts[task]) counts[task] = 0;
+      counts[task] += entry.duration / 3600;
+    });
+  
+    // Convert to PieChart format
+    const taskNames = Object.keys(counts);
+  return taskNames.map((task, idx) => ({
+    key: task,
+    count: counts[task],
+    color: TASK_COLORS[idx % TASK_COLORS.length],
+  }));
+}, [filteredEntries]);
 
   if (userLoading) {
     return (
@@ -107,9 +154,7 @@ export default function UserReports() {
       <View style={styles.container}>
         {/* HEADER */}
         <View style={styles.header}>
-          <TouchableOpacity onPress={() => router.back()} style={styles.menuPill}>
-            <Text style={styles.menuText}>Menu</Text>
-          </TouchableOpacity>
+
           <Text style={styles.title}>FoodForward</Text>
          
         </View>
@@ -174,36 +219,51 @@ export default function UserReports() {
           />
         </ScrollView>
 
+{/**Top card for report */}
+  <View style={styles.summaryCard}>
+  <Text style={styles.summaryTitle}>Time Summary</Text>
+  <View style={styles.summaryContentRow}>
+    {/* LEFT COLUMN: Hours + Button */}
+    <View style={styles.summaryLeft}>
+      <Text>Total Hours</Text>
+      <Text style={styles.totalHours}>
+        {totalHours.toFixed(0)}/{userInfo?.weeklyLimit ?? 0} Hours
+      </Text>
+      <TouchableOpacity style={styles.generateButtonLarge}>
+        <Text style={styles.generateButtonText}>Generate Report</Text>
+      </TouchableOpacity>
+    </View>
 
-        <View style={styles.summaryCard}>
-  {/* Left: total hours */}
-  <View style={styles.summaryText}>
-    <Text>Total Hours</Text>
-    <Text style={styles.totalHours}>
-      {totalHours.toFixed(0)}/{userInfo?.weeklyLimit ?? 0} Hours
-    </Text>
+    {/* RIGHT COLUMN: Pie Chart + Legend */}
+    <View style={styles.summaryRight}>
+      {taskBreakdown.length === 0 ? (
+        <Text style={styles.noData}>No Task Data</Text>
+      ) : (
+        <>
+          <PieChart
+            data={taskBreakdown}
+            length={100}
+            rotation={-90}
+            zeroTotalCircleColor="#F1F6F9"
+            containerProps={{ style: styles.pieChart }}
+            svgProps={{}}
+            gProps={{}}
+            circleProps={{}}
+          />
+          <View style={styles.legendContainer}>
+            {taskBreakdown.map((item) => (
+              <View key={item.key} style={styles.legendItem}>
+                <View
+                  style={[styles.legendDot, { backgroundColor: item.color }]}
+                />
+                <Text style={styles.legendLabel}>{item.key}</Text>
+              </View>
+            ))}
+          </View>
+        </>
+      )}
+    </View>
   </View>
-
-  {/* Middle: generate button */}
-  <TouchableOpacity style={styles.generateButton}>
-    <Text style={styles.generateButtonText}>Generate Report</Text>
-  </TouchableOpacity>
-
-  {/* Right: pie chart */}
-  <PieChart
-    data={[
-      { key: 'Prep',   count: 4, color: '#f97316' },
-      { key: 'Serve',  count: 3, color: '#dc2626' },
-      { key: 'Clean',  count: 3, color: '#6b7280' },
-    ]}
-    length={100}
-    rotation={-90}                           // default rotation
-    zeroTotalCircleColor="#F1F6F9"           // default zero‑data color
-    containerProps={{ style: { width: 100, height: 100 } }}
-    svgProps={{}}
-    gProps={{}}
-    circleProps={{}}
-  />
 </View>
 
         {/* DAILY ENTRIES */}
@@ -362,23 +422,105 @@ const styles = StyleSheet.create({
     marginLeft: 12,
   },
   summaryCard: {
-    flexDirection: 'row',
+    maxWidth: 400,
+    width: '90%',
+    aspectRatio: 1,
     backgroundColor: '#fff7df',
     borderRadius: 20,
     padding: 16,
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginVertical: 12,
-  },
+    alignSelf: 'center',  
+    elevation: 4,
 
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.15,
+    shadowRadius: 6,
+  },
+  summaryTitle: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#1F4A72',
+    marginBottom: 8,
+    alignSelf: 'center',
+  },
+  summaryLeft: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    gap: 10,
+  },
+  
+  summaryRight: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  
+  summaryContentRow: {
+    flexDirection: 'row',
+    flex: 1,
+    justifyContent: 'space-between',
+  },
+  summaryTop: {
+    alignItems: 'center',
+    marginBottom: 16,
+  },
+  
+  generateButtonLarge: {
+    backgroundColor: '#cde4b3',
+    paddingVertical: 12,
+    paddingHorizontal: 24,
+    borderRadius: 24,
+    marginBottom: 20,
+  },
 
   generateButtonText: {
     fontSize: 14,
     color: '#1f2937',
   },
+  pieWrapper: {
+    alignItems: 'center',
+  },
+  
   pieChart: {
-    width: 100,
-    height: 100,
+    width: 120,
+    height: 120,
+    marginBottom: 12,
+  },
+
+  noData: {
+    fontSize: 14,
+    color: '#888',
+  },
+  
+  legendContainer: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 10,
+    justifyContent: 'center',
+  },
+  
+  legendItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginRight: 12,
+    marginBottom: 4,
+  },
+  
+  legendDot: {
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+    marginRight: 6,
+  },
+  
+  legendLabel: {
+    fontSize: 12,
+    color: '#374151',
+  },
+  
+  chartContainer: {
+    alignItems: 'center',
   },
 
   /* Daily entries */
@@ -428,3 +570,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
 });
+function getStartOfThisWeek(): Date | (() => Date) {
+  throw new Error('Function not implemented.');
+}
+
+function getEndOfThisWeek(): Date | (() => Date) {
+  throw new Error('Function not implemented.');
+}
+

@@ -85,7 +85,7 @@ router.get('/:id', (req, res) => {
 // Changing to SQLite instead of Json 
 router.post('/createtime', (req, res) => {
     try {
-     const { userId, clockInTime, isClockedIn, clockOutTime, hours_worked, task, desc } = req.body;
+     const { userId, clockInTime, isClockedIn, clockOutTime, hours_worked, taskId, description  } = req.body;
      
      if (!userId || !clockInTime) {
        return res.status(400).json({ error: 'Missing required fields (userId or clockInTime)' });
@@ -104,8 +104,8 @@ router.post('/createtime', (req, res) => {
           duration,
           createdAt,
           updatedAt,
-          task,
-          desc
+          taskId,
+          description 
         ) VALUES (? , ?, ?, ?, ?, ?, ?, ?, ?, ?)
       `;
     
@@ -122,8 +122,8 @@ router.post('/createtime', (req, res) => {
          0,    
          now,
          now,
-         task,
-         desc,
+         taskId,
+         description ,
        ],
        function (err) {
          if (err) {
@@ -180,7 +180,7 @@ router.get('/get_one_time', (req, res) => {
 // Converted to SQLite
 router.post('/updatetime', (req, res) => {
   console.log('[Clock Out] Received request body:', req.body);
-  const { userId, clockOutTime, task, desc } = req.body;
+  const { userId, clockOutTime, taskId, description  } = req.body;
 
   if (!userId || !clockOutTime) {
     return res.status(400).json({ error: 'Missing required fields (userId or clockOutTime)' });
@@ -216,14 +216,14 @@ router.post('/updatetime', (req, res) => {
             duration = ?,
             isClockedIn = 0,
             updatedAt = ?,
-            task = ?,
+            taskId = ?,
             description = ?
         WHERE userId = ? AND isClockedIn = 1
       `;
 
       db.run(
         updateSql,
-        [clockOutTime, duration, now, task || '', desc || '', userId],
+        [clockOutTime, duration, now, taskId || '', description  || '', userId],
         function (err) {
           if (err) {
             console.error('Failed to update time entry:', err);

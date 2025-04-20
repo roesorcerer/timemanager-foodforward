@@ -16,12 +16,14 @@ import {
 } from '../../hooks/useTasks';
 import { Tasks } from '@/models/Tasks';
 import { API_URL } from '@/config/env';
+import { useHeaderUser } from '../../context/HeaderUserContext';// should probable be just user context... 
 
 const UserHomeScreen = () => {
   const currentUser = auth.currentUser;
   const userId = currentUser?.uid || '';
   const userName = currentUser?.displayName || 'User';
   const maxWeeklyHours = 10;
+  const { user} = useHeaderUser();
  // 1. Fetch & refresh tasks
  const {
   tasks,
@@ -128,7 +130,7 @@ const {
       <ScrollView>
         {/* Header */}
         <View style={styles.header}>
-          <Text style={styles.headerTitle}>Welcome {userName}! 👋</Text>
+          <Text style={styles.headerTitle}>Welcome {user?.name}! 👋</Text>
           <Text style={styles.headerSubtitle}>Today is {new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}</Text>
         </View>
 

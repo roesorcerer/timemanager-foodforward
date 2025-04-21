@@ -18,10 +18,6 @@ const ClockInScreen = () => {
   const [clockInTime, setClockInTime] = useState('');
   const [isModalVisible, setIsModalVisible] = useState(false);
 
-
-
-
-
   const formatTime = (timeInSeconds: number) => {
     const hours = Math.floor(timeInSeconds / 3600);
     const minutes = Math.floor((timeInSeconds % 3600) / 60);
@@ -90,15 +86,12 @@ const ClockInScreen = () => {
           duration: duration,
         }),
       }).then(res => res.json()).then(console.log).catch(console.error);
-
-
       
       setTimeout(() => {
         setTimer(0);
       }, 2000);
     }
   };
-
 
   useEffect(() => {
     return () => {

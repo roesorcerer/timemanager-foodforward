@@ -1,42 +1,233 @@
 // screens/EditEmployeeModal.tsx
 import React, { useState } from 'react';
-import { Modal, View, Text, TextInput, TouchableOpacity } from 'react-native';
+import { Modal, View, Text, TextInput, StyleSheet, TouchableOpacity, ActivityIndicator } from 'react-native';
+import { FontAwesome5 } from '@expo/vector-icons';
 import { User } from '../../models/Users';
+import { useEmployeeManagement } from '../../hooks/useEmployeeManagement';
 
 interface EditEmployeeModalProps {
   visible: boolean;
-  employee: User;
   onClose: () => void;
+  employee: User;
   onSave: (updatedEmployee: User) => void;
 }
 
-const EditEmployeeModal: React.FC<EditEmployeeModalProps> = ({ visible, employee, onClose, onSave }) => {
+const EditEmployeeModal: React.FC<EditEmployeeModalProps> = ({
+  visible,
+  onClose,
+  employee,
+  onSave,
+}) => {
   const [name, setName] = useState(employee.name);
   const [email, setEmail] = useState(employee.email);
-  const [password, setPassword] = useState(employee.password);
-  const [role, setRole] = useState(employee.role);
+  const [role, setRole] = useState<'admin' | 'user'>(employee.role as 'admin' | 'user');
 
-  const handleSave = () => {
-    onSave({ ...employee, name, email, password, role });
+  const { updateEmployee, loading, error } = useEmployeeManagement();
+
+  const handleSave = async () => {
+    if (!name || !email) {
+      return;
+    }
+
+    const updatedEmployee = {
+      ...employee,
+      name,
+      email,
+      role,
+    };
+
+    const success = await updateEmployee(employee.id as string, updatedEmployee);
+    
+    if (success) {
+      onSave(updatedEmployee);
+      onClose();
+    }
   };
 
   return (
-    <Modal visible={visible} animationType="slide" transparent>
-      <View className="flex-1 justify-center items-center bg-black bg-opacity-50">
-        <View className="bg-white rounded-xl p-6 w-4/5">
-          <Text className="text-lg font-bold mb-2">Edit Employee</Text>
-          <TextInput className="border p-2 mb-2" placeholder="Name" value={name} onChangeText={setName} />
-          <TextInput className="border p-2 mb-2" placeholder="Email" value={email} onChangeText={setEmail} />
-          <TextInput className="border p-2 mb-2" placeholder="Password" value={password} onChangeText={setPassword} secureTextEntry />
-          <TextInput className="border p-2 mb-4" placeholder="Role (admin/employee)" value={role}  />
-          <View className="flex-row justify-between">
-            <TouchableOpacity onPress={onClose}><Text className="text-red-500">Cancel</Text></TouchableOpacity>
-            <TouchableOpacity onPress={handleSave}><Text className="text-blue-500">Save</Text></TouchableOpacity>
+    <Modal visible={visible} transparent animationType="slide">
+      <View style={styles.modalContainer}>
+        <View style={styles.modalContent}>
+          <Text style={styles.modalTitle}>Edit Employee</Text>
+          <Text style={styles.modalText}>Update employee information</Text>
+
+          {error && (
+            <Text style={styles.errorText}>{error}</Text>
+          )}
+
+          <View style={styles.card}>
+            <View style={styles.employeeContainer}>
+              <FontAwesome5 name="user-circle" size={26} color="#515151" />
+              <Text style={styles.employeeName}>{name}</Text>
+            </View>
+
+            <View style={styles.inputContainer}>
+              <FontAwesome5 name="user" size={16} color="#515151" style={styles.inputIcon} />
+              <TextInput
+                style={styles.input}
+                placeholder="Name"
+                value={name}
+                onChangeText={setName}
+              />
+            </View>
+
+            <View style={styles.inputContainer}>
+              <FontAwesome5 name="envelope" size={16} color="#515151" style={styles.inputIcon} />
+              <TextInput
+                style={styles.input}
+                placeholder="Email"
+                value={email}
+                onChangeText={setEmail}
+                keyboardType="email-address"
+                autoCapitalize="none"
+              />
+            </View>
+
+            <TouchableOpacity
+              style={styles.roleToggle}
+              onPress={() => setRole(role === 'admin' ? 'user' : 'admin')}
+            >
+              <FontAwesome5 name="user-tag" size={16} color="#515151" />
+              <Text style={styles.roleText}>Role: {role}</Text>
+            </TouchableOpacity>
+          </View>
+
+          <View style={styles.buttonRow}>
+            <TouchableOpacity style={styles.cancelButton} onPress={onClose}>
+              <Text style={styles.buttonText}>Cancel</Text>
+            </TouchableOpacity>
+            
+            <TouchableOpacity 
+              style={styles.acceptButton} 
+              onPress={handleSave}
+              disabled={loading}
+            >
+              {loading ? (
+                <ActivityIndicator color="#000" />
+              ) : (
+                <Text style={styles.buttonText}>Save</Text>
+              )}
+            </TouchableOpacity>
           </View>
         </View>
       </View>
     </Modal>
   );
 };
+
+const styles = StyleSheet.create({
+  modalContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    backgroundColor: 'rgba(0, 0, 0, 0.5)',
+  },
+  modalContent: {
+    width: '90%',
+    backgroundColor: '#fff',
+    padding: 20,
+    borderRadius: 10,
+    alignItems: 'center',
+  },
+  modalTitle: {
+    color: '#030303',
+    fontSize: 18,
+    fontWeight: '800',
+    lineHeight: 24,
+    marginBottom: 4,
+  },
+  modalText: {
+    color: '#3d3d3d',
+    fontSize: 13,
+    lineHeight: 18,
+    marginBottom: 16,
+  },
+  errorText: {
+    color: '#ef4444',
+    fontSize: 14,
+    marginBottom: 12,
+  },
+  card: {
+    width: '100%',
+    marginVertical: 10,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    backgroundColor: '#f9f4ee',
+    borderRadius: 25,
+    borderWidth: 2,
+    borderColor: '#f4eef9',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+    elevation: 2,
+  },
+  employeeContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 16,
+  },
+  employeeName: {
+    fontSize: 20,
+    color: '#515151',
+    marginLeft: 12,
+  },
+  inputContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#fff',
+    borderRadius: 8,
+    marginBottom: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+  },
+  inputIcon: {
+    marginRight: 8,
+  },
+  input: {
+    flex: 1,
+    fontSize: 14,
+    color: '#000',
+  },
+  roleToggle: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#fff',
+    borderRadius: 8,
+    padding: 12,
+  },
+  roleText: {
+    marginLeft: 8,
+    fontSize: 14,
+    color: '#515151',
+  },
+  buttonRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    width: '100%',
+    marginTop: 20,
+  },
+  cancelButton: {
+    backgroundColor: '#d6ccfe',
+    borderRadius: 25,
+    paddingVertical: 10,
+    paddingHorizontal: 20,
+    minWidth: 100,
+    alignItems: 'center',
+  },
+  acceptButton: {
+    backgroundColor: '#cde4b3',
+    borderRadius: 25,
+    paddingVertical: 10,
+    paddingHorizontal: 20,
+    minWidth: 100,
+    alignItems: 'center',
+  },
+  buttonText: {
+    fontSize: 14,
+    fontWeight: '300',
+    color: '#000',
+  },
+});
 
 export default EditEmployeeModal;

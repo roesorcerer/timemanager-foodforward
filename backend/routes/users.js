@@ -1,4 +1,3 @@
-
 const express = require('express');
 const router = express.Router();
 const db = require('../db');
@@ -74,6 +73,86 @@ router.post('/register', (req, res) => {
   console.error('Firebase Admin Error:', error.message);
   return res.status(500).json({ error: 'Firebase Admin user creation failed' });
 }
+});
+
+// GET /users/verify/:id - Check if a user is allowed to access the application
+router.get('/verify/:id', (req, res) => {
+  const userId = req.params.id;
+  console.log('Verifying user:', userId);
+  
+  const sql = 'SELECT * FROM users WHERE id = ?';
+  
+  db.get(sql, [userId], (err, row) => {
+    if (err) {
+      console.error(`Error verifying user with id ${userId}:`, err);
+      return res.status(500).json({ 
+        error: 'Server error verifying user',
+        details: err.message 
+      });
+    }
+    
+    if (!row) {
+      console.log(`User ${userId} not found in database`);
+      return res.status(404).json({ 
+        allowed: false,
+        message: 'User not found in allowed users list'
+      });
+    }
+    
+    console.log(`User ${userId} verified successfully, role: ${row.role}`);
+    return res.json({
+      allowed: true,
+      role: row.role,
+      user: {
+        id: row.id,
+        name: row.name,
+        email: row.email,
+        role: row.role
+      }
+    });
+  });
+});
+
+// POST /users/verify-email - Check if a user's email is allowed to access the application
+router.post('/verify-email', (req, res) => {
+  const { email } = req.body;
+  if (!email) {
+    return res.status(400).json({ error: 'Email is required' });
+  }
+
+  console.log('Verifying email:', email);
+  
+  const sql = 'SELECT * FROM users WHERE email = ?';
+  
+  db.get(sql, [email], (err, row) => {
+    if (err) {
+      console.error(`Error verifying email ${email}:`, err);
+      return res.status(500).json({ 
+        error: 'Server error verifying user',
+        details: err.message 
+      });
+    }
+    
+    if (!row) {
+      console.log(`Email ${email} not found in database`);
+      return res.status(404).json({ 
+        allowed: false,
+        message: 'Email not found in allowed users list'
+      });
+    }
+    
+    console.log(`Email ${email} verified successfully, role: ${row.role}`);
+    return res.json({
+      allowed: true,
+      role: row.role,
+      user: {
+        id: row.id,
+        name: row.name,
+        email: row.email,
+        role: row.role
+      }
+    });
+  });
 });
 
 module.exports = router;

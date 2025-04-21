@@ -1,6 +1,6 @@
 // User list fetch from backend
-import { View, Text, ScrollView, Image } from 'react-native';
-import React, { useState, useEffect } from 'react';
+import { View, Text, ScrollView, Image, StyleSheet, TouchableOpacity } from 'react-native';
+import React, { useState } from 'react';
 import { FontAwesome5 } from '@expo/vector-icons';
 import { Colors } from '../../constants/Theme';
 import Button from '../../components/Button';
@@ -8,80 +8,89 @@ import MapButton from '../../components/MapButton';
 import AddEmployeeModal from './AddEmployeeModal';
 import EditEmployeeModal from './EditEmployeeModel';
 import { User } from '../../models/Users';
-import { useRegisterUser } from '@/hooks/useRegisterUser';
-import { API_URL } from '../../config/env';
 import { useUserList } from '../../hooks/useUsersList';
+import { useEmployeeManagement } from '../../hooks/useEmployeeManagement';
 
 const EmployeeManagerScreen = () => {
-
   const [selectedEmployee, setSelectedEmployee] = useState<User | null>(null);
   const [isAddModalVisible, setAddModalVisible] = useState(false);
   const [isEditModalVisible, setEditModalVisible] = useState(false);
-  const { users: employeeList, loading, refreshUsers } = useUserList();
-  const { registerUser, isRegistering } = useRegisterUser();
-
-  const openEditModal = (employee: User) => {
-    setSelectedEmployee(employee);
-    setEditModalVisible(true);
-  };
+  
+  const { users: employeeList, loading: loadingUsers, refreshUsers } = useUserList();
+  const { deleteEmployee, loading: loadingManagement } = useEmployeeManagement();
 
   const handleAddEmployee = () => setAddModalVisible(true);
 
   const handleSaveNewEmployee = async (newEmployee: Omit<User, 'id'>) => {
-    const result = await registerUser(newEmployee);
-    if (result) {
-      await refreshUsers();
-    }
     setAddModalVisible(false);
+    await refreshUsers();
   };
 
   const handleSaveEditedEmployee = async (updatedEmployee: User) => {
-   
-    await refreshUsers(); 
     setEditModalVisible(false);
+    await refreshUsers();
   };
 
-
-
+  const handleDeleteEmployee = async (employeeId: string) => {
+    const success = await deleteEmployee(employeeId);
+    if (success) {
+      await refreshUsers();
+    }
+  };
 
   return (
-    <View className='flex-1 bg-[#eef3f9] px-4 py-6'>
+    <View style={styles.container}>
       <ScrollView>
-        <Text className='text-2xl font-semibold text-gray-800 text-center mb-6'>
-          Registered Employees
-        </Text>
-
-        <View className='bg-white rounded-lg px-5 py-5 mb-6 shadow-md'>
-          <Text className='text-lg font-medium text-gray-800 mb-3'>Employee List</Text>
-          {employeeList.map((user) => (
-            <View
-              key={user.id}
-              className='my-3 px-4 py-4 rounded-[25px] border-2 border-[#f4eef9] bg-[#f9f4ee] shadow-md flex-row items-center'
-            >
-              {user.profilePic ? (
-                <Image
-                  source={{ uri: user.profilePic }}
-                  className='w-12 h-12 rounded-full mr-4'
-                />
-              ) : (
-                <View className='w-12 h-12 rounded-full bg-gray-300 mr-4 items-center justify-center'>
-                  <Text className='text-white'>👤</Text>
-                </View>
-              )}
-              <View className='flex-1'>
-                <Text className='text-lg font-semibold text-gray-800'>{user.name}</Text>
-                <Text className='text-sm text-gray-600'>{user.email}</Text>
-              </View>
-              <MapButton onPress={() => openEditModal(user)} title='Edit' color={Colors.light.buttonPrimary} />
-            </View>
-          ))}
+        <View style={styles.headerContainer}>
+          <Text style={styles.header}>Employee Management</Text>
+          <TouchableOpacity
+            style={styles.addButton}
+            onPress={handleAddEmployee}
+          >
+            <FontAwesome5 name="plus" size={16} color="#fff" />
+            <Text style={styles.addButtonText}>Add Employee</Text>
+          </TouchableOpacity>
         </View>
 
-        <View className='bg-white rounded-lg px-3 py-4 shadow-md'>
-          <FontAwesome5 name='plus-square' size={18} color='#4b5563' style={{ marginBottom: 6 }} />
-          <Text className='font-bold text-gray-800 mb-1'>Add Employee</Text>
-          <Text className='text-xs text-gray-600 mb-2'>Add a new employee who can log in</Text>
-          <Button onPress={handleAddEmployee} title='Add' color={Colors.light.buttonSecondary} width='100%' />
+        <View style={styles.cardContainer}>
+          <Text style={styles.cardTitle}>Current Employees</Text>
+
+          {employeeList.map((user) => (
+            <View key={user.id} style={styles.card}>
+              <View style={styles.topRow}>
+                <View style={styles.profileRow}>
+                  <FontAwesome5 name='user-circle' size={30} color='#515151' />
+                  <Text style={styles.employeeName}>{user.name}</Text>
+                </View>
+                <View style={styles.buttonRow}>
+                  <TouchableOpacity
+                    style={styles.approveButton}
+                    onPress={() => {
+                      setSelectedEmployee(user);
+                      setEditModalVisible(true);
+                    }}>
+                    <Text style={styles.buttonText}>Edit</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    style={styles.rejectButton}
+                    onPress={() => handleDeleteEmployee(user.id)}>
+                    <Text style={styles.buttonText}>Delete</Text>
+                  </TouchableOpacity>
+                </View>
+              </View>
+
+              <View style={styles.detailGrid}>
+                <View style={styles.detailItem}>
+                  <FontAwesome5 name='envelope' size={20} color='#030303' />
+                  <Text style={styles.detailText}>{user.email}</Text>
+                </View>
+                <View style={styles.detailItem}>
+                  <FontAwesome5 name='user-tag' size={20} color='#030303' />
+                  <Text style={styles.detailText}>Role: {user.role}</Text>
+                </View>
+              </View>
+            </View>
+          ))}
         </View>
       </ScrollView>
 
@@ -102,5 +111,121 @@ const EmployeeManagerScreen = () => {
     </View>
   );
 };
+
+const styles = StyleSheet.create({
+  container: { 
+    flex: 1, 
+    backgroundColor: '#eef3f9', 
+    paddingHorizontal: 16, 
+    paddingVertical: 24 
+  },
+  headerContainer: { 
+    marginBottom: 24,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center'
+  },
+  header: { 
+    fontSize: 24, 
+    fontWeight: '600', 
+    color: '#1f2937' 
+  },
+  addButton: {
+    backgroundColor: '#4CAF50',
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    borderRadius: 20,
+    gap: 8
+  },
+  addButtonText: {
+    color: '#fff',
+    fontWeight: '600',
+    fontSize: 14
+  },
+  cardContainer: { 
+    backgroundColor: '#fff', 
+    borderRadius: 12, 
+    padding: 20, 
+    marginBottom: 16, 
+    shadowColor: '#000', 
+    shadowOpacity: 0.05, 
+    shadowOffset: { width: 0, height: 2 }, 
+    shadowRadius: 6, 
+    elevation: 2 
+  },
+  cardTitle: { 
+    fontSize: 18, 
+    fontWeight: '600', 
+    color: '#1f2937', 
+    marginBottom: 12 
+  },
+  card: { 
+    backgroundColor: '#f9f4ee', 
+    borderRadius: 12, 
+    borderColor: '#e2e8f0', 
+    borderWidth: 1, 
+    padding: 16, 
+    marginBottom: 12, 
+    shadowColor: '#000', 
+    shadowOpacity: 0.05, 
+    shadowOffset: { width: 0, height: 2 }, 
+    shadowRadius: 4 
+  },
+  topRow: { 
+    flexDirection: 'row', 
+    justifyContent: 'space-between', 
+    alignItems: 'center', 
+    marginBottom: 12 
+  },
+  profileRow: { 
+    flexDirection: 'row', 
+    alignItems: 'center' 
+  },
+  employeeName: { 
+    fontSize: 16, 
+    fontWeight: '600', 
+    color: '#333', 
+    marginLeft: 8 
+  },
+  buttonRow: { 
+    flexDirection: 'row' 
+  },
+  approveButton: { 
+    backgroundColor: '#cde4b3', 
+    borderRadius: 20, 
+    paddingHorizontal: 12, 
+    paddingVertical: 6, 
+    marginRight: 8 
+  },
+  rejectButton: { 
+    backgroundColor: '#f4a3a3', 
+    borderRadius: 20, 
+    paddingHorizontal: 12, 
+    paddingVertical: 6 
+  },
+  buttonText: { 
+    fontSize: 14, 
+    fontWeight: '600', 
+    color: '#000' 
+  },
+  detailGrid: { 
+    flexDirection: 'row', 
+    flexWrap: 'wrap', 
+    justifyContent: 'space-between' 
+  },
+  detailItem: { 
+    width: '48%', 
+    flexDirection: 'row', 
+    alignItems: 'center', 
+    marginBottom: 8 
+  },
+  detailText: { 
+    marginLeft: 8, 
+    fontSize: 13, 
+    color: '#030303' 
+  },
+});
 
 export default EmployeeManagerScreen;

@@ -1,25 +1,25 @@
 {
   "extends": "expo/tsconfig.base",
   "compilerOptions": {
-    "jsx": "react-jsx",            
+    "strict": true,
+    "baseUrl": ".",
+    "paths": {
+      "@/*": ["./*"]
+    },
+    "jsx": "react-jsx",
     "moduleResolution": "node",
     "resolveJsonModule": true,
     "esModuleInterop": true,
     "allowJs": true,
     "noEmit": true,
-    "skipLibCheck": true,
-    "strict": true,
-    "baseUrl": ".",
-    "paths": {
-      "@/*": ["./*"]
-    }
+    "skipLibCheck": true
   },
   "include": [
-    "global.d.ts",
     "**/*.ts",
     "**/*.tsx",
+    ".expo/types/**/*.ts",
     "expo-env.d.ts",
-    ".expo/types/**/*.ts"
+    "global.d.ts"
   ],
   "exclude": [
     "node_modules",

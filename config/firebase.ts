@@ -1,20 +1,20 @@
 import { initializeApp } from 'firebase/app';
 import {
-  initializeAuth,
-  getReactNativePersistence,
   GoogleAuthProvider,
+  signInWithCredential,
+  getAuth,
+  signOut,
+  onAuthStateChanged,
   createUserWithEmailAndPassword,
-  signInWithEmailAndPassword,
-  getAuth
+  signInWithEmailAndPassword
 } from 'firebase/auth';
-import { 
-  getFirestore,
-  connectFirestoreEmulator
-} from 'firebase/firestore';
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import { getFirestore } from 'firebase/firestore';
 import { Platform } from 'react-native';
+import * as WebBrowser from 'expo-web-browser';
+import * as Google from 'expo-auth-session/providers/google';
 
-// For Firebase JS SDK v7.20.0 and later, measurementId is optional
+WebBrowser.maybeCompleteAuthSession();
+
 const firebaseConfig = {
   apiKey: "AIzaSyBX3BWLZKtacinpS_3POwEAOxUod0LD3ts",
   authDomain: "time-manager-a7c49.firebaseapp.com",
@@ -25,40 +25,98 @@ const firebaseConfig = {
   measurementId: "G-QB5T2RJQHD"
 };
 
-export const GOOGLE_CLIENT_IDS = {
+// Initialize Firebase
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+const db = getFirestore(app);
+
+// Google OAuth configuration
+const GOOGLE_CLIENT_IDS = {
   webClientId: '683097027536-ntsbi26rl9729lbvah7g1krhk11977b9.apps.googleusercontent.com',
-  androidClientId: '683097027536-ff8phgqhgume8ukh8koq49snpth41d3t.apps.googleusercontent.com',
-  iosClientId: '939560089642-iosClientID.apps.googleusercontent.com',
-  expoClientId: '683097027536-ntsbi26rl9729lbvah7g1krhk11977b9.apps.googleusercontent.com',
+  iosClientId: '683097027536-ntsbi26rl9729lbvah7g1krhk11977b9.apps.googleusercontent.com',
+  androidClientId: '683097027536-ntsbi26rl9729lbvah7g1krhk11977b9.apps.googleusercontent.com'
 };
 
-const app = initializeApp(firebaseConfig);
-
-// Set up auth with persistence for mobile platforms, but use regular auth for web
-var auth = getAuth(app);
-if (Platform.OS !== 'web') {
-  try {
-    auth = initializeAuth(app, {
-      persistence: getReactNativePersistence(AsyncStorage)
-    });
-  } catch (error) {
-    // If auth is already initialized (can happen with hot reloading)
-    console.log('Auth already initialized, using existing instance');
-    auth = getAuth(app);
-  }
-} else {
-  auth = getAuth(app);
-}
-
-export { auth };
-
-export const db = getFirestore(app);
-export const googleProvider = Platform.OS === 'web' ? new GoogleAuthProvider() : null;
-
-export const registerWithEmail = (email: string, password: string, auth: any) => {
+// Email/Password auth
+export const registerWithEmail = (email: string, password: string) => {
   return createUserWithEmailAndPassword(auth, email, password);
 };
 
-export const loginWithEmail = (email: string, password: string, auth: any) => {
+export const loginWithEmail = (email: string, password: string) => {
   return signInWithEmailAndPassword(auth, email, password);
 };
+
+// Custom hook for Google auth
+export const useGoogleAuth = () => {
+  const [request, response, promptAsync] = Google.useAuthRequest({
+    clientId: GOOGLE_CLIENT_IDS.webClientId,
+    iosClientId: GOOGLE_CLIENT_IDS.iosClientId,
+    androidClientId: GOOGLE_CLIENT_IDS.androidClientId,
+    scopes: ['profile', 'email'],
+    redirectUri: Platform.select({
+      web: 'https://auth.expo.io/@roesorcerer/myapp1',
+      ios: 'com.googleusercontent.apps.683097027536-ntsbi26rl9729lbvah7g1krhk11977b9:/oauth2redirect/google',
+      android: 'com.googleusercontent.apps.683097027536-ntsbi26rl9729lbvah7g1krhk11977b9:/oauth2redirect/google'
+    }),
+    usePKCE: true,
+    responseType: Platform.select({
+      web: 'token',
+      default: 'id_token'
+    }),
+    selectAccount: true
+  });
+
+  const handleGoogleSignIn = async () => {
+    try {
+      const result = await promptAsync();
+      
+      if (result?.type === 'success') {
+        const { authentication } = result;
+        
+        if (!authentication?.accessToken) {
+          throw new Error('No access token received from Google');
+        }
+
+        const credential = GoogleAuthProvider.credential(
+          Platform.select({
+            web: null,
+            default: authentication.idToken
+          }),
+          authentication.accessToken
+        );
+
+        const userCredential = await signInWithCredential(auth, credential);
+        
+        if (!userCredential?.user) {
+          throw new Error('Failed to get user credentials from Firebase');
+        }
+
+        return userCredential;
+      } else if (result?.type === 'error') {
+        throw new Error('Google Sign-In was canceled or failed');
+      }
+    } catch (error) {
+      console.error('Google Sign-In Error:', error);
+      throw error;
+    }
+  };
+
+  return {
+    handleGoogleSignIn
+  };
+};
+
+export const getCurrentUser = () => {
+  return auth.currentUser;
+};
+
+export const logOut = async () => {
+  try {
+    await signOut(auth);
+  } catch (error) {
+    console.error('Error signing out:', error);
+    throw error;
+  }
+};
+
+export { auth, db, onAuthStateChanged, GOOGLE_CLIENT_IDS };

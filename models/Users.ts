@@ -5,6 +5,6 @@ export interface User {
     email?: string;
     password?: string;
     weeklyLimit?: number;
-    role: 'admin' | 'employee';
+    role: 'admin' | 'user';
   }
   

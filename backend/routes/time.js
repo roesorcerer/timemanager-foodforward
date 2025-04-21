@@ -59,33 +59,25 @@ const saveEntries = (entries) => {
     }
 };
 
-// Get entries for a specific user by ID
-router.get('/:id', (req, res) => {
-    const userId = req.params.id;
-    try {
-        const entries = loadEntries();
-        const userEntries = entries.filter(entry => 
-            entry.userId && entry.userId.toString() === userId.toString()
-        );
-        
-        if (userEntries.length === 0) {
-            return res.status(404).json({ 
-                error: 'No entries found for this user',
-                userId: userId
-            });
-        }
-        
-        return res.json({ entries: userEntries });
-    } catch (error) {
-        console.error(`Error getting entries for user ${userId}:`, error);
-        return res.status(500).json({ error: 'Server error retrieving user entries' });
-    }
-});
+  // Get all entries for all users (Admin View)
+  router.get('/entries', (req, res) => {
+    const selectSql = `SELECT * FROM time_entries ORDER BY createdAt DESC`;
+  
+    db.all(selectSql, [], (err, rows) => {
+      if (err) {
+        console.error('Error fetching all time entries:', err);
+        return res.status(500).json({ error: 'Server error retrieving time entries' });
+      }
+      return res.json({ entries: rows });
+    });
+  });
+  
+
 
 // Changing to SQLite instead of Json 
 router.post('/createtime', (req, res) => {
     try {
-     const { userId, clockInTime, isClockedIn, clockOutTime, hours_worked, taskId, description  } = req.body;
+     const { userId, clockInTime, isClockedIn, clockOutTime, hours_worked, taskId, description, approvalStatus  } = req.body;
      
      if (!userId || !clockInTime) {
        return res.status(400).json({ error: 'Missing required fields (userId or clockInTime)' });
@@ -105,8 +97,9 @@ router.post('/createtime', (req, res) => {
           createdAt,
           updatedAt,
           taskId,
-          description 
-        ) VALUES (? , ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          description, 
+          approvalStatus
+        ) VALUES (? ,? , ?, ?, ?, ?, ?, ?, ?, ?, ?)
       `;
     
      const now = new Date().toISOString(); 
@@ -124,6 +117,7 @@ router.post('/createtime', (req, res) => {
          now,
          taskId,
          description ,
+         approvalStatus || null ,
        ],
        function (err) {
          if (err) {
@@ -259,7 +253,35 @@ router.post('/updatetime', (req, res) => {
   }
 });
 
-  
+// Admin approves or rejects a shift
+router.post('/approve-shift', (req, res) => {
+  const { shiftId, approvalStatus } = req.body;
+
+  if (!shiftId || !['approved', 'rejected'].includes(approvalStatus)) {
+    return res.status(400).json({ error: 'Missing or invalid shiftId/approvalStatus' });
+  }
+
+  const updateSql = `
+    UPDATE time_entries
+    SET approvalStatus = ?, updatedAt = ?
+    WHERE id = ?
+  `;
+
+  const now = new Date().toISOString();
+
+  db.run(updateSql, [approvalStatus, now, shiftId], function (err) {
+    if (err) {
+      console.error('Failed to update shift approval status:', err);
+      return res.status(500).json({ error: 'Failed to update shift status' });
+    }
+
+    if (this.changes === 0) {
+      return res.status(404).json({ error: 'No shift found with that ID' });
+    }
+
+    return res.json({ message: `Shift ${approvalStatus}`, shiftId });
+  });
+});  
 
 // Delete a time entry
 router.delete('/delete_time', (req, res) => {
@@ -318,6 +340,9 @@ router.get('/entries/user/:userId', (req, res) => {
       return res.json({ entries: rows });
     });
   });
+
+
+
 
 // Add a route to force reset a user's clocked-in status (admin function for stuck shifts)
 router.post('/reset-user-shift', (req, res) => {
@@ -423,5 +448,26 @@ router.post('/manual-entry', (req, res) => {
         return res.status(500).json({ error: 'Server error creating manual entry' });
     }
 });
-
+// Get entries for a specific user by ID
+router.get('/:id', (req, res) => {
+  const userId = req.params.id;
+  try {
+      const entries = loadEntries();
+      const userEntries = entries.filter(entry => 
+          entry.userId && entry.userId.toString() === userId.toString()
+      );
+      
+      if (userEntries.length === 0) {
+          return res.status(404).json({ 
+              error: 'No entries found for this user',
+              userId: userId
+          });
+      }
+      
+      return res.json({ entries: userEntries });
+  } catch (error) {
+      console.error(`Error getting entries for user ${userId}:`, error);
+      return res.status(500).json({ error: 'Server error retrieving user entries' });
+  }
+});
 module.exports = router;

@@ -1,32 +1,24 @@
 import React from 'react';
-import { TouchableOpacity, Text, StyleSheet, ViewStyle, TextStyle } from 'react-native';
-import { Colors, Fonts } from '../constants/Theme';
+import { TouchableOpacity, Text, StyleSheet, ViewStyle, TextStyle, DimensionValue } from 'react-native';
 
 interface ButtonProps {
-  title: string;
   onPress: () => void;
+  title: string;
   color?: string;
+  width?: DimensionValue;
   style?: ViewStyle;
   textStyle?: TextStyle;
-  width?: number | string;   // we’ll use this to override width
-  className?: string;
 }
 
-const Button: React.FC<ButtonProps> = ({ 
-  title, 
-  onPress, 
-  color = Colors.light.buttonPrimary, 
-  style, 
-  textStyle, 
-  width 
-}) => {
+const Button = ({ onPress, title, color = '#007AFF', width, style, textStyle }: ButtonProps) => {
   return (
     <TouchableOpacity
       onPress={onPress}
       style={[
         styles.button,
         { backgroundColor: color },
-        style,
+        width ? { width } : undefined,
+        style
       ]}
     >
       <Text style={[styles.text, textStyle]}>{title}</Text>
@@ -36,20 +28,24 @@ const Button: React.FC<ButtonProps> = ({
 
 const styles = StyleSheet.create({
   button: {
-    height: 48,
-    paddingHorizontal: 8,
-    borderRadius: 25,
-    justifyContent: 'center',
+    backgroundColor: '#4B7BEC',
+    padding: 12,
+    borderRadius: 10,
     alignItems: 'center',
-    // Remove or comment out the default width here:
-    // width: '80%',
+    justifyContent: 'center',
+    elevation: 2,
+    shadowColor: '#000',
+    shadowOffset: {
+      width: 0,
+      height: 2,
+    },
+    shadowOpacity: 0.25,
+    shadowRadius: 3.84,
   },
   text: {
-    color: '#f9f4ee',
-    fontSize: 18,
-    fontWeight: '500',
-    letterSpacing: 0.3,
-    lineHeight: 22,
+    color: '#FFFFFF',
+    fontSize: 16,
+    fontWeight: '600',
   },
 });
 

@@ -1,32 +1,18 @@
-// screens/PendingShiftsScreen.tsx
-import {View, Text, StyleSheet, TouchableOpacity, Image, SafeAreaView, ScrollView, Pressable} from 'react-native';
-import React, { useState, useEffect } from 'react';
-import Screen from '../../components/Screen';
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import {
+  View,
+  Text,
+  StyleSheet,
+  TouchableOpacity,
+  ScrollView,
+} from 'react-native';
+import React, { useState } from 'react';
 import { FontAwesome5 } from '@expo/vector-icons';
-import { Colors, GlobalStyles, Fonts } from '../../constants/Theme';
 import ApproveShiftModal from './ApproveShiftModal';
 import RejectShiftModal from './RejectShiftModal';
+import { useAdminDashboard } from '../../hooks/useAdminDashboard';
 
-import mockData from '../../json(manager)/data.json';
-
-// Key which is used to access AsyncStorage
-const shifts_async = 'shifts_data';
-
-// Strict type structure that describes how a shift object is structured
-// Shift is found in data.json (placeholder, will be replaced by actual database)
-interface Shift {
-  id: number;
-  employee_id: number;
-  clock_in_time: string;
-  clock_out_time: string;
-  tasks: number[];
-  description: string;
-  status: string;
-}
-
-// Function for determining how many hours were worked in a shift
-const calculateShiftHours = (clockIn: string, clockOut: string) => {
+const calculateShiftHours = (clockIn: string | Date | null, clockOut: string | Date | null) => {
+  if (!clockIn || !clockOut) return 0;
   const start = new Date(clockIn);
   const end = new Date(clockOut);
   const diffMs = end.getTime() - start.getTime();
@@ -34,186 +20,88 @@ const calculateShiftHours = (clockIn: string, clockOut: string) => {
 };
 
 const PendingShiftsScreen = () => {
-  // Keeps track of all the pending shifts that need review
-  const [pendingShifts, setPendingShifts] = useState<Shift[]>([]);
+  const {
+    pendingShifts,
+    users,
+    approveOrRejectShift,
+    loading,
+  } = useAdminDashboard();
 
-  // Variable that stores the selected shift
-  const [selectedShift, setSelectedShift] = useState<Shift | null>(null);
-
-  // Variable to control Accept Modal Visibility
+  const [selectedShift, setSelectedShift] = useState<any>(null);
   const [isAcceptModalVisible, setIsAcceptModalVisible] = useState(false);
-
-  // Variable to control Reject Modal Visibility
   const [isRejectModalVisible, setIsRejectModalVisible] = useState(false);
 
-  // Function for changing pending shift status depending on whether it has been approved or rejected
-  const updateShiftStatus = async (action: 'approved' | 'rejected') => {
-    if (selectedShift) {
-      try {
-        const shiftsData = await AsyncStorage.getItem(shifts_async);
-        let shifts = shiftsData ? JSON.parse(shiftsData).shifts : [];
-
-        // Update the selected shift's status
-        shifts = shifts.map((shift: Shift) => {
-          if (shift.id === selectedShift.id) {
-            return { ...shift, status: action };
-          }
-          return shift;
-        });
-
-        // Save updated data back to storage
-        await AsyncStorage.setItem(
-          shifts_async,
-          JSON.stringify({ ...(shiftsData ? JSON.parse(shiftsData) : {}), shifts })
-        );
-
-        // Remove the updated shift from pending list
-        setPendingShifts(pendingShifts.filter((shift) => shift.id !== selectedShift.id));
-
-        // Clear selection and close modal
-        setSelectedShift(null);
-
-        // Close corresponding modal based on action
-        if (action === 'approved') setIsAcceptModalVisible(false);
-        else if (action === 'rejected') setIsRejectModalVisible(false);
-      } catch (error) {
-        console.error(`Error updating shift status to ${action}:`, error);
-      }
-    }
-  };
-
-  // Runs just once when the screen loads to setup the data
-  useEffect(() => {
-    const initializeData = async () => {
-      try {
-        // Resets the AsyncStorage shifts with mock data from data.json every time the app starts (for testing purposes)
-        await AsyncStorage.setItem(shifts_async, JSON.stringify(mockData));
-
-        // Load the reset data back (for testing purposes)
-        const shiftsData = await AsyncStorage.getItem(shifts_async);
-        if (shiftsData) {
-          const parsedData = JSON.parse(shiftsData);
-          // Only keep the shifts which are "pending" (filter)
-          setPendingShifts(
-            parsedData.shifts.filter((shift: Shift) => shift.status === 'pending')
-          );
-        }
-      } catch (error) {
-        console.error('Cannot initialize data:', error);
-      }
-    };
-
-    initializeData();
-  }, []);
-
-  // Opens "Approve" Modal when manager presses the button
-  const handleAcceptShift = (shift: Shift) => {
-    setSelectedShift(shift); // Store the shift data of the shift that the manager is trying to approve
-    setIsAcceptModalVisible(true); // Open the AcceptShiftModal
-  };
-
-  // Opens "Reject" Modal when manager presses the button
-  const handleRejectShift = (shift: Shift) => {
-    setSelectedShift(shift); // Store the shift data of the shift that the manager is trying to approve
-    setIsRejectModalVisible(true); // Open the RejectShiftModal
+  const handleAction = async (action: 'approved' | 'rejected') => {
+    if (!selectedShift) return;
+    await approveOrRejectShift(selectedShift.id, action);
+    setSelectedShift(null);
+    if (action === 'approved') setIsAcceptModalVisible(false);
+    else setIsRejectModalVisible(false);
   };
 
   return (
-    <View className='flex-1 bg-[#eef3f9] px-4 py-6'>
+    <View style={styles.container}>
       <ScrollView>
-        {/* Header */}
-        <View className='mb-6'>
-          <Text className='text-2xl font-semibold text-gray-800 text-center'>
-            Pending Shifts
-          </Text>
+        <View style={styles.headerContainer}>
+          <Text style={styles.header}>Pending Shifts</Text>
         </View>
 
-        {/* Loop through pending shifts and display each pending shift card */}
-        <View className='bg-white rounded-lg px-5 py-5 mb-6 shadow-md'>
-          <Text className='text-lg font-medium text-gray-800 mb-3'>
-            Current Pending Shifts
-          </Text>
+        <View style={styles.cardContainer}>
+          <Text style={styles.cardTitle}>Current Pending Shifts</Text>
 
           {pendingShifts.map((shift) => {
-            const employee = mockData.employees.find(
-              (employee) => employee.id === shift.employee_id
-            );
-            const taskNames = shift.tasks
-              .map((taskId) =>
-                mockData.tasks.find((task) => task.id === taskId)?.name
-              )
-              .join(', ');
+            const employee = users.find((u) => u.id === shift.userId);
 
             return (
-              <View
-                key={shift.id}
-                className='my-2 px-4 py-3 bg-[#f9f4ee] rounded-lg border border-[#e2e8f0] shadow-sm'>
-                {/* Top Row: Profile + Buttons */}
-                <View className='flex-row justify-between items-center mb-3'>
-                  <View className='flex-row items-center'>
+              <View key={shift.id} style={styles.card}>
+                <View style={styles.topRow}>
+                  <View style={styles.profileRow}>
                     <FontAwesome5 name='user-circle' size={30} color='#515151' />
-                    <Text className='text-lg ml-3 font-semibold font-[SourceSansPro] text-[#333]'>
-                      {employee ? employee.name : 'Unknown'}
-                    </Text>
+                    <Text style={styles.employeeName}>{employee ? employee.name : 'Unknown'}</Text>
                   </View>
-                  <View className='flex-row'>
+                  <View style={styles.buttonRow}>
                     <TouchableOpacity
-                      className='bg-[#cde4b3] rounded-full py-1 px-4 mr-2'
-                      onPress={() => handleAcceptShift(shift)}>
-                      <Text className='text-sm font-semibold font-[SourceSansPro] text-black'>
-                        Approve
-                      </Text>
+                      style={styles.approveButton}
+                      onPress={() => {
+                        setSelectedShift(shift);
+                        setIsAcceptModalVisible(true);
+                      }}>
+                      <Text style={styles.buttonText}>Approve</Text>
                     </TouchableOpacity>
                     <TouchableOpacity
-                      className='bg-[#f4a3a3] rounded-full py-1 px-4'
-                      onPress={() => handleRejectShift(shift)}>
-                      <Text className='text-sm font-semibold font-[SourceSansPro] text-black'>
-                        Reject
-                      </Text>
+                      style={styles.rejectButton}
+                      onPress={() => {
+                        setSelectedShift(shift);
+                        setIsRejectModalVisible(true);
+                      }}>
+                      <Text style={styles.buttonText}>Reject</Text>
                     </TouchableOpacity>
                   </View>
                 </View>
 
-                {/* Grid Layout for Shift Details */}
-                <View className='flex-row flex-wrap justify-between'>
-                  <View className='w-[48%] flex-row items-center mb-2'>
+                <View style={styles.detailGrid}>
+                  <View style={styles.detailItem}>
                     <FontAwesome5 name='calendar' size={20} color='#030303' />
-                    <Text className='ml-2 text-sm font-[SourceSansPro] text-[#030303]'>
-                      {new Date(shift.clock_out_time).toLocaleDateString('en-US', {
-                        month: 'long',
-                        day: 'numeric',
-                        year: 'numeric',
-                      })}
+                    <Text style={styles.detailText}>
+                      {shift.clockOut ? new Date(shift.clockOut as string).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' }) : 'N/A'}
                     </Text>
                   </View>
-                  <View className='w-[48%] flex-row items-center mb-2'>
+                  <View style={styles.detailItem}>
                     <FontAwesome5 name='clock' size={20} color='#030303' />
-                    <Text className='ml-2 text-sm font-[SourceSansPro] text-[#030303]'>
-                      {new Date(shift.clock_in_time).toLocaleTimeString([], {
-                        hour: '2-digit',
-                        minute: '2-digit',
-                        timeZone: 'UTC',
-                      })}{' '}
-                      -{' '}
-                      {new Date(shift.clock_out_time).toLocaleTimeString([], {
-                        hour: '2-digit',
-                        minute: '2-digit',
-                        timeZone: 'UTC',
+                    <Text style={styles.detailText}>
+                      {shift.clockIn ? new Date(shift.clockIn as string).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', timeZone: 'UTC' }) : 'N/A'} - {new Date(shift.clockOut as string).toLocaleTimeString([], {
+                        hour: '2-digit', minute: '2-digit', timeZone: 'UTC',
                       })}
-                      {` (${calculateShiftHours(shift.clock_in_time, shift.clock_out_time)} hr)`}
+                      {` (${calculateShiftHours(shift.clockIn, shift.clockOut)} hr)`}
                     </Text>
                   </View>
-                  <View className='w-[48%] flex-row items-center mb-2'>
+                  <View style={styles.detailItem}>
                     <FontAwesome5 name='tasks' size={20} color='#030303' />
-                    <Text className='ml-2 text-sm font-[SourceSansPro] text-[#030303]'>
-                      Task(s): {taskNames}
-                    </Text>
+                    <Text style={styles.detailText}>Task: {shift.taskId || '—'}</Text>
                   </View>
-                  <View className='w-[48%] flex-row items-center mb-2'>
+                  <View style={styles.detailItem}>
                     <FontAwesome5 name='info-circle' size={20} color='#030303' />
-                    <Text className='ml-2 text-sm font-[SourceSansPro] text-[#030303]'>
-                      Shift Description: {shift.description}
-                    </Text>
+                    <Text style={styles.detailText}>Description: {shift.description || '—'}</Text>
                   </View>
                 </View>
               </View>
@@ -222,83 +110,58 @@ const PendingShiftsScreen = () => {
         </View>
       </ScrollView>
 
-      {/* Display the Approve Modal */}
       {selectedShift && (
         <ApproveShiftModal
           visible={isAcceptModalVisible}
-          onClose={() => setIsAcceptModalVisible(false)} // Function to close the modal
-          employeeName={
-            mockData.employees.find(
-              (employee) => employee.id === selectedShift.employee_id
-            )?.name || 'Unknown'
-          } // Get the employee name
+          onClose={() => setIsAcceptModalVisible(false)}
+          employeeName={users.find((e) => e.id === selectedShift.userId)?.name || 'Unknown'}
           shiftDetails={{
-            clockInTime: new Date(selectedShift.clock_in_time).toLocaleTimeString([], {
-              hour: '2-digit',
-              minute: '2-digit',
-              timeZone: 'UTC',
-            }),
-            clockOutTime: new Date(selectedShift.clock_out_time).toLocaleTimeString([], {
-              hour: '2-digit',
-              minute: '2-digit',
-              timeZone: 'UTC',
-            }),
-            clockOutDate: new Date(selectedShift.clock_out_time).toLocaleDateString('en-US', {
-              month: 'long',
-              day: 'numeric',
-              year: 'numeric',
-            }),
-            tasks: selectedShift.tasks
-              .map(
-                (taskId) =>
-                  mockData.tasks.find((task) => task.id === taskId)?.name
-              )
-              .join(', ') || '',
+            clockInTime: selectedShift.clockIn ? selectedShift.clockIn ? new Date(selectedShift.clockIn).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', timeZone: 'UTC' }) : 'N/A' : new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', timeZone: 'UTC' }),
+            clockOutTime: selectedShift.clockOut ? selectedShift.clockOut ? new Date(selectedShift.clockOut).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', timeZone: 'UTC' }) : 'N/A' : new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', timeZone: 'UTC' }),
+            clockOutDate: selectedShift.clockOut ? new Date(selectedShift.clockOut).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' }) : 'N/A',
+            tasks: selectedShift.taskId || '',
             description: selectedShift.description || '',
           }}
-          onAccept={() => updateShiftStatus('approved')} // Pass the approveShift function
+          onAccept={() => handleAction('approved')}
         />
       )}
 
-      {/* Display the Reject Modal */}
       {selectedShift && (
         <RejectShiftModal
-          visible={isRejectModalVisible} // Modal Visibility
-          onClose={() => setIsRejectModalVisible(false)} // Function to close the modal
-          employeeName={
-            mockData.employees.find(
-              (employee) => employee.id === selectedShift.employee_id
-            )?.name || 'Unknown'
-          } // Get the employee name
+          visible={isRejectModalVisible}
+          onClose={() => setIsRejectModalVisible(false)}
+          employeeName={users.find((e) => e.id === selectedShift.userId)?.name || 'Unknown'}
           shiftDetails={{
-            clockInTime: new Date(selectedShift.clock_in_time).toLocaleTimeString([], {
-              hour: '2-digit',
-              minute: '2-digit',
-              timeZone: 'UTC',
-            }),
-            clockOutTime: new Date(selectedShift.clock_out_time).toLocaleTimeString([], {
-              hour: '2-digit',
-              minute: '2-digit',
-              timeZone: 'UTC',
-            }),
-            clockOutDate: new Date(selectedShift.clock_out_time).toLocaleDateString('en-US', {
-              month: 'long',
-              day: 'numeric',
-              year: 'numeric',
-            }),
-            tasks: selectedShift.tasks
-              .map(
-                (taskId) =>
-                  mockData.tasks.find((task) => task.id === taskId)?.name
-              )
-              .join(', ') || '',
+            clockInTime: new Date(selectedShift.clockIn).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', timeZone: 'UTC' }),
+            clockOutTime: new Date(selectedShift.clockOut).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', timeZone: 'UTC' }),
+            clockOutDate: new Date(selectedShift.clockOut).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' }),
+            tasks: selectedShift.taskId || '',
             description: selectedShift.description || '',
           }}
-          onReject={() => updateShiftStatus('rejected')} // Pass the approveShift function
+          onReject={() => handleAction('rejected')}
         />
       )}
     </View>
   );
 };
+
+const styles = StyleSheet.create({
+  container: { flex: 1, backgroundColor: '#eef3f9', paddingHorizontal: 16, paddingVertical: 24 },
+  headerContainer: { marginBottom: 24 },
+  header: { fontSize: 24, fontWeight: '600', textAlign: 'center', color: '#1f2937' },
+  cardContainer: { backgroundColor: '#fff', borderRadius: 12, padding: 20, marginBottom: 16, shadowColor: '#000', shadowOpacity: 0.05, shadowOffset: { width: 0, height: 2 }, shadowRadius: 6, elevation: 2 },
+  cardTitle: { fontSize: 18, fontWeight: '600', color: '#1f2937', marginBottom: 12 },
+  card: { backgroundColor: '#f9f4ee', borderRadius: 12, borderColor: '#e2e8f0', borderWidth: 1, padding: 16, marginBottom: 12, shadowColor: '#000', shadowOpacity: 0.05, shadowOffset: { width: 0, height: 2 }, shadowRadius: 4 },
+  topRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 },
+  profileRow: { flexDirection: 'row', alignItems: 'center' },
+  employeeName: { fontSize: 16, fontWeight: '600', color: '#333', marginLeft: 8 },
+  buttonRow: { flexDirection: 'row' },
+  approveButton: { backgroundColor: '#cde4b3', borderRadius: 20, paddingHorizontal: 12, paddingVertical: 6, marginRight: 8 },
+  rejectButton: { backgroundColor: '#f4a3a3', borderRadius: 20, paddingHorizontal: 12, paddingVertical: 6 },
+  buttonText: { fontSize: 14, fontWeight: '600', color: '#000' },
+  detailGrid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between' },
+  detailItem: { width: '48%', flexDirection: 'row', alignItems: 'center', marginBottom: 8 },
+  detailText: { marginLeft: 8, fontSize: 13, color: '#030303' },
+});
 
 export default PendingShiftsScreen;

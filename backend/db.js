@@ -1,14 +1,14 @@
 const sqlite3 = require('sqlite3').verbose();
 const path    = require('path');
 
-// 1) open DB
+//  open DB
 const dbPath = process.env.DB_PATH || path.join(__dirname, "db.sqlite");
 const db     = new sqlite3.Database(dbPath, err => {
   if (err) console.error("Failed to open database:", err.message);
   else     console.log(`Connected to SQLite at ${dbPath}`);
 });
 
-// 2) create tables if they don't exist
+//  create tables if they don't exist
 db.serialize(() => {
   db.run(`
     CREATE TABLE IF NOT EXISTS time_entries (
@@ -35,7 +35,7 @@ db.serialize(() => {
   `);
 });
 
-// 3) your data
+//your data
 const now   = new Date().toISOString();
 const users = [
   ['JehM07AQAiNYk3aeEFjZGSqUVPy2', 'Rowan Stratton', 'astratt89@gmail.com', '', 'admin', now, now],
@@ -48,7 +48,7 @@ const tasks = [
   ['3rurseu', 'Dishes']
 ];
 
-// 4) UPSERT statements
+// UPSERT statements
 const insertSql = `
   INSERT INTO users (id, name, email, profilePic, role, createdAt, updatedAt)
   VALUES (?, ?, ?, ?, ?, ?, ?)
@@ -67,7 +67,7 @@ const insertSqlTasks = `
     name = excluded.name;
 `;
 
-// 5) map & run
+// map & run
 users.forEach(userRow => {
   db.run(insertSql, userRow, err => {
     if (err) console.error("User insert error:", err.message);

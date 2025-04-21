@@ -2,6 +2,7 @@
 
 SQLite implementation{🟢}
 Fly.io deply[🟢]
+Expo Deploy [🟢]
 
 ### Helpful commands I know I will forget later
 

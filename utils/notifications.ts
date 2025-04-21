@@ -1,39 +1,72 @@
 import * as Notifications from 'expo-notifications';
 import { Platform } from 'react-native';
+import { NotificationTriggerInput } from 'expo-notifications';
+
+// Check if we're on web platform
+const isWeb = Platform.OS === 'web';
+
+// Web notification function
+const sendWebNotification = async (title: string, body: string) => {
+  if (!("Notification" in window)) {
+    console.warn("This browser does not support desktop notification");
+    return;
+  }
+
+  try {
+    const permission = await Notification.requestPermission();
+    if (permission === "granted") {
+      new Notification(title, { body });
+    }
+  } catch (error) {
+    console.error("Error sending web notification:", error);
+  }
+};
 
 /**
  * Call on app start
  * It requests permission, sets the foreground‑display handler,
  * and creates the default Android channel.
  */
-export async function initializeNotifications(): Promise<void> {
-  // Permissions
-  const { status: existingStatus } = await Notifications.getPermissionsAsync();
-  let finalStatus = existingStatus;
+export async function initializeNotifications(): Promise<boolean> {
+  if (isWeb) {
+    if ("Notification" in window) {
+      const permission = await Notification.requestPermission();
+      return permission === "granted";
+    }
+    return false;
+  } else {
+    const { status: existingStatus } = await Notifications.getPermissionsAsync();
+    let finalStatus = existingStatus;
 
-  if (existingStatus !== 'granted') {
-    const { status } = await Notifications.requestPermissionsAsync();
-    finalStatus = status;
-  }
-  if (finalStatus !== 'granted') {
-    throw new Error('Notification permissions not granted');
-  }
+    if (existingStatus !== 'granted') {
+      const { status } = await Notifications.requestPermissionsAsync();
+      finalStatus = status;
+    }
 
-  // Foreground behaviour (show, play sound, no badge)
-  Notifications.setNotificationHandler({
-    handleNotification: async () => ({
-      shouldShowAlert: true,
-      shouldPlaySound: true,
-      shouldSetBadge: false,
-    }),
-  });
+    if (finalStatus !== 'granted') {
+      throw new Error('Permission not granted for notifications');
+    }
 
-  // Android channel (required on Android 8+)
-  if (Platform.OS === 'android') {
-    await Notifications.setNotificationChannelAsync('default', {
-      name: 'Default',
-      importance: Notifications.AndroidImportance.DEFAULT,
+    // Foreground behaviour (show, play sound, no badge)
+    Notifications.setNotificationHandler({
+      handleNotification: async () => ({
+        shouldShowAlert: true,
+        shouldPlaySound: true,
+        shouldSetBadge: false,
+      }),
     });
+
+    // Android channel (required on Android 8+)
+    if (Platform.OS === 'android') {
+      await Notifications.setNotificationChannelAsync('default', {
+        name: 'default',
+        importance: Notifications.AndroidImportance.MAX,
+        vibrationPattern: [0, 250, 250, 250],
+        lightColor: '#FF231F7C',
+      });
+    }
+
+    return true;
   }
 }
 
@@ -44,16 +77,27 @@ export async function initializeNotifications(): Promise<void> {
  * @param date    When it should fire (Date object, **local device time**)
  * @returns       Notification identifier
  */
-export async function scheduleLocalNotificationAsync(
+export const scheduleNotification = async (
   title: string,
   body: string,
-  date: Date,
-): Promise<string> {
-  return await Notifications.scheduleNotificationAsync({
-    content: { title, body, sound: true },
-    trigger: date, // exact point‑in‑time trigger
-  });
-}
+  trigger: Date
+) => {
+  try {
+    await Notifications.scheduleNotificationAsync({
+      content: {
+        title,
+        body,
+      },
+      trigger: {
+        date: trigger, // This is the correct way to specify a date trigger
+      },
+    });
+    return true;
+  } catch (error) {
+    console.error('Error scheduling notification:', error);
+    return false;
+  }
+};
 
 /**
  * Show a local notification immediately.
@@ -70,4 +114,19 @@ export async function sendImmediateNotificationAsync(
     content: { title, body, sound: true },
     trigger: null,
   });
+}
+
+export async function sendShiftNotification(userId: string, title: string, body: string) {
+  if (isWeb) {
+    await sendWebNotification(title, body);
+  } else {
+    await Notifications.scheduleNotificationAsync({
+      content: {
+        title,
+        body,
+        data: { userId },
+      },
+      trigger: null,
+    });
+  }
 }

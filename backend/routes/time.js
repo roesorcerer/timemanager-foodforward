@@ -61,14 +61,39 @@ const saveEntries = (entries) => {
 
   // Get all entries for all users (Admin View)
   router.get('/entries', (req, res) => {
-    const selectSql = `SELECT * FROM time_entries ORDER BY createdAt DESC`;
+    const status = req.query.status || 'pending';
+    const sql = `
+      SELECT 
+        t.id,
+        t.userId,
+        u.name as userName,
+        t.clockIn,
+        t.clockOut,
+        COALESCE(t.isClockedIn, 0) as isClockedIn,
+        t.duration,
+        COALESCE(t.hours_worked, 0) as hours_worked,
+        t.taskId,
+        COALESCE(t.description, '') as description,
+        COALESCE(t.approvalStatus, 'pending') as approvalStatus,
+        COALESCE(t.createdAt, CURRENT_TIMESTAMP) as createdAt,
+        COALESCE(t.updatedAt, CURRENT_TIMESTAMP) as updatedAt
+      FROM time_entries t
+      LEFT JOIN users u ON t.userId = u.id
+      WHERE t.approvalStatus = ?
+      ORDER BY t.createdAt DESC
+    `;
   
-    db.all(selectSql, [], (err, rows) => {
+    db.all(sql, [status], (err, rows) => {
       if (err) {
-        console.error('Error fetching all time entries:', err);
+        console.error('Error fetching time entries:', err);
         return res.status(500).json({ error: 'Server error retrieving time entries' });
       }
-      return res.json({ entries: rows });
+      // Ensure all entries have an approval status
+      const entries = rows.map(row => ({
+        ...row,
+        approvalStatus: row.approvalStatus || 'pending'
+      }));
+      return res.json({ entries });
     });
   });
   
@@ -470,4 +495,38 @@ router.get('/:id', (req, res) => {
       return res.status(500).json({ error: 'Server error retrieving user entries' });
   }
 });
+
+// Add this route to your time.js
+router.get('/entries/recent-processed', (req, res) => {
+  const sql = `
+    SELECT 
+      t.id,
+      t.userId,
+      u.name as userName,
+      t.clockIn,
+      t.clockOut,
+      COALESCE(t.isClockedIn, 0) as isClockedIn,
+      t.duration,
+      COALESCE(t.hours_worked, 0) as hours_worked,
+      t.taskId,
+      COALESCE(t.description, '') as description,
+      COALESCE(t.approvalStatus, 'pending') as approvalStatus,
+      COALESCE(t.createdAt, CURRENT_TIMESTAMP) as createdAt,
+      COALESCE(t.updatedAt, CURRENT_TIMESTAMP) as updatedAt
+    FROM time_entries t
+    LEFT JOIN users u ON t.userId = u.id
+    WHERE t.approvalStatus IN ('approved', 'rejected')
+    ORDER BY t.updatedAt DESC
+    LIMIT 3
+  `;
+
+  db.all(sql, [], (err, rows) => {
+    if (err) {
+      console.error('Error fetching recent processed entries:', err);
+      return res.status(500).json({ error: 'Server error retrieving recent entries' });
+    }
+    return res.json({ entries: rows });
+  });
+});
+
 module.exports = router;

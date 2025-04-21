@@ -1,8 +1,8 @@
 export interface User {
-    id?: number | string;
-    name?: string;
+    id: string;
+    name: string;
     profilePic?: string;
-    email?: string;
+    email: string;
     password?: string;
     weeklyLimit?: number;
     role: 'admin' | 'user';

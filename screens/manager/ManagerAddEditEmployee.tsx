@@ -1,6 +1,6 @@
 // User list fetch from backend
 import { View, Text, ScrollView, Image, StyleSheet, TouchableOpacity } from 'react-native';
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { FontAwesome5 } from '@expo/vector-icons';
 import { Colors } from '../../constants/Theme';
 import Button from '../../components/Button';
@@ -15,9 +15,23 @@ const EmployeeManagerScreen = () => {
   const [selectedEmployee, setSelectedEmployee] = useState<User | null>(null);
   const [isAddModalVisible, setAddModalVisible] = useState(false);
   const [isEditModalVisible, setEditModalVisible] = useState(false);
+  const [employeeList, setEmployeeList] = useState<User[]>([]);
   
-  const { users: employeeList, loading: loadingUsers, refreshUsers } = useUserList();
+  const { users, loading: loadingUsers, refreshUsers } = useUserList();
   const { deleteEmployee, loading: loadingManagement } = useEmployeeManagement();
+
+  // Load users only once when component mounts
+  useEffect(() => {
+    const loadInitialData = async () => {
+      await refreshUsers();
+    };
+    loadInitialData();
+  }, []); // Empty dependency array means this only runs once
+
+  // Update local state when users change
+  useEffect(() => {
+    setEmployeeList(users);
+  }, [users]);
 
   const handleAddEmployee = () => setAddModalVisible(true);
 
@@ -31,8 +45,9 @@ const EmployeeManagerScreen = () => {
     await refreshUsers();
   };
 
-  const handleDeleteEmployee = async (employeeId: string) => {
-    const success = await deleteEmployee(employeeId);
+  const handleDeleteEmployee = async (employeeId: string | number | undefined) => {
+    if (!employeeId) return;
+    const success = await deleteEmployee(employeeId.toString());
     if (success) {
       await refreshUsers();
     }
@@ -73,7 +88,7 @@ const EmployeeManagerScreen = () => {
                   </TouchableOpacity>
                   <TouchableOpacity
                     style={styles.rejectButton}
-                    onPress={() => handleDeleteEmployee(user.id)}>
+                    onPress={() => user.id && handleDeleteEmployee(user.id)}>
                     <Text style={styles.buttonText}>Delete</Text>
                   </TouchableOpacity>
                 </View>
@@ -97,7 +112,10 @@ const EmployeeManagerScreen = () => {
       {selectedEmployee && (
         <EditEmployeeModal
           visible={isEditModalVisible}
-          onClose={() => setEditModalVisible(false)}
+          onClose={() => {
+            setEditModalVisible(false);
+            setSelectedEmployee(null);
+          }}
           employee={selectedEmployee}
           onSave={handleSaveEditedEmployee}
         />

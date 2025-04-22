@@ -13,7 +13,7 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import { auth } from '../../config/firebase';
+import { auth, logOut } from '../../config/firebase';
 import { useUserInfo } from '@/hooks/useUserInfo';
 import { API_URL } from '@/config/env';
 import Screen from '@/components/Screen';
@@ -69,12 +69,37 @@ const UserProfile = () => {
     }
   };
 
+  const handleLogout = async () => {
+    try {
+      Alert.alert(
+        "Confirm Logout",
+        "Are you sure you want to log out?",
+        [
+          {
+            text: "Cancel",
+            style: "cancel"
+          },
+          {
+            text: "Log Out",
+            onPress: async () => {
+              await logOut();
+              router.replace('/');
+            },
+            style: "destructive"
+          }
+        ]
+      );
+    } catch (error) {
+      console.error('Logout error:', error);
+      Alert.alert('Error', 'Failed to log out. Please try again.');
+    }
+  };
+
   return (
     <Screen style={styles.container}>
       {/* Header card */}
       <View style={styles.headerCard}>
-   
-
+        <View style={styles.headerRow}>
           <Text style={styles.headerTitle}>Employee Settings</Text>
           <View style={styles.placeholder} />
         </View>
@@ -89,7 +114,7 @@ const UserProfile = () => {
             />
           )}
         </View>
-
+      </View>
 
       {/* Settings list */}
       <View style={styles.settingsCard}>
@@ -103,9 +128,16 @@ const UserProfile = () => {
             <Ionicons name="chevron-forward" size={20} color="#333" />
           </TouchableOpacity>
         ))}
+        
+        {/* Logout Button */}
+        <TouchableOpacity 
+          onPress={handleLogout}
+          style={[styles.settingRow, styles.logoutRow]}
+        >
+          <Text style={styles.logoutText}>Log Out</Text>
+          <Ionicons name="log-out-outline" size={22} color="#e53935" />
+        </TouchableOpacity>
       </View>
-
-
 
       {/* Example: Edit Name Modal */}
       {activeModal === 'name' && (
@@ -228,6 +260,19 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: '500',
     color: '#111',
+  },
+  logoutRow: {
+    borderBottomWidth: 0,
+    marginTop: 8,
+    paddingTop: 16,
+    paddingBottom: 16,
+    borderTopWidth: 1,
+    borderTopColor: '#ddd',
+  },
+  logoutText: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#e53935',
   },
   backButton: {
     position: 'absolute',

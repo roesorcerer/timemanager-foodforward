@@ -1,4 +1,4 @@
-import { Tabs } from 'expo-router';
+import { Stack } from 'expo-router';
 import { useState } from 'react';
 import Header from '@/components/Header';
 
@@ -12,7 +12,7 @@ export default function AppLayout() {
         onOpen={() => setMenuOpen(true)}
         onClose={() => setMenuOpen(false)}
       />
-      <Tabs screenOptions={{ headerShown: false }} />
+      <Stack screenOptions={{ headerShown: false }} />
     </>
   );
 }

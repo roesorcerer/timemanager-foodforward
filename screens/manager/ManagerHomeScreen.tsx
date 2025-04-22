@@ -14,9 +14,11 @@ import Button from '../../components/Button';
 import { TimeEntry } from '../../models/TimeEntry';
 import { User } from '../../models/Users';
 import { useAdminDashboard } from '../../hooks/useAdminDashboard';
+import { useHeaderUser } from '../../context/HeaderUserContext';
 
 const ManagerHomeScreen = () => {
   const router = useRouter();
+  const { user } = useHeaderUser();
   const {
     latestCompletedEntries,
     mostRecentActivity,
@@ -39,6 +41,21 @@ const ManagerHomeScreen = () => {
       return `${hours}h ${remainingMinutes}m`;
     }
     return `${remainingMinutes}m`;
+  };
+
+  const formatTime = (dateString: string) => {
+    return new Date(dateString).toLocaleString('en-US', {
+      hour: 'numeric',
+      minute: '2-digit',
+      hour12: true
+    });
+  };
+
+  const formatDate = (dateString: string) => {
+    return new Date(dateString).toLocaleString('en-US', {
+      month: 'short',
+      day: 'numeric'
+    });
   };
 
   const formatDateTime = (dateString: string) => {
@@ -66,7 +83,7 @@ const ManagerHomeScreen = () => {
     }
   };
 
-  // Add error handling UI
+  
   if (error) {
     return (
       <View style={styles.container}>
@@ -81,7 +98,7 @@ const ManagerHomeScreen = () => {
       <ScrollView contentContainerStyle={styles.scrollContent}>
         {/* Header */}
         <View style={styles.header}>
-          <Text style={styles.headerTitle}>Welcome Manager! 👋</Text>
+          <Text style={styles.headerTitle}>Welcome {user?.name || 'Manager'}! 👋</Text>
           <Text style={styles.headerSubtitle}>
             Today is{' '}
             {new Date().toLocaleDateString('en-US', {
@@ -92,29 +109,56 @@ const ManagerHomeScreen = () => {
           </Text>
         </View>
 
-        {/* Most Recent Activity */}
+        {/* Most Recent Activity  */}
         {mostRecentActivity && (
           <View style={styles.card}>
-            <Text style={styles.cardTitle}>Latest Activity</Text>
-            <Text style={styles.cardSubtitle}>
-              {mostRecentActivity.isClockedIn ? 'Currently Working' : 'Last Completed Shift'}
-            </Text>
-            <View style={styles.activityDetails}>
-              <Text style={styles.employeeName}>{mostRecentActivity.userName}</Text>
-              <Text style={styles.timeInfo}>
-                Started: {formatDateTime(mostRecentActivity.clockIn)}
-              </Text>
-              {mostRecentActivity.clockOut && (
-                <Text style={styles.timeInfo}>
-                  Ended: {formatDateTime(mostRecentActivity.clockOut)}
+            <View style={styles.recentCardHeader}>
+              <Text style={styles.cardTitle}>Latest Activity</Text>
+              <View style={[
+                styles.statusBadge,
+                mostRecentActivity.isClockedIn ? styles.activeStatus : styles.completedStatus
+              ]}>
+                <Text style={styles.statusText}>
+                  {mostRecentActivity.isClockedIn ? 'Active' : 'Completed'}
                 </Text>
-              )}
-              <Text style={styles.taskInfo}>
-                Task: {mostRecentActivity.taskName || mostRecentActivity.taskId || '—'}
-              </Text>
-              <Text style={styles.durationInfo}>
-                Duration: {formatDuration(mostRecentActivity.duration || 0)}
-              </Text>
+              </View>
+            </View>
+            
+            <View style={styles.employeeInfoRow}>
+              <FontAwesome5 name="user-circle" size={36} color="#4b5563" />
+              <View style={styles.employeeDetails}>
+                <Text style={styles.employeeName}>{mostRecentActivity.userName}</Text>
+                <Text style={styles.taskInfo}>
+                  {mostRecentActivity.taskName || mostRecentActivity.taskId || 'No task specified'}
+                </Text>
+              </View>
+            </View>
+            
+            <View style={styles.timeDetailsContainer}>
+              <View style={styles.timeColumn}>
+                <Text style={styles.timeLabel}>Started</Text>
+                <Text style={styles.timeValue}>{formatTime(mostRecentActivity.clockIn)}</Text>
+                <Text style={styles.dateValue}>{formatDate(mostRecentActivity.clockIn)}</Text>
+              </View>
+              
+              <View style={styles.durationColumn}>
+                <Text style={styles.durationValue}>
+                  {formatDuration(mostRecentActivity.duration || 0)}
+                </Text>
+                <Text style={styles.durationLabel}>Duration</Text>
+              </View>
+              
+              <View style={styles.timeColumn}>
+                <Text style={styles.timeLabel}>Ended</Text>
+                {mostRecentActivity.clockOut ? (
+                  <>
+                    <Text style={styles.timeValue}>{formatTime(mostRecentActivity.clockOut)}</Text>
+                    <Text style={styles.dateValue}>{formatDate(mostRecentActivity.clockOut)}</Text>
+                  </>
+                ) : (
+                  <Text style={styles.ongoingText}>In progress</Text>
+                )}
+              </View>
             </View>
           </View>
         )}
@@ -131,14 +175,35 @@ const ManagerHomeScreen = () => {
                 <FontAwesome5 name="user-circle" size={36} color="#4b5563" />
                 <View style={styles.shiftInfo}>
                   <Text style={styles.shiftName}>{shift.userName}</Text>
-                  <Text style={styles.shiftDetail}>
-                    {formatDateTime(shift.clockIn)} - {formatDateTime(shift.clockOut || '')}
-                  </Text>
+                  
+                  <View style={styles.shiftTimeRow}>
+                    <View style={styles.shiftTimeColumn}>
+                      <Text style={styles.shiftTimeLabel}>Start:</Text>
+                      <Text style={styles.shiftTimeValue}>{formatTime(shift.clockIn)}</Text>
+                      <Text style={styles.shiftDateValue}>{formatDate(shift.clockIn)}</Text>
+                    </View>
+                    
+                    <View style={styles.shiftDurationBadge}>
+                      <Text style={styles.shiftDurationText}>
+                        {formatDuration(shift.duration || 0)}
+                      </Text>
+                    </View>
+                    
+                    <View style={styles.shiftTimeColumn}>
+                      <Text style={styles.shiftTimeLabel}>End:</Text>
+                      {shift.clockOut ? (
+                        <>
+                          <Text style={styles.shiftTimeValue}>{formatTime(shift.clockOut)}</Text>
+                          <Text style={styles.shiftDateValue}>{formatDate(shift.clockOut)}</Text>
+                        </>
+                      ) : (
+                        <Text style={styles.activeShiftText}>In progress</Text>
+                      )}
+                    </View>
+                  </View>
+                  
                   <Text style={styles.shiftDetail}>
                     Task: {shift.taskName || shift.taskId || '—'}
-                  </Text>
-                  <Text style={styles.shiftDetail}>
-                    Duration: {formatDuration(shift.duration || 0)}
                   </Text>
                 </View>
               </View>
@@ -199,32 +264,32 @@ const styles = StyleSheet.create({
   container: { 
     flex: 1, 
     backgroundColor: '#f8f9ff', 
-    paddingHorizontal: 16, 
-    paddingVertical: 24 
+    paddingHorizontal: 12, 
+    paddingVertical: 16 
   },
   scrollContent: {
-    paddingBottom: 20,
+    paddingBottom: 16,
   },
   header: { 
-    marginBottom: 24 
+    marginBottom: 16 
   },
   headerTitle: { 
-    fontSize: 24, 
+    fontSize: 20, 
     fontWeight: '600', 
     color: '#1f2937',
     textAlign: 'center' 
   },
   headerSubtitle: { 
-    fontSize: 14, 
+    fontSize: 12, 
     color: '#6b7280', 
     textAlign: 'center', 
     marginTop: 4 
   },
   card: { 
     backgroundColor: '#fffdf7', 
-    borderRadius: 16, 
-    padding: 16, 
-    marginBottom: 16, 
+    borderRadius: 12, 
+    padding: 8, 
+    marginBottom: 8, 
     shadowColor: '#000', 
     shadowOpacity: 0.08, 
     shadowOffset: { width: 0, height: 2 }, 
@@ -234,14 +299,14 @@ const styles = StyleSheet.create({
   cardRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    marginBottom: 20,
-    gap: 12,
+    marginBottom: 16,
+    gap: 8,
   },
   cardHalf: {
     flex: 1,
     backgroundColor: '#fff',
-    borderRadius: 16,
-    padding: 16,
+    borderRadius: 12,
+    padding: 12,
     shadowColor: '#000',
     shadowOpacity: 0.06,
     shadowOffset: { width: 0, height: 2 },
@@ -249,113 +314,218 @@ const styles = StyleSheet.create({
     elevation: 2,
   },
   cardIcon: {
-    marginBottom: 8,
+    marginBottom: 6,
     color: '#4b5563',
   },
   cardTitle: { 
-    fontSize: 18, 
+    fontSize: 16, 
     fontWeight: '600', 
     color: '#1f2937', 
-    marginBottom: 8 
+    marginBottom: 6 
   },
   cardTitleSmall: { 
-    fontSize: 16, 
+    fontSize: 14, 
     fontWeight: '600', 
     color: '#1f2937', 
     marginBottom: 4 
   },
   cardSubtitle: { 
-    fontSize: 14, 
+    fontSize: 12, 
     color: '#6b7280', 
-    marginBottom: 12 
+    marginBottom: 8 
   },
   cardText: { 
-    fontSize: 13, 
+    fontSize: 12, 
     color: '#6b7280', 
-    marginBottom: 12 
+    marginBottom: 8 
   },
+
+  recentCardHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 8
+  },
+  statusBadge: {
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 10,
+  },
+  activeStatus: {
+    backgroundColor: '#e0f2fe',
+  },
+  completedStatus: {
+    backgroundColor: '#e0e7ff',
+  },
+  statusText: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: '#1f2937',
+  },
+  employeeInfoRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 8,
+    padding: 6,
+    backgroundColor: '#fffdf7',
+    borderRadius: 8,
+  },
+  employeeDetails: {
+    marginLeft: 10,
+  },
+  employeeName: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#1f2937',
+  },
+  taskInfo: {
+    fontSize: 12,
+    color: '#6b7280',
+    marginTop: 2,
+  },
+  timeDetailsContainer: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingVertical: 4,
+    borderTopWidth: 1,
+    borderBottomWidth: 1,
+    borderColor: '#f0ebe3',
+    marginVertical: 4,
+  },
+  timeColumn: {
+    alignItems: 'center',
+    width: '30%',
+  },
+  timeLabel: {
+    fontSize: 10,
+    color: '#6b7280',
+    marginBottom: 1,
+  },
+  timeValue: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#1f2937',
+  },
+  dateValue: {
+    fontSize: 10,
+    color: '#6b7280',
+    marginTop: 0,
+  },
+  durationColumn: {
+    alignItems: 'center',
+    backgroundColor: '#f3f4f6',
+    paddingVertical: 6,
+    paddingHorizontal: 10,
+    borderRadius: 10,
+  },
+  durationValue: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#2563eb',
+  },
+  durationLabel: {
+    fontSize: 11,
+    color: '#6b7280',
+    marginTop: 1,
+  },
+  ongoingText: {
+    fontSize: 12,
+    fontWeight: '500',
+    color: '#16a34a',
+    marginTop: 4,
+  },
+  
+ 
   shiftRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: 16,
-    paddingHorizontal: 12,
+    paddingVertical: 8,
+    paddingHorizontal: 8,
     borderBottomWidth: 1,
     borderBottomColor: '#f0ebe3',
     backgroundColor: '#fffdf7',
-    borderRadius: 12,
-    marginBottom: 8,
+    borderRadius: 8,
+    marginBottom: 4,
   },
   shiftInfo: {
     flex: 1,
-    marginLeft: 12,
+    marginLeft: 8,
   },
   shiftName: {
-    fontSize: 16,
+    fontSize: 13,
     fontWeight: '600',
     color: '#1f2937',
     marginBottom: 4,
   },
-  shiftDetail: {
-    fontSize: 13,
+  shiftTimeRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 4,
+    backgroundColor: '#f9fafb',
+    padding: 4,
+    borderRadius: 6,
+  },
+  shiftTimeColumn: {
+    alignItems: 'center',
+    width: '32%',
+  },
+  shiftTimeLabel: {
+    fontSize: 9,
     color: '#6b7280',
-    marginBottom: 2,
+    marginBottom: 0,
   },
-  activityDetails: {
-    marginTop: 12,
-    backgroundColor: '#fffdf7',
-    borderRadius: 12,
-    padding: 12,
-  },
-  employeeName: {
-    fontSize: 16,
+  shiftTimeValue: {
+    fontSize: 11,
     fontWeight: '600',
     color: '#1f2937',
-    marginBottom: 4,
   },
-  timeInfo: {
-    fontSize: 13,
+  shiftDateValue: {
+    fontSize: 8,
     color: '#6b7280',
-    marginBottom: 4,
+    marginTop: 0,
   },
-  taskInfo: {
-    fontSize: 13,
-    color: '#6b7280',
-    marginBottom: 4,
+  shiftDurationBadge: {
+    backgroundColor: '#eef2ff',
+    paddingVertical: 2,
+    paddingHorizontal: 6,
+    borderRadius: 6,
   },
-  durationInfo: {
-    fontSize: 13,
+  shiftDurationText: {
+    fontSize: 11,
     fontWeight: '600',
     color: '#2563eb',
-    marginTop: 4,
   },
+  activeShiftText: {
+    fontSize: 12,
+    fontWeight: '500',
+    color: '#16a34a',
+    marginTop: 2,
+  },
+  shiftDetail: {
+    fontSize: 11,
+    color: '#6b7280',
+    marginTop: 1,
+  },
+  
+  // Other styles
   errorText: {
     color: '#dc2626',
     textAlign: 'center',
-    marginTop: 20,
-    fontSize: 16,
+    marginTop: 16,
+    fontSize: 14,
   },
   loadingText: {
     textAlign: 'center',
     color: '#6b7280',
-    marginVertical: 12,
+    marginVertical: 10,
   },
   noDataText: {
     textAlign: 'center',
     color: '#6b7280',
-    marginVertical: 12,
+    marginVertical: 10,
   },
-  actionButton: {
-    backgroundColor: '#7ba89a',
-    paddingVertical: 8,
-    paddingHorizontal: 16,
-    borderRadius: 20,
-    alignSelf: 'flex-start',
-  },
-  actionButtonText: {
-    color: '#fff',
-    fontSize: 14,
-    fontWeight: '600',
-  }
 });
 
 export default ManagerHomeScreen;

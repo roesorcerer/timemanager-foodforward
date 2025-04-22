@@ -53,7 +53,7 @@ const Header: React.FC<HeaderProps> = ({ isVisible, onClose, onOpen }) => {
             fontWeight: 'bold',
             fontSize: 18
           }}>
-            Welcome {user.name?.split(' ')[0] || 'User'}
+            Food Forward TimeManager⌚
           </Text>
 
           <TouchableOpacity onPress={() => router.push('/(tabs)/user')} style={{ padding: 8 }}>
@@ -96,7 +96,7 @@ const Header: React.FC<HeaderProps> = ({ isVisible, onClose, onOpen }) => {
             marginLeft: 16,
             borderRadius: 12
           }}>
-            <Text style={{ fontSize: 20, fontWeight: 'bold', marginBottom: 12 }}>Navigation</Text>
+            <Text style={{ fontSize: 20, fontWeight: 'bold', marginBottom: 12 }}>Menu</Text>
 
             {user.role === 'admin' ? (
               <AdminHeaderView onClose={onClose} />

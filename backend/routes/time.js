@@ -66,7 +66,7 @@ const saveEntries = (entries) => {
       SELECT 
         t.id,
         t.userId,
-        u.name as userName,
+        COALESCE(u.name, 'Unknown Employee') as userName,
         t.clockIn,
         t.clockOut,
         COALESCE(t.isClockedIn, 0) as isClockedIn,
@@ -101,72 +101,65 @@ const saveEntries = (entries) => {
 
 // Changing to SQLite instead of Json 
 router.post('/createtime', (req, res) => {
-    try {
-     const { userId, clockInTime, isClockedIn, clockOutTime, hours_worked, taskId, description, approvalStatus  } = req.body;
+  try {
+    const { userId, clockInTime, isClockedIn, taskId, description } = req.body;
      
-     if (!userId || !clockInTime) {
-       return res.status(400).json({ error: 'Missing required fields (userId or clockInTime)' });
-     }
-    
-     
-     const isClockedInVal = isClockedIn ? 1 : 0;
-        
-        const insertSql = `
-        INSERT INTO time_entries (
-          userId,
-          clockIn,
-          isClockedIn,
-          clockOut,
-          hours_worked,
-          duration,
-          createdAt,
-          updatedAt,
-          taskId,
-          description, 
-          approvalStatus
-        ) VALUES (? ,? , ?, ?, ?, ?, ?, ?, ?, ?, ?)
-      `;
-    
-     const now = new Date().toISOString(); 
-    
-     db.run(
-       insertSql,
-       [
-         userId,
-         clockInTime,
-         isClockedInVal,
-         clockOutTime || null,
-         hours_worked || null,
-         0,    
-         now,
-         now,
-         taskId,
-         description ,
-         approvalStatus || null ,
-       ],
-       function (err) {
-         if (err) {
-           console.error('Failed to insert time entry:', err);
-           return res.status(500).json({ error: 'Failed to insert time entry' });
-         }  
-         
-         const newEntryId = this.lastID;    
-        
-         const selectSql = 'SELECT * FROM time_entries WHERE id = ?';
-         db.get(selectSql, [newEntryId], (err, row) => {
-           if (err) {
-             console.error('Failed to select inserted row:', err);
-             return res.status(500).json({ error: 'Insert succeeded, but failed to retrieve the entry' });
-           }           
-           res.status(201).json({ message: 'Entry saved', entry: row });
-         });
-       }
-     );
-    } catch (error) {
-     console.error('Error creating time entry:', error);
-     return res.status(500).json({ error: 'Server error creating time entry' });
+    if (!userId || !clockInTime) {
+      return res.status(400).json({ error: 'Missing required fields (userId or clockInTime)' });
     }
-    });
+    
+    const insertSql = `
+      INSERT INTO time_entries (
+        userId,
+        clockIn,
+        isClockedIn,
+        taskId,
+        description,
+        approvalStatus,
+        createdAt,
+        updatedAt
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+    `;
+    
+    const now = new Date().toISOString();
+    
+    db.run(
+      insertSql,
+      [
+        userId,
+        clockInTime,
+        1, // isClockedIn true
+        taskId || null,
+        description || null,
+        'pending',  // Set initial approvalStatus as pending
+        now,
+        now
+      ],
+      function (err) {
+        if (err) {
+          console.error('Failed to insert time entry:', err);
+          return res.status(500).json({ error: 'Failed to insert time entry' });
+        }
+        
+        // Return the created entry
+        db.get(
+          'SELECT t.*, u.name as userName FROM time_entries t LEFT JOIN users u ON t.userId = u.id WHERE t.id = ?',
+          [this.lastID],
+          (err, row) => {
+            if (err) {
+              console.error('Failed to retrieve created entry:', err);
+              return res.status(500).json({ error: 'Entry created but failed to retrieve' });
+            }
+            res.status(201).json({ message: 'Entry saved', entry: row });
+          }
+        );
+      }
+    );
+  } catch (error) {
+    console.error('Error creating time entry:', error);
+    return res.status(500).json({ error: 'Server error creating time entry' });
+  }
+});
 
 
 // Get a specific time entry
@@ -198,11 +191,10 @@ router.get('/get_one_time', (req, res) => {
 
 // Converted to SQLite
 router.post('/updatetime', (req, res) => {
-  console.log('[Clock Out] Received request body:', req.body);
-  const { userId, clockOutTime, taskId, description  } = req.body;
+  const { userId, clockOutTime, taskId, description } = req.body;
 
   if (!userId || !clockOutTime) {
-    return res.status(400).json({ error: 'Missing required fields (userId or clockOutTime)' });
+    return res.status(400).json({ error: 'Missing required fields' });
   }
 
   try {
@@ -220,55 +212,51 @@ router.post('/updatetime', (req, res) => {
       }
 
       if (!activeRow) {
-        console.log('[Clock Out] No active shift found for user:', userId);
         return res.status(404).json({ error: 'No active shift found for update' });
       }
 
       const clockInMs = new Date(activeRow.clockIn).getTime();
       const clockOutMs = new Date(clockOutTime).getTime();
-      const duration = Math.floor((clockOutMs - clockInMs) / 1000);
-      const now = new Date().toISOString();
+      const duration = Math.floor((clockOutMs - clockInMs) / (1000 * 60)); // Duration in minutes
 
       const updateSql = `
         UPDATE time_entries
         SET clockOut = ?,
             duration = ?,
             isClockedIn = 0,
-            updatedAt = ?,
             taskId = ?,
-            description = ?
-        WHERE userId = ? AND isClockedIn = 1
+            description = ?,
+            approvalStatus = 'pending',
+            updatedAt = ?
+        WHERE id = ?
       `;
+
+      const now = new Date().toISOString();
 
       db.run(
         updateSql,
-        [clockOutTime, duration, now, taskId || '', description  || '', userId],
+        [clockOutTime, duration, taskId || null, description || null, now, activeRow.id],
         function (err) {
           if (err) {
             console.error('Failed to update time entry:', err);
             return res.status(500).json({ error: 'Failed to update time entry' });
           }
 
-          if (this.changes === 0) {
-            console.log('[Clock Out] No active shift found for update after run, user:', userId);
-            return res.status(404).json({ error: 'No active shift found for update' });
-          }
-
-          const selectSql = `
-            SELECT * FROM time_entries
-            WHERE userId = ? AND isClockedIn = 0
-            ORDER BY updatedAt DESC
-            LIMIT 1
-          `;
-          db.get(selectSql, [userId], (err, row) => {
-            if (err) {
-              console.error('Failed to select updated row:', err);
-              return res.status(500).json({ error: 'Update succeeded, but failed to retrieve the entry' });
+          // Return the updated entry with user name
+          db.get(
+            `SELECT t.*, u.name as userName 
+             FROM time_entries t 
+             LEFT JOIN users u ON t.userId = u.id 
+             WHERE t.id = ?`,
+            [activeRow.id],
+            (err, row) => {
+              if (err) {
+                console.error('Failed to retrieve updated entry:', err);
+                return res.status(500).json({ error: 'Update succeeded but failed to retrieve entry' });
+              }
+              return res.json({ message: 'Clock-out successful', shift: row });
             }
-
-            console.log('[Clock Out] Successfully updated shift:', row);
-            return res.status(200).json({ message: 'Clock-out successful', shift: row });
-          });
+          );
         }
       );
     });
@@ -473,36 +461,187 @@ router.post('/manual-entry', (req, res) => {
         return res.status(500).json({ error: 'Server error creating manual entry' });
     }
 });
-// Get entries for a specific user by ID
-router.get('/:id', (req, res) => {
-  const userId = req.params.id;
-  try {
-      const entries = loadEntries();
-      const userEntries = entries.filter(entry => 
-          entry.userId && entry.userId.toString() === userId.toString()
-      );
-      
-      if (userEntries.length === 0) {
-          return res.status(404).json({ 
-              error: 'No entries found for this user',
-              userId: userId
-          });
+
+// Move the /latest-completed route BEFORE any parameterized routes
+router.get('/latest-completed', (req, res) => {
+  console.log('Accessing /latest-completed route');
+  
+  // First verify we have data
+  db.get('SELECT COUNT(*) as count FROM time_entries', [], (err, result) => {
+    if (err) {
+      console.error('Error counting entries:', err);
+      return res.status(500).json({ error: 'Database error' });
+    }
+
+    console.log(`Found ${result.count} time entries`);
+
+    if (result.count === 0) {
+      return res.json({
+        latestEntries: [],
+        mostRecent: null
+      });
+    }
+
+    // Get the latest completed entries
+    const latestEntriesQuery = `
+      SELECT 
+        t.id,
+        t.userId,
+        u.name as userName,
+        t.clockIn,
+        t.clockOut,
+        t.isClockedIn,
+        t.taskId,
+        tasks.name as taskName,
+        t.description,
+        t.approvalStatus,
+        t.createdAt,
+        t.updatedAt,
+        COALESCE(
+          t.duration,
+          ROUND((julianday(COALESCE(t.clockOut, datetime('now'))) - julianday(t.clockIn)) * 24 * 60)
+        ) as duration
+      FROM time_entries t
+      LEFT JOIN users u ON t.userId = u.id
+      LEFT JOIN tasks ON t.taskId = tasks.id
+      WHERE t.clockOut IS NOT NULL
+      ORDER BY t.clockOut DESC
+      LIMIT 3
+    `;
+
+    db.all(latestEntriesQuery, [], (err, latestEntries) => {
+      if (err) {
+        console.error('Error fetching latest entries:', err);
+        return res.status(500).json({ error: 'Failed to fetch latest entries' });
       }
-      
-      return res.json({ entries: userEntries });
-  } catch (error) {
-      console.error(`Error getting entries for user ${userId}:`, error);
-      return res.status(500).json({ error: 'Server error retrieving user entries' });
-  }
+
+      console.log('Latest entries:', latestEntries);
+
+      // Get most recent activity
+      const mostRecentQuery = `
+        SELECT 
+          t.id,
+          t.userId,
+          u.name as userName,
+          t.clockIn,
+          t.clockOut,
+          t.isClockedIn,
+          t.taskId,
+          tasks.name as taskName,
+          t.description,
+          t.approvalStatus,
+          t.createdAt,
+          t.updatedAt,
+          COALESCE(
+            t.duration,
+            ROUND((julianday(COALESCE(t.clockOut, datetime('now'))) - julianday(t.clockIn)) * 24 * 60)
+          ) as duration
+        FROM time_entries t
+        LEFT JOIN users u ON t.userId = u.id
+        LEFT JOIN tasks ON t.taskId = tasks.id
+        ORDER BY t.createdAt DESC
+        LIMIT 1
+      `;
+
+      db.get(mostRecentQuery, [], (err, mostRecent) => {
+        if (err) {
+          console.error('Error fetching most recent activity:', err);
+          return res.status(500).json({ error: 'Failed to fetch most recent activity' });
+        }
+
+        console.log('Most recent activity:', mostRecent);
+
+        return res.json({
+          latestEntries: latestEntries || [],
+          mostRecent: mostRecent || null
+        });
+      });
+    });
+  });
 });
 
-// Add this route to your time.js
-router.get('/entries/recent-processed', (req, res) => {
+// Add a debug route to check database contents
+router.get('/debug', (req, res) => {
+  Promise.all([
+    // Check time_entries
+    new Promise((resolve, reject) => {
+      db.all('SELECT * FROM time_entries', [], (err, rows) => {
+        if (err) reject(err);
+        else resolve({ table: 'time_entries', data: rows });
+      });
+    }),
+    // Check users
+    new Promise((resolve, reject) => {
+      db.all('SELECT * FROM users', [], (err, rows) => {
+        if (err) reject(err);
+        else resolve({ table: 'users', data: rows });
+      });
+    }),
+    // Check tasks
+    new Promise((resolve, reject) => {
+      db.all('SELECT * FROM tasks', [], (err, rows) => {
+        if (err) reject(err);
+        else resolve({ table: 'tasks', data: rows });
+      });
+    })
+  ])
+  .then(results => {
+    res.json({ tables: results });
+  })
+  .catch(error => {
+    console.error('Debug route error:', error);
+    res.status(500).json({ error: 'Failed to fetch debug data' });
+  });
+});
+
+
+
+
+
+////Admin Time Routes might need to be moved to a new file
+router.get('/pending-shifts', (req, res) => {
   const sql = `
     SELECT 
       t.id,
       t.userId,
       u.name as userName,
+      t.clockIn,
+      t.clockOut,
+      t.isClockedIn,
+      COALESCE(t.hours_worked, 
+        ROUND((julianday(t.clockOut) - julianday(t.clockIn)) * 24, 2)
+      ) as hours_worked,
+      t.duration,
+      t.taskId,
+      COALESCE(t.description, '') as description,
+      COALESCE(t.approvalStatus, 'pending') as approvalStatus,
+      t.updatedAt,
+      tasks.name as taskName
+    FROM time_entries t
+    LEFT JOIN users u ON t.userId = u.id
+    LEFT JOIN tasks ON t.taskId = tasks.id
+    WHERE t.clockOut IS NOT NULL 
+    AND t.isClockedIn = 0
+    AND (t.approvalStatus IS NULL OR t.approvalStatus = 'pending')
+    ORDER BY t.clockIn DESC
+  `;
+
+  db.all(sql, [], (err, rows) => {
+    if (err) {
+      console.error('Error fetching pending shifts:', err);
+      return res.status(500).json({ error: 'Server error retrieving pending shifts' });
+    }
+    return res.json({ entries: rows || [] });
+  });
+});
+
+// Admin Recent Processed Entries - Approved or Rejected
+router.get('/recent-processed', (req, res) => {
+  const sql = `
+    SELECT 
+      t.id,
+      t.userId,
+      COALESCE(u.name, 'Unknown Employee') as userName,
       t.clockIn,
       t.clockOut,
       COALESCE(t.isClockedIn, 0) as isClockedIn,
@@ -528,5 +667,52 @@ router.get('/entries/recent-processed', (req, res) => {
     return res.json({ entries: rows });
   });
 });
+
+// Temporary debug route
+router.get('/debug/users', (req, res) => {
+  db.all('SELECT * FROM users', [], (err, users) => {
+    if (err) {
+      console.error('Error fetching users:', err);
+      return res.status(500).json({ error: 'Failed to fetch users' });
+    }
+    return res.json({ users });
+  });
+});
+
+
+
+
+
+
+
+
+// Move your existing routes AFTER the /latest-completed route
+router.get('/:id', (req, res) => {
+  const userId = req.params.id;
+  try {
+      const entries = loadEntries();
+      const userEntries = entries.filter(entry => 
+          entry.userId && entry.userId.toString() === userId.toString()
+      );
+      
+      if (userEntries.length === 0) {
+          return res.status(404).json({ 
+              error: 'No entries found for this user',
+              userId: userId
+          });
+      }
+      
+      return res.json({ entries: userEntries });
+  } catch (error) {
+      console.error(`Error getting entries for user ${userId}:`, error);
+      return res.status(500).json({ error: 'Server error retrieving user entries' });
+  }
+});
+
+
+
+
+
+
 
 module.exports = router;

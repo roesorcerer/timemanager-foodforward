@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   View,
   Text,
@@ -9,62 +9,113 @@ import {
   Modal,
   Pressable
 } from 'react-native';
-
 import PieChart from 'react-native-expo-pie-chart';
-import { BarChart } from 'react-native-gifted-charts';   // <--- NEW IMPORT
+import { BarChart } from 'react-native-gifted-charts';
+import { useTimeManagement } from '../../hooks/useTimeManagement';
+import { Picker } from '@react-native-picker/picker';
 
-
-/* ───── MOCK HELPERS (replace with DB calls later) ───── */
-function getEmployees(): string[] {
-  return ['Sarah Smith', 'John Doe', 'Alice Johnson'];
+interface User {
+  id: string;
+  name: string;
 }
 
 interface Shift {
-  id: string;
-  employee: string;
-  time: string;
-  task: string;
-  approved: boolean;
+  id: number;
+  userId: string;
+  userName: string;
+  clockIn: string;
+  clockOut: string;
+  isClockedIn: number;
+  duration: number;
+  hours_worked: number;
+  taskId: string | null;
   description: string;
+  approvalStatus: string;
+  createdAt: string;
+  updatedAt: string;
 }
 
-function getRecentShifts(): Shift[] {
-  return [
-    { id: '1', employee: 'Sarah Smith', time: '9 AM – 5 PM', task: 'Food Prep', approved: true,  description: 'Helped prep meals for lunchtime rush.' },
-    { id: '2', employee: 'Sarah Smith', time: '10 AM – 2 PM', task: 'Delivery',  approved: true,  description: 'Delivered five large orders across town.' },
-    { id: '3', employee: 'Sarah Smith', time: '8 AM – 12 PM', task: 'Childcare', approved: false, description: 'Assisted with morning childcare activities.' },
-    { id: '4', employee: 'Sarah Smith', time: '1 PM – 5 PM', task: 'WFH',       approved: true,  description: 'Completed scheduling and admin tasks.' },
-    { id: '5', employee: 'Sarah Smith', time: '6 PM – 9 PM', task: 'Other',     approved: true,  description: 'Team meeting and planning session.' }
-  ];
-}
-
-/* ───── PIE & BAR DATA SOURCE ─────
-   Edit the slices (percent & color) here to update both charts.
-   Percent values should sum to ~100.
-*/
 type OverviewSlice = { key: string; percent: number; color: string };
-function getHoursOverviewData(): OverviewSlice[] {
-  return [
-    { key: 'Food Prep',  percent: 25, color: '#4CAF50' },
-    { key: 'Delivery',   percent: 20, color: '#FFC107' },
-    { key: 'Childcare',  percent: 15, color: '#03A9F4' },
-    { key: 'WFH',        percent: 30, color: '#9C27B0' },
-    { key: 'Other',      percent: 10, color: '#FF5722' }
-  ];
-}
 
 /* ───── COMPONENT ───── */
 export default function TimeClockingScreen() {
-  // Dropdown states
-  const employees = getEmployees();
-  const [selectedEmployee, setSelectedEmployee] = React.useState(employees[0]);
+  const { getRecentlyProcessedShifts } = useTimeManagement();
+  const [recentShifts, setRecentShifts] = useState<Shift[]>([]);
+  const [overviewData, setOverviewData] = useState<OverviewSlice[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [selectedUser, setSelectedUser] = useState<string>('all');
+  const [users, setUsers] = useState<User[]>([]);
 
   const timeRanges = ['Week', 'Month', 'Year'];
-  const [selectedTimeRange, setSelectedTimeRange] = React.useState(timeRanges[0]);
+  const [selectedTimeRange, setSelectedTimeRange] = useState(timeRanges[0]);
+  const [modalVisible, setModalVisible] = useState(false);
 
-  // Data
-  const recentShifts = getRecentShifts();
-  const overviewData = React.useMemo(() => getHoursOverviewData(), []);
+  // Fetch shifts and calculate overview data
+  useEffect(() => {
+    const fetchData = async () => {
+      try {
+        setLoading(true);
+        // Fetch recent shifts
+        const shifts = await getRecentlyProcessedShifts();
+        setRecentShifts(shifts);
+
+        // Extract unique users
+        const uniqueUsers = shifts.reduce((acc: User[], shift: Shift) => {
+          if (!acc.find(u => u.id === shift.userId)) {
+            acc.push({ id: shift.userId, name: shift.userName });
+          }
+          return acc;
+        }, []);
+        setUsers(uniqueUsers);
+
+        // Calculate overview data based on selected user
+        const filteredShifts = selectedUser === 'all' 
+          ? shifts 
+          : shifts.filter((shift: Shift) => shift.userId === selectedUser);
+
+        const taskCounts: { [key: string]: number } = {};
+        let totalHours = 0;
+
+        filteredShifts.forEach((shift: Shift) => {
+          if (shift.approvalStatus === 'approved') {
+            const taskName = shift.taskId || 'Other';
+            const hours = shift.duration / 3600; // Convert seconds to hours
+            taskCounts[taskName] = (taskCounts[taskName] || 0) + hours;
+            totalHours += hours;
+          }
+        });
+
+        // Convert to percentages
+        const overview: OverviewSlice[] = Object.entries(taskCounts).map(([task, hours]) => ({
+          key: task,
+          percent: Math.round((hours / totalHours) * 100),
+          color: getColorForTask(task)
+        }));
+
+        setOverviewData(overview);
+      } catch (err) {
+        setError('Failed to fetch shift data');
+        console.error('Error fetching shifts:', err);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchData();
+  }, [selectedUser]);
+
+  // Helper function to get colors for tasks
+  const getColorForTask = (task: string): string => {
+    const colors: { [key: string]: string } = {
+      'Cooking': '#4CAF50',
+      'Dishes': '#FFC107',
+      'Delivery': '#03A9F4',
+      'Cleaning': '#9C27B0',
+      'Other': '#FF5722'
+    };
+    return colors[task] || '#607D8B';
+  };
 
   // Convert for PieChart
   const pieChartData = overviewData.map(slice => ({
@@ -73,47 +124,69 @@ export default function TimeClockingScreen() {
     color: slice.color,
   }));
 
-  // Convert for BarChart (Gifted Charts expects data array with {value, label, frontColor})
+  // Convert for BarChart
   const barChartData = overviewData.map(slice => ({
     value: slice.percent,
     label: slice.key,
     frontColor: slice.color,
   }));
 
-  // Modal
-  const [modalVisible, setModalVisible] = React.useState(false);
   function handleGenerateReport() {
     setModalVisible(false);
+    // TODO: Implement report generation
+  }
+
+  if (error) {
+    return (
+      <View style={styles.container}>
+        <Text style={styles.errorText}>{error}</Text>
+      </View>
+    );
+  }
+
+  if (loading) {
+    return (
+      <View style={styles.container}>
+        <Text>Loading...</Text>
+      </View>
+    );
   }
 
   return (
     <SafeAreaView style={styles.container}>
       <View style={styles.flexColumn}>
-
-        {/* ───── HEADER (using pickers but not importing them) ───── */}
+        {/* Header */}
         <View style={styles.staticHeader}>
           <View style={styles.headerRow}>
             <Text style={styles.headerTitle}>Employee Statistics</Text>
-            {/* Employee picker could be here (import omitted) */}
+            <View style={styles.pickerContainer}>
+              <Picker
+                selectedValue={selectedUser}
+                onValueChange={(value) => setSelectedUser(value)}
+                style={styles.picker}
+              >
+                <Picker.Item label="All Employees" value="all" />
+                {users.map(user => (
+                  <Picker.Item key={user.id} label={user.name} value={user.id} />
+                ))}
+              </Picker>
+            </View>
           </View>
           <Text style={styles.selectedEmployeeText}>
-            Currently Viewing: {selectedEmployee}
+            {selectedUser === 'all' ? 'All Employees Overview' : `${users.find(u => u.id === selectedUser)?.name}'s Overview`}
           </Text>
-          {/* Time‑range picker could be here (import omitted) */}
         </View>
 
-        {/* ───── SCROLL CONTENT ───── */}
+        {/* Scroll Content */}
         <ScrollView style={styles.scrollArea} contentContainerStyle={{ paddingHorizontal: 16 }}>
-          
           {/* Weekly Hours & Pie Chart */}
           <View style={styles.weeklyHoursContainer}>
-            {/* Legend and texts */}
             <View style={styles.weeklyHoursTextContainer}>
               <Text style={styles.weeklyHoursSubText}>
                 {selectedTimeRange} hours overview
               </Text>
               <Text style={styles.weeklyHoursTitle}>
-                {selectedEmployee} Overview
+                Task Distribution
               </Text>
 
               {/* Legend */}
@@ -130,7 +203,16 @@ export default function TimeClockingScreen() {
             {/* Pie Chart */}
             <View style={styles.weeklyHoursChartContainer}>
               {pieChartData.length ? (
-                <PieChart data={pieChartData} length={160} />
+                <PieChart 
+                  data={pieChartData} 
+                  length={160}
+                  rotation={0}
+                  zeroTotalCircleColor="#E0E0E0"
+                  containerProps={{}}
+                  svgProps={{}}
+                  gProps={{}}
+                  circleProps={{}}
+                />
               ) : (
                 <Text style={styles.chartPlaceholder}>No data</Text>
               )}
@@ -150,9 +232,7 @@ export default function TimeClockingScreen() {
                   initialSpacing={12}
                   yAxisThickness={0}
                   xAxisThickness={0}
-
-                  // Make bar chart fill ~90% of container width, centered horizontally
-                  style={{ width: '90%', alignSelf: 'center' }}
+                  width={300}
                 />
               ) : (
                 <Text style={styles.chartPlaceholder}>No data</Text>
@@ -160,30 +240,39 @@ export default function TimeClockingScreen() {
             </View>
           </View>
 
-
           {/* Recent Shifts */}
           <Text style={styles.sectionHeader}>Recent Shifts</Text>
-          {recentShifts.map(shift => (
-            <View key={shift.id} style={styles.shiftCard}>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.shiftEmployee}>{shift.employee}</Text>
-                <Text style={styles.shiftDetails}>{shift.time}</Text>
-                <Text style={styles.shiftDetails}>Task: {shift.task}</Text>
-                <Text style={styles.shiftDescription}>{shift.description}</Text>
+          {recentShifts
+            .filter(shift => selectedUser === 'all' || shift.userId === selectedUser)
+            .map(shift => (
+              <View key={shift.id} style={styles.shiftCard}>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.shiftEmployee}>{shift.userName}</Text>
+                  <Text style={styles.shiftDetails}>
+                    {new Date(shift.clockIn).toLocaleTimeString([], {
+                      hour: '2-digit',
+                      minute: '2-digit'
+                    })} - {new Date(shift.clockOut).toLocaleTimeString([], {
+                      hour: '2-digit',
+                      minute: '2-digit'
+                    })}
+                  </Text>
+                  <Text style={styles.shiftDetails}>Task: {shift.taskId || 'Other'}</Text>
+                  <Text style={styles.shiftDescription}>{shift.description}</Text>
+                </View>
+                <Text
+                  style={[
+                    styles.approvedBadge,
+                    { backgroundColor: shift.approvalStatus === 'approved' ? '#4CAF50' : '#F44336' }
+                  ]}
+                >
+                  {shift.approvalStatus}
+                </Text>
               </View>
-              <Text
-                style={[
-                  styles.approvedBadge,
-                  { backgroundColor: shift.approved ? '#4CAF50' : '#F44336' }
-                ]}
-              >
-                {shift.approved ? 'Approved' : 'Pending'}
-              </Text>
-            </View>
-          ))}
+            ))}
         </ScrollView>
 
-        {/* ───── Generate Reports Bar ───── */}
+        {/* Generate Reports Bar */}
         <TouchableOpacity
           style={styles.generateReportsContainer}
           onPress={() => setModalVisible(true)}
@@ -193,7 +282,7 @@ export default function TimeClockingScreen() {
         </TouchableOpacity>
       </View>
 
-      {/* ───── Modal ───── */}
+      {/* Modal */}
       <Modal
         animationType="slide"
         transparent
@@ -203,9 +292,6 @@ export default function TimeClockingScreen() {
         <View style={styles.modalOverlay}>
           <View style={styles.modalContent}>
             <Text style={styles.modalTitle}>Generate Report</Text>
-
-            {/* Employee & Time Range pickers go here (imports omitted) */}
-
             <Pressable style={styles.primaryButton} onPress={handleGenerateReport}>
               <Text style={styles.primaryButtonText}>Generate Report</Text>
             </Pressable>
@@ -225,56 +311,239 @@ const GENERATE_COLOR  = '#FFF4CC';
 
 const styles = StyleSheet.create({
   // Layout
-  container: { flex: 1, backgroundColor: '#f5f5f5' },
+  container: { 
+    flex: 1, 
+    backgroundColor: '#eef3f9',
+    paddingHorizontal: 16,
+    paddingTop: 24,
+  },
   flexColumn: { flex: 1 },
+  errorText: { 
+    color: 'red', 
+    textAlign: 'center', 
+    marginTop: 20, 
+    fontSize: 16 
+  },
 
   // Header
-  staticHeader: { paddingTop: 12, paddingHorizontal: 16 },
-  headerRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 },
-  headerTitle: { fontSize: 20, fontWeight: 'bold' },
-  selectedEmployeeText: { fontSize: 16, marginBottom: 16 },
+  staticHeader: { 
+    marginBottom: 24 
+  },
+  headerRow: { 
+    flexDirection: 'row', 
+    justifyContent: 'space-between', 
+    alignItems: 'center',
+    marginBottom: 8
+  },
+  headerTitle: { 
+    fontSize: 24, 
+    fontWeight: '600', 
+    color: '#1f2937' 
+  },
+  selectedEmployeeText: { 
+    fontSize: 14, 
+    color: '#6b7280' 
+  },
+  pickerContainer: {
+    backgroundColor: 'white',
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: '#e5e7eb',
+    width: 200,
+  },
+  picker: {
+    height: 40,
+    width: '100%',
+  },
 
   // Scroll Area
   scrollArea: { flex: 1 },
 
   // Weekly Hours & Pie
-  weeklyHoursContainer: { flexDirection: 'row', backgroundColor: '#E8F4F8', borderRadius: 8, padding: 16, marginBottom: 16 },
+  weeklyHoursContainer: { 
+    backgroundColor: '#fff',
+    borderRadius: 12,
+    padding: 16,
+    marginBottom: 20,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+    elevation: 2,
+  },
   weeklyHoursTextContainer: { flex: 1, marginRight: 8 },
-  weeklyHoursTitle: { fontSize: 18, fontWeight: 'bold', marginVertical: 4 },
-  weeklyHoursSubText: { fontSize: 14 },
+  weeklyHoursTitle: { 
+    fontSize: 18, 
+    fontWeight: '600', 
+    color: '#1f2937',
+    marginBottom: 4 
+  },
+  weeklyHoursSubText: { 
+    fontSize: 13, 
+    color: '#6b7280',
+    marginBottom: 12 
+  },
   weeklyHoursChartContainer: { alignItems: 'center', justifyContent: 'center' },
 
   // Legend
-  legendItem:  { flexDirection: 'row', alignItems: 'center', marginTop: 4 },
-  legendColor: { width: 12, height: 12, borderRadius: 2, marginRight: 6 },
-  legendText:  { fontSize: 13 },
+  legendItem: { 
+    flexDirection: 'row', 
+    alignItems: 'center', 
+    marginTop: 4 
+  },
+  legendColor: { 
+    width: 12, 
+    height: 12, 
+    borderRadius: 2, 
+    marginRight: 6 
+  },
+  legendText: { 
+    fontSize: 13,
+    color: '#6b7280'
+  },
 
   // Task Breakdown & Bar
-  taskBreakdownContainer: { backgroundColor: '#FFFFFF', borderRadius: 8, padding: 16, marginBottom: 16 },
-  taskBreakdownTitle: { fontSize: 18, fontWeight: 'bold', marginBottom: 8 },
-  taskBreakdownChartContainer: { alignItems: 'center', justifyContent: 'center', height: 200 },
+  taskBreakdownContainer: { 
+    backgroundColor: '#fff',
+    borderRadius: 12,
+    padding: 16,
+    marginBottom: 20,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+    elevation: 2,
+  },
+  taskBreakdownTitle: { 
+    fontSize: 18, 
+    fontWeight: '600', 
+    color: '#1f2937',
+    marginBottom: 12 
+  },
+  taskBreakdownChartContainer: { 
+    alignItems: 'center', 
+    justifyContent: 'center', 
+    height: 200 
+  },
 
   // Placeholders
-  chartPlaceholder: { fontSize: 14, fontStyle: 'italic', color: '#888' },
+  chartPlaceholder: { 
+    fontSize: 14, 
+    fontStyle: 'italic', 
+    color: '#6b7280' 
+  },
 
   // Recent Shifts
-  sectionHeader: { fontSize: 18, fontWeight: 'bold', marginBottom: 8 },
-  shiftCard: { flexDirection: 'row', alignItems: 'center', backgroundColor: SHIFT_CARD_COLOR, borderRadius: 8, padding: 12, marginBottom: 8 },
-  shiftEmployee: { fontSize: 16, fontWeight: '600' },
-  shiftDetails: { fontSize: 14 },
-  shiftDescription: { fontSize: 12, color: '#666', marginTop: 2 },
-  approvedBadge: { color: '#fff', fontSize: 12, fontWeight: '700', paddingHorizontal: 8, paddingVertical: 4, borderRadius: 4, alignSelf: 'flex-start', marginLeft: 8 },
+  sectionHeader: { 
+    fontSize: 18, 
+    fontWeight: '600', 
+    color: '#1f2937',
+    marginBottom: 12 
+  },
+  shiftCard: { 
+    backgroundColor: '#fff',
+    borderRadius: 12,
+    padding: 12,
+    marginBottom: 8,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.1,
+    shadowRadius: 2,
+    elevation: 1,
+  },
+  shiftEmployee: { 
+    fontSize: 16, 
+    fontWeight: '600',
+    color: '#1f2937',
+    marginBottom: 4
+  },
+  shiftDetails: { 
+    fontSize: 12,
+    color: '#6b7280',
+    marginBottom: 2
+  },
+  shiftDescription: { 
+    fontSize: 12, 
+    color: '#6b7280', 
+    marginTop: 4 
+  },
+  approvedBadge: { 
+    color: '#fff', 
+    fontSize: 12, 
+    fontWeight: '600', 
+    paddingHorizontal: 8, 
+    paddingVertical: 4, 
+    borderRadius: 4, 
+    alignSelf: 'flex-start', 
+    marginLeft: 8 
+  },
 
   // Generate Reports
-  generateReportsContainer: { backgroundColor: GENERATE_COLOR, padding: 16 },
-  generateReportsText: { textAlign: 'center', fontSize: 16, fontWeight: 'bold' },
+  generateReportsContainer: { 
+    backgroundColor: '#fff4cc',
+    padding: 16,
+    borderRadius: 12,
+    marginTop: 20,
+    marginBottom: 20,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+    elevation: 2,
+  },
+  generateReportsText: { 
+    textAlign: 'center', 
+    fontSize: 16, 
+    fontWeight: '600',
+    color: '#1f2937'
+  },
 
   // Modal
-  modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.4)', justifyContent: 'center', alignItems: 'center' },
-  modalContent: { width: '85%', backgroundColor: '#fff', borderRadius: 12, padding: 20 },
-  modalTitle: { fontSize: 20, fontWeight: 'bold', marginBottom: 12, textAlign: 'center' },
-  primaryButton: { marginTop: 16, backgroundColor: '#2196F3', borderRadius: 6, paddingVertical: 12 },
-  primaryButtonText: { color: '#fff', textAlign: 'center', fontWeight: '600' },
-  closeButton: { marginTop: 8, borderRadius: 6, paddingVertical: 10, borderWidth: 1, borderColor: '#888' },
-  closeButtonText: { textAlign: 'center', fontWeight: '600', color: '#333' }
+  modalOverlay: { 
+    flex: 1, 
+    backgroundColor: 'rgba(0,0,0,0.4)', 
+    justifyContent: 'center', 
+    alignItems: 'center' 
+  },
+  modalContent: { 
+    width: '85%', 
+    backgroundColor: '#fff', 
+    borderRadius: 12, 
+    padding: 20,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+    elevation: 2,
+  },
+  modalTitle: { 
+    fontSize: 20, 
+    fontWeight: '600', 
+    color: '#1f2937',
+    marginBottom: 12, 
+    textAlign: 'center' 
+  },
+  primaryButton: { 
+    marginTop: 16, 
+    backgroundColor: '#2196F3', 
+    borderRadius: 6, 
+    paddingVertical: 12 
+  },
+  primaryButtonText: { 
+    color: '#fff', 
+    textAlign: 'center', 
+    fontWeight: '600' 
+  },
+  closeButton: { 
+    marginTop: 8, 
+    borderRadius: 6, 
+    paddingVertical: 10, 
+    borderWidth: 1, 
+    borderColor: '#e5e7eb' 
+  },
+  closeButtonText: { 
+    textAlign: 'center', 
+    fontWeight: '600', 
+    color: '#1f2937' 
+  }
 });

@@ -114,7 +114,7 @@ router.get('/verify/:id', (req, res) => {
 });
 
 // POST /users/verify-email - Check if a user's email is allowed to access the application
-router.post('/verify-email', (req, res) => {
+router.post('/verify-email', async (req, res) => {
   const { email } = req.body;
   if (!email) {
     return res.status(400).json({ error: 'Email is required' });
@@ -122,7 +122,7 @@ router.post('/verify-email', (req, res) => {
 
   console.log('Verifying email:', email);
   
-  const sql = 'SELECT * FROM users WHERE email = ?';
+  const sql = 'SELECT * FROM users WHERE email = ? COLLATE NOCASE'; // Case-insensitive comparison
   
   db.get(sql, [email], (err, row) => {
     if (err) {
@@ -149,7 +149,8 @@ router.post('/verify-email', (req, res) => {
         id: row.id,
         name: row.name,
         email: row.email,
-        role: row.role
+        role: row.role,
+        profilePic: row.profilePic
       }
     });
   });

@@ -1,6 +1,9 @@
 import * as Notifications from 'expo-notifications';
 import { Platform } from 'react-native';
-import { NotificationTriggerInput } from 'expo-notifications';
+import { 
+  NotificationTriggerInput, 
+  DateTriggerInput 
+} from 'expo-notifications';
 
 // Check if we're on web platform
 const isWeb = Platform.OS === 'web';
@@ -83,14 +86,20 @@ export const scheduleNotification = async (
   trigger: Date
 ) => {
   try {
+    if (isWeb) {
+      await sendWebNotification(title, body);
+      return true;
+    }
+
     await Notifications.scheduleNotificationAsync({
       content: {
         title,
         body,
       },
       trigger: {
-        date: trigger, // This is the correct way to specify a date trigger
-      },
+        date: trigger,
+        type: 'date'  // Add this to specify it's a date trigger
+      } as DateTriggerInput,
     });
     return true;
   } catch (error) {
@@ -109,9 +118,17 @@ export async function sendImmediateNotificationAsync(
   title: string,
   body: string,
 ): Promise<string> {
-  // Using `trigger: null` fires instantly on both iOS & Android.
+  if (isWeb) {
+    await sendWebNotification(title, body);
+    return 'web-notification';
+  }
+
   return await Notifications.scheduleNotificationAsync({
-    content: { title, body, sound: true },
+    content: { 
+      title, 
+      body, 
+      sound: true 
+    },
     trigger: null,
   });
 }
@@ -126,7 +143,7 @@ export async function sendShiftNotification(userId: string, title: string, body:
         body,
         data: { userId },
       },
-      trigger: null,
+      trigger: null, // For immediate notifications
     });
   }
 }

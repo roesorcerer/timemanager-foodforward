@@ -125,12 +125,22 @@ const AdminHeaderView = ({ onClose }: { onClose: () => void }) => {
 
   return (
     <>
-      <TouchableOpacity onPress={() => { router.push('/(admin)/manager'); onClose(); }}>
+          <TouchableOpacity onPress={() => { router.push('/(admin)/manager'); onClose(); }}>
+        <Text style={{ fontSize: 16, color: '#1f2937', paddingVertical: 8 }}>
+          Home Screen
+        </Text>
+      </TouchableOpacity>
+      <TouchableOpacity onPress={() => { router.push('/(admin)/pending'); onClose(); }}>
+        <Text style={{ fontSize: 16, color: '#1f2937', paddingVertical: 8 }}>
+          Approve Shifts
+        </Text>
+      </TouchableOpacity>
+      <TouchableOpacity onPress={() => { router.push('/(admin)/listemployee'); onClose(); }}>
         <Text style={{ fontSize: 16, color: '#1f2937', paddingVertical: 8 }}>
           Manage Employees
         </Text>
       </TouchableOpacity>
-      <TouchableOpacity onPress={() => { router.push('/(admin)/pending'); onClose(); }}>
+      <TouchableOpacity onPress={() => { router.push('/(admin)/dashboard'); onClose(); }}> 
         <Text style={{ fontSize: 16, color: '#1f2937', paddingVertical: 8 }}>
           Admin Reports
         </Text>
@@ -149,11 +159,12 @@ const EmployeeHeaderView = ({ onClose }: { onClose: () => void }) => {
           Home
         </Text>
       </TouchableOpacity>
-      <TouchableOpacity onPress={() => { router.push('/(admin)/tasks'); onClose(); }}>
+      <TouchableOpacity onPress={() => { router.push('/(tabs)/userReports'); onClose(); }}>
         <Text style={{ fontSize: 16, color: '#1f2937', paddingVertical: 8 }}>
-          My Tasks
+          My Reports
         </Text>
       </TouchableOpacity>
+
     </>
   );
 };

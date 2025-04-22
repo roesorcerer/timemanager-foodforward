@@ -1,34 +1,22 @@
 // screens/TaskManagerScreen.tsx
-import {View, Text, StyleSheet, TouchableOpacity, Image, SafeAreaView, ScrollView, Pressable} from 'react-native';
+import {View, Text, StyleSheet, TouchableOpacity, Image, SafeAreaView, ScrollView, Pressable, ActivityIndicator} from 'react-native';
 import React, { useState, useEffect } from 'react';
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { FontAwesome5 } from '@expo/vector-icons';
-import { Colors, GlobalStyles, Fonts } from '../../constants/Theme';
-import Button from '../../components/Button';
-import MapButton from '../../components/MapButton';
 import EditTaskModal from '../manager/EditTaskModal';
 import AddTaskModal from '../manager/AddTaskModal';
 import RemoveTaskModal from '../manager/RemoveTaskModal';
-
-import mockData from '../../json(manager)/data.json';
-
-// Key which is used to access AsyncStorage
-const tasks_async = 'tasks_data';
-
-// Task object structure
-// Task is found in data.json (placeholder, will be replaced by actual database)
-interface Task {
-  id: number;
-  name: string;
-  description: string;
-}
+import { useTaskList, useCreateTask, useUpdateTask, useDeleteTask } from '../../hooks/useTasks';
+import { Tasks } from '../../models/Tasks';
 
 const TaskManagerScreen = () => {
-  // Keeps tracks all tasks
-  const [taskList, setTasks] = useState<Task[]>([]);
+  // Fetch tasks from database
+  const { tasks, loading: tasksLoading, error: tasksError, refreshTasks } = useTaskList();
+  const { createTask, loading: creatingTask, error: createError } = useCreateTask();
+  const { updateTask, loading: updatingTask, error: updateError } = useUpdateTask();
+  const { deleteTask, loading: deletingTask, error: deleteError } = useDeleteTask();
 
   // Keeps track of which task is currently selected for editing
-  const [selectedTask, setSelectedTask] = useState<Task | null>(null);
+  const [selectedTask, setSelectedTask] = useState<Tasks | null>(null);
 
   // Controls EditTaskModal visibility
   const [isEditModalVisible, setEditModalVisible] = useState(false);
@@ -40,7 +28,7 @@ const TaskManagerScreen = () => {
   const [isRemoveModalVisible, setRemoveModalVisible] = useState(false);
 
   // Opens the edit modal with the selected task
-  const openEditModal = (task: Task) => {
+  const openEditModal = (task: Tasks) => {
     setSelectedTask(task);
     setEditModalVisible(true);
   };
@@ -55,180 +43,108 @@ const TaskManagerScreen = () => {
     setRemoveModalVisible(true);
   };
 
-  
-
-  // Saves a new task to AsyncStorage and updates the UI
-  const handleSaveNewTask = async (newTask: { name: string; description: string }) => {
+  // Saves a new task to database and updates the UI
+  const handleSaveNewTask = async (newTask: { id: string | number; name: string; description?: string }) => {
     if (!newTask.name.trim()) return; // If Task Name is empty, don't save
 
-    const newId = taskList.length > 0 ? Math.max(...taskList.map(t => t.id)) + 1 : 1; // Generate id
-
-    // New Task Object
-    const taskToAdd: Task = {
-      id: newId,
+    const taskToAdd = {
+      id: Date.now().toString(), // Generate a unique ID
       name: newTask.name.trim(),
-      description: newTask.description.trim(),
+      description: newTask.description?.trim() || '',
     };
 
-    // New Updated list created
-    const updatedList = [...taskList, taskToAdd];
-
-    // New list is updated 
-    setTasks(updatedList);
-    
-    // Save updated list
-    try {
-      await AsyncStorage.setItem(tasks_async, JSON.stringify({ tasks: updatedList }));
-    } catch (error) {
-      console.error('Failed to save new task to AsyncStorage:', error);
+    const createdTask = await createTask(taskToAdd);
+    if (createdTask) {
+      refreshTasks(); // Refresh the task list
+      setAddModalVisible(false);
     }
-
-    setAddModalVisible(false);
   };
 
   // Saves changes made to an existing task
-  const handleSaveEditedTask = async (updatedTask: Task) => {
-    const updatedList = taskList.map((task) =>
-      task.id === updatedTask.id ? updatedTask : task
+  const handleSaveEditedTask = async (updatedTask: Tasks) => {
+    const success = await updateTask(updatedTask.id.toString(), {
+      name: updatedTask.name,
+      description: updatedTask.description || '',
+    });
+
+    if (success) {
+      refreshTasks(); // Refresh the task list
+      setEditModalVisible(false);
+    }
+  };
+
+  const handleSaveRemovedTask = async (taskId: string | number) => {
+    const success = await deleteTask(taskId.toString());
+    if (success) {
+      refreshTasks(); // Refresh the task list
+      setRemoveModalVisible(false);
+    }
+  };
+
+  if (tasksLoading) {
+    return (
+      <View style={styles.loadingContainer}>
+        <ActivityIndicator size="large" color="#000" />
+      </View>
     );
-    setTasks(updatedList);
+  }
 
-    try {
-      await AsyncStorage.setItem(tasks_async, JSON.stringify({ tasks: updatedList }));
-    } catch (error) {
-      console.error('Failed to update AsyncStorage:', error);
-    }
-
-    setEditModalVisible(false);
-  };
-
-
-  const handleSaveRemovedTask = async (taskId: number) => {
-    try {
-      // Load current tasks from AsyncStorage
-      const stored = await AsyncStorage.getItem(tasks_async);
-      let currentTasks: Task[] = [];
-  
-      if (stored) {
-        const parsed = JSON.parse(stored);
-        currentTasks = parsed.tasks || [];
-      }
-  
-      // Remove the task
-      const updatedTasks = currentTasks.filter(task => task.id !== taskId);
-  
-      // Update state and AsyncStorage
-      setTasks(updatedTasks);
-      await AsyncStorage.setItem(tasks_async, JSON.stringify({ tasks: updatedTasks }));
-    } catch (error) {
-      console.error('Failed to delete task from AsyncStorage:', error);
-    }
-
-    setRemoveModalVisible(false);
-  };
-
-  // Loads initial task data into the app when it starts
-  useEffect(() => {
-    const initializeData = async () => {
-      try {
-        // Load mock data every time app starts (for testing)
-        await AsyncStorage.setItem(tasks_async, JSON.stringify(mockData));
-
-        const tasksData = await AsyncStorage.getItem(tasks_async);
-        if (tasksData) {
-          const parsedData = JSON.parse(tasksData);
-          setTasks(parsedData.tasks);
-        }
-      } catch (error) {
-        console.error('Cannot initialize data:', error);
-      }
-    };
-
-    initializeData();
-  }, []);
+  if (tasksError) {
+    return (
+      <View style={styles.errorContainer}>
+        <Text style={styles.errorText}>{tasksError}</Text>
+      </View>
+    );
+  }
 
   return (
-    <View className='flex-1 bg-[#eef3f9] px-4 py-6'>
+    <View style={styles.container}>
       <ScrollView>
         {/* Header */}
-        <View className="mb-6">
-          <Text className='text-2xl font-semibold text-gray-800 text-center'>
-            Task Manager
-          </Text>
+        <View style={styles.headerContainer}>
+          <Text style={styles.header}>Task Manager</Text>
+          <TouchableOpacity
+            style={styles.addButton}
+            onPress={handleAddTask}
+          >
+            <FontAwesome5 name="plus" size={16} color="#fff" />
+            <Text style={styles.addButtonText}>Add Task</Text>
+          </TouchableOpacity>
         </View>
 
         {/* Task List */}
-        <View className='bg-white rounded-lg px-5 py-5 mb-6 shadow-md'>
-          <Text className='text-lg font-medium text-gray-800 mb-3'>Task List</Text>
+        <View style={styles.cardContainer}>
+          <Text style={styles.cardTitle}>Current Tasks</Text>
 
-          <View className="mt-[10px]">
-            {taskList.map((task) => (
-              <View
-                key={task.id}
-                className="my-2 px-4 py-3 rounded-[25px] border-2 border-[#f4eef9] bg-[#f9f4ee] shadow-md flex-row justify-between items-center"
-              >
-                {/* Task Info */}
-                <View className="flex-1 pr-4">
-                  <Text className="text-lg font-semibold text-gray-800">{task.name}</Text>
-                  <Text className="text-sm text-gray-600">{task.description}</Text>
+          {tasks.map((task) => (
+            <View key={task.id} style={styles.card}>
+              <View style={styles.topRow}>
+                <View style={styles.taskRow}>
+                  <FontAwesome5 name='tasks' size={30} color='#515151' />
+                  <Text style={styles.taskName}>{task.name}</Text>
                 </View>
-
-                {/* Edit Task Button */}
-                <MapButton
-                  onPress={() => openEditModal(task)}
-                  title="Edit"
-                  color={Colors.light.buttonPrimary}
-                />
+                <View style={styles.buttonRow}>
+                  <TouchableOpacity
+                    style={styles.editButton}
+                    onPress={() => openEditModal(task)}>
+                    <Text style={styles.buttonText}>Edit</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    style={styles.deleteButton}
+                    onPress={() => handleRemoveTask()}>
+                    <Text style={styles.buttonText}>Delete</Text>
+                  </TouchableOpacity>
+                </View>
               </View>
-            ))}
-          </View>
-        </View>
 
-        {/* Bottom Action Buttons For Removing/Adding Tasks */}
-        <View className="flex-row space-x-3 mb-6">
-          {/* Placeholder Remove Task Box */}
-          <View className="flex-1 bg-white rounded-lg px-3 py-4 shadow-md">
-            <FontAwesome5
-              name="minus-square"
-              size={18}
-              color="#4b5563"
-              style={{ marginBottom: 6 }}
-            />
-            <Text className="font-bold text-gray-800 mb-1" numberOfLines={1}>
-              Remove Task
-            </Text>
-            <Text className='text-xs text-gray-600 mb-2' numberOfLines={2}>
-              Remove a task for employees
-            </Text>
-            <Button
-              onPress={handleRemoveTask}
-              title='Remove'
-              color={Colors.light.buttonPrimary}
-              width="100%"
-            />
-          </View>
-
-          {/* Add Task Button */}
-          <View className="flex-1 bg-white rounded-lg px-3 py-4 shadow-md">
-            <FontAwesome5
-              name="plus-square"
-              size={18}
-              color="#4b5563"
-              style={{ marginBottom: 6 }}
-            />
-            <Text className="font-bold text-gray-800 mb-1" numberOfLines={1}>
-              Add Task
-            </Text>
-            <Text className='text-xs text-gray-600 mb-2' numberOfLines={2}>
-              Add a new task for employees
-            </Text>
-            <Button
-              onPress={handleAddTask}
-              title='Add'
-              color={Colors.light.buttonSecondary}
-              width="100%"
-            />
-          </View>
+              <View style={styles.detailGrid}>
+                <View style={styles.detailItem}>
+                  <FontAwesome5 name='clipboard' size={20} color='#030303' />
+                  <Text style={styles.detailText}>{task.description}</Text>
+                </View>
+              </View>
+            </View>
+          ))}
         </View>
       </ScrollView>
 
@@ -251,16 +167,144 @@ const TaskManagerScreen = () => {
 
       <RemoveTaskModal
         visible={isRemoveModalVisible}
-        tasks={taskList}
+        tasks={tasks}
         onClose={() => setRemoveModalVisible(false)}
-        onConfirm = {handleSaveRemovedTask}
+        onConfirm={handleSaveRemovedTask}
       />
-
-      
     </View>
-
-    
   );
 };
+
+const styles = StyleSheet.create({
+  container: { 
+    flex: 1, 
+    backgroundColor: '#eef3f9', 
+    paddingHorizontal: 16, 
+    paddingVertical: 24 
+  },
+  loadingContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  errorContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 20,
+  },
+  errorText: {
+    color: '#ef4444',
+    fontSize: 16,
+    textAlign: 'center',
+  },
+  headerContainer: { 
+    marginBottom: 24,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center'
+  },
+  header: { 
+    fontSize: 24, 
+    fontWeight: '600', 
+    color: '#1f2937' 
+  },
+  addButton: {
+    backgroundColor: '#4CAF50',
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    borderRadius: 20,
+    gap: 8
+  },
+  addButtonText: {
+    color: '#fff',
+    fontWeight: '600',
+    fontSize: 14
+  },
+  cardContainer: { 
+    backgroundColor: '#fff', 
+    borderRadius: 12, 
+    padding: 20, 
+    marginBottom: 16, 
+    shadowColor: '#000', 
+    shadowOpacity: 0.05, 
+    shadowOffset: { width: 0, height: 2 }, 
+    shadowRadius: 6, 
+    elevation: 2 
+  },
+  cardTitle: { 
+    fontSize: 18, 
+    fontWeight: '600', 
+    color: '#1f2937', 
+    marginBottom: 12 
+  },
+  card: { 
+    backgroundColor: '#f9f4ee', 
+    borderRadius: 12, 
+    borderColor: '#e2e8f0', 
+    borderWidth: 1, 
+    padding: 16, 
+    marginBottom: 12, 
+    shadowColor: '#000', 
+    shadowOpacity: 0.05, 
+    shadowOffset: { width: 0, height: 2 }, 
+    shadowRadius: 4 
+  },
+  topRow: { 
+    flexDirection: 'row', 
+    justifyContent: 'space-between', 
+    alignItems: 'center', 
+    marginBottom: 12 
+  },
+  taskRow: { 
+    flexDirection: 'row', 
+    alignItems: 'center' 
+  },
+  taskName: { 
+    fontSize: 16, 
+    fontWeight: '600', 
+    color: '#333', 
+    marginLeft: 8 
+  },
+  buttonRow: { 
+    flexDirection: 'row' 
+  },
+  editButton: { 
+    backgroundColor: '#cde4b3', 
+    borderRadius: 20, 
+    paddingHorizontal: 12, 
+    paddingVertical: 6, 
+    marginRight: 8 
+  },
+  deleteButton: { 
+    backgroundColor: '#f4a3a3', 
+    borderRadius: 20, 
+    paddingHorizontal: 12, 
+    paddingVertical: 6 
+  },
+  buttonText: { 
+    fontSize: 14, 
+    fontWeight: '600', 
+    color: '#000' 
+  },
+  detailGrid: { 
+    flexDirection: 'row', 
+    flexWrap: 'wrap', 
+    justifyContent: 'space-between' 
+  },
+  detailItem: { 
+    width: '100%', 
+    flexDirection: 'row', 
+    alignItems: 'center', 
+    marginBottom: 8 
+  },
+  detailText: { 
+    marginLeft: 8, 
+    fontSize: 13, 
+    color: '#030303' 
+  },
+});
 
 export default TaskManagerScreen;

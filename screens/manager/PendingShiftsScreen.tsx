@@ -54,12 +54,23 @@ const PendingShiftsScreen = () => {
 
   const loadAllData = useCallback(async () => {
     try {
+      console.log('Loading all shift data...');
       const [pending, recent] = await Promise.all([
-        getPendingShifts(),
-        getRecentlyProcessedShifts()
+        getPendingShifts().catch(error => {
+          console.error('Error fetching pending shifts:', error);
+          return [];
+        }),
+        getRecentlyProcessedShifts().catch(error => {
+          console.error('Error fetching recent shifts:', error);
+          return [];
+        })
       ]);
-      setPendingShifts(pending || []);
-      setRecentShifts(recent || []);
+      
+      console.log('Pending shifts loaded:', pending);
+      console.log('Recent shifts loaded:', recent);
+      
+      setPendingShifts(Array.isArray(pending) ? pending : []);
+      setRecentShifts(Array.isArray(recent) ? recent : []);
     } catch (error) {
       console.error('Error loading shifts:', error);
     }
@@ -69,6 +80,11 @@ const PendingShiftsScreen = () => {
   useEffect(() => {
     loadAllData();
   }, [loadAllData]);
+
+  // Add useEffect to monitor state changes
+  useEffect(() => {
+    console.log('Current pending shifts:', pendingShifts);
+  }, [pendingShifts]);
 
   // Handle refresh
   const onRefresh = useCallback(async () => {
@@ -88,7 +104,7 @@ const PendingShiftsScreen = () => {
       const success = await approveShift(
         selectedShift.id.toString(),
         selectedShift.userId,
-        selectedShift.userName || ''
+        selectedShift.userName as string
       );
 
       if (success) {
@@ -109,7 +125,7 @@ const PendingShiftsScreen = () => {
       const success = await rejectShift(
         selectedShift.id.toString(),
         selectedShift.userId,
-        selectedShift.userName || '',
+        selectedShift.userName as string,
         reason
       );
 
@@ -196,7 +212,7 @@ const PendingShiftsScreen = () => {
                   <View style={styles.detailItem}>
                     <FontAwesome5 name='calendar' size={20} color='#030303' />
                     <Text style={styles.detailText}>
-                      {new Date(shift.clockOut).toLocaleDateString('en-US', {
+                      {new Date(shift.clockOut as string).toLocaleDateString('en-US', {
                         month: 'long',
                         day: 'numeric',
                         year: 'numeric'
@@ -209,7 +225,7 @@ const PendingShiftsScreen = () => {
                       {new Date(shift.clockIn).toLocaleTimeString([], {
                         hour: '2-digit',
                         minute: '2-digit'
-                      })} - {new Date(shift.clockOut).toLocaleTimeString([], {
+                      })} - {new Date(shift.clockOut as string).toLocaleTimeString([], {
                         hour: '2-digit',
                         minute: '2-digit'
                       })}
@@ -217,7 +233,9 @@ const PendingShiftsScreen = () => {
                   </View>
                   <View style={styles.detailItem}>
                     <FontAwesome5 name='tasks' size={20} color='#030303' />
-                    <Text style={styles.detailText}>Task: {shift.taskId || '—'}</Text>
+                    <Text style={styles.detailText}>
+                      Task: {shift.taskName || shift.taskId || '—'}
+                    </Text>
                   </View>
                   <View style={styles.detailItem}>
                     <FontAwesome5 name='info-circle' size={20} color='#030303' />
@@ -254,7 +272,7 @@ const PendingShiftsScreen = () => {
                 <View style={styles.detailItem}>
                   <FontAwesome5 name='calendar' size={20} color='#030303' />
                   <Text style={styles.detailText}>
-                    {new Date(shift.clockOut).toLocaleDateString()}
+                    {new Date(shift.clockOut as string).toLocaleDateString()}
                   </Text>
                 </View>
                 <View style={styles.detailItem}>
@@ -263,7 +281,7 @@ const PendingShiftsScreen = () => {
                     {new Date(shift.clockIn).toLocaleTimeString([], {
                       hour: '2-digit',
                       minute: '2-digit'
-                    })} - {new Date(shift.clockOut).toLocaleTimeString([], {
+                    })} - {new Date(shift.clockOut as string).toLocaleTimeString([], {
                       hour: '2-digit',
                       minute: '2-digit'
                     })}
@@ -280,17 +298,17 @@ const PendingShiftsScreen = () => {
           <ApproveShiftModal
             visible={isAcceptModalVisible}
             onClose={handleCloseAcceptModal}
-            employeeName={selectedShift.userName}
+            employeeName={selectedShift.userName as string}
             shiftDetails={{
               clockInTime: new Date(selectedShift.clockIn).toLocaleTimeString([], {
                 hour: '2-digit',
                 minute: '2-digit'
               }),
-              clockOutTime: new Date(selectedShift.clockOut).toLocaleTimeString([], {
+              clockOutTime: new Date(selectedShift.clockOut as string).toLocaleTimeString([], {
                 hour: '2-digit',
                 minute: '2-digit'
               }),
-              clockOutDate: new Date(selectedShift.clockOut).toLocaleDateString('en-US', {
+              clockOutDate: new Date(selectedShift.clockOut as string).toLocaleDateString('en-US', {
                 month: 'long',
                 day: 'numeric',
                 year: 'numeric'
@@ -304,17 +322,17 @@ const PendingShiftsScreen = () => {
           <RejectShiftModal
             visible={isRejectModalVisible}
             onClose={handleCloseRejectModal}
-            employeeName={selectedShift.userName}
+            employeeName={selectedShift.userName as string}
             shiftDetails={{
               clockInTime: new Date(selectedShift.clockIn).toLocaleTimeString([], {
                 hour: '2-digit',
                 minute: '2-digit'
               }),
-              clockOutTime: new Date(selectedShift.clockOut).toLocaleTimeString([], {
+              clockOutTime: new Date(selectedShift.clockOut as string).toLocaleTimeString([], {
                 hour: '2-digit',
                 minute: '2-digit'
               }),
-              clockOutDate: new Date(selectedShift.clockOut).toLocaleDateString('en-US', {
+              clockOutDate: new Date(selectedShift.clockOut as string).toLocaleDateString('en-US', {
                 month: 'long',
                 day: 'numeric',
                 year: 'numeric'

@@ -11,5 +11,5 @@ export interface RejectShiftModalProps {
       description: string;
     };
   
-    onReject: () => void;
+    onReject: (reason: string) => void;
   }

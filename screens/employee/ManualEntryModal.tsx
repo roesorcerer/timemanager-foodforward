@@ -118,18 +118,18 @@ const ManualEntryModal: React.FC<ManualEntryModalProps> = ({
       if (!res.ok) throw new Error(await res.text());
       const selectedTask = tasks.find(t => t.id === selectedTaskId);
       onSave({
-        id: shiftId,
+        id: parseInt(shiftId),
         userId,
-        clockIn: inDT,
-        clockOut: outDT,
+        clockIn: inDT.toISOString(),
+        clockOut: outDT.toISOString(),
         duration: calculateDuration(),
-        hours_worked: null,
         isClockedIn: 0,
         description,
         taskId: selectedTaskId,
         createdAt: inDT.toISOString(),
         updatedAt: new Date().toISOString(),
-        task: selectedTask?.name || '',
+        approvalStatus: 'pending',
+        taskName: selectedTask?.name || '',
       });
       onClose();
     } catch (e: any) {

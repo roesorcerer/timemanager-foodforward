@@ -12,17 +12,19 @@ const db     = new sqlite3.Database(dbPath, err => {
 db.serialize(() => {
   db.run(`
     CREATE TABLE IF NOT EXISTS time_entries (
-      id          INTEGER PRIMARY KEY AUTOINCREMENT,
-      userId      TEXT    NOT NULL,
-      clockIn     TEXT    NOT NULL,
-      clockOut    TEXT,
-      isClockedIn INTEGER NOT NULL,
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      userId TEXT NOT NULL,
+      clockIn TEXT NOT NULL,
+      clockOut TEXT,
+      isClockedIn INTEGER DEFAULT 0,
       hours_worked REAL,
-      duration    INTEGER,
-      createdAt   TEXT    NOT NULL,
-      updatedAt   TEXT    NOT NULL,
-      taskId      TEXT,
-      description TEXT
+      duration INTEGER,
+      taskId TEXT,
+      description TEXT,
+      approvalStatus TEXT DEFAULT 'pending',
+      createdAt TEXT NOT NULL,
+      updatedAt TEXT NOT NULL,
+      FOREIGN KEY(userId) REFERENCES users(id)
     );
   `);
 
@@ -79,6 +81,65 @@ tasks.forEach(([id, name]) => {
   db.run(insertSqlTasks, [id, name], err => {
     if (err) console.error("Task insert error:", err.message);
     else     console.log(`Upserted task "${name}"`);
+  });
+});
+
+// Add more test entries with different times
+const testEntries = [
+  {
+    userId: 'JehM07AQAiNYk3aeEFjZGSqUVPy2',
+    clockIn: new Date(Date.now() - 3600000).toISOString(), // 1 hour ago
+    clockOut: new Date().toISOString(),
+    isClockedIn: 0,
+    taskId: '1w34few',
+    description: 'Latest entry',
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString()
+  },
+  {
+    userId: 'u4plnAEc2VP3L2gzKQhIBlmgIvv1',
+    clockIn: new Date(Date.now() - 7200000).toISOString(), // 2 hours ago
+    clockOut: new Date(Date.now() - 3600000).toISOString(),
+    isClockedIn: 0,
+    taskId: '3rurseu',
+    description: 'Previous entry',
+    createdAt: new Date(Date.now() - 7200000).toISOString(),
+    updatedAt: new Date(Date.now() - 3600000).toISOString()
+  },
+  {
+    userId: 'PHMOiH5MHhg74lWouJKfCi1IaKA2',
+    clockIn: new Date(Date.now() - 10800000).toISOString(), // 3 hours ago
+    clockOut: new Date(Date.now() - 7200000).toISOString(),
+    isClockedIn: 0,
+    taskId: '1w34few',
+    description: 'Earlier entry',
+    createdAt: new Date(Date.now() - 10800000).toISOString(),
+    updatedAt: new Date(Date.now() - 7200000).toISOString()
+  }
+];
+
+// Update the insert statement to handle conflicts properly
+const insertTimeEntry = `
+  INSERT INTO time_entries (
+    userId, clockIn, clockOut, isClockedIn, taskId, 
+    description, createdAt, updatedAt
+  ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+`;
+
+// Insert test entries
+testEntries.forEach(entry => {
+  db.run(insertTimeEntry, [
+    entry.userId,
+    entry.clockIn,
+    entry.clockOut,
+    entry.isClockedIn,
+    entry.taskId,
+    entry.description,
+    entry.createdAt,
+    entry.updatedAt
+  ], (err) => {
+    if (err) console.error('Error inserting test time entry:', err);
+    else console.log('Inserted test time entry');
   });
 });
 

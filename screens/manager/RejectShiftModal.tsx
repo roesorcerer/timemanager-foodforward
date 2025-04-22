@@ -1,8 +1,9 @@
 // screens/RejectShiftModal.tsx
-import React from 'react';
-import { Modal, View, Text, StyleSheet, TouchableOpacity } from 'react-native';
+import React, { useState } from 'react';
+import { Modal, View, Text, StyleSheet, TouchableOpacity, TextInput } from 'react-native';
 import { FontAwesome5 } from '@expo/vector-icons';
 import { RejectShiftModalProps } from '@/models/RejectShiftModal';
+import Button from '../../components/Button';
 
 //Calculation for the amount of hours worked during the specific shift
 const calculateShiftHours = (clockIn: string, clockOut: string) => {
@@ -13,6 +14,13 @@ const calculateShiftHours = (clockIn: string, clockOut: string) => {
 };
 
 const RejectShiftModal: React.FC<RejectShiftModalProps> = ({ visible, onClose, employeeName, shiftDetails, onReject }) => {
+  const [reason, setReason] = useState('');
+
+  const handleReject = () => {
+    onReject(reason);
+    setReason(''); // Reset reason after rejection
+  };
+
   return (
     <Modal visible={visible} transparent animationType="slide">
       <View style={styles.modalContainer}>
@@ -52,13 +60,20 @@ const RejectShiftModal: React.FC<RejectShiftModalProps> = ({ visible, onClose, e
               <Text style={styles.detailText}>Description: {shiftDetails.description}</Text>
             </View>
           </View>
+          <TextInput
+            value={reason}
+            onChangeText={setReason}
+            placeholder="Enter reason for rejection"
+          />
           <View style={styles.buttonRow}>
-            <TouchableOpacity style={styles.cancelButton} onPress={onClose}>
-              <Text style={styles.buttonText}>Cancel</Text>
-            </TouchableOpacity>
-            <TouchableOpacity style={styles.rejectButton} onPress={() => { onReject(); onClose();}}>
-              <Text style={styles.buttonText}>Reject</Text>
-            </TouchableOpacity>
+            <Button
+              onPress={handleReject}
+              title="Reject Shift"
+            />
+            <Button
+              onPress={onClose}
+              title="Cancel"
+            />
           </View>
         </View>
       </View>
@@ -124,25 +139,6 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     marginTop: 20,
   },
-  cancelButton: {
-    backgroundColor: '#d6ccfe',
-    borderRadius: 25,
-    paddingVertical: 10,
-    paddingHorizontal: 20,
-  },
-  rejectButton: {
-    backgroundColor: '#f4a3a3',
-    borderRadius: 25,
-    paddingVertical: 10,
-    paddingHorizontal: 20,
-  },
-  buttonText: {
-    fontSize: 14,
-    fontFamily: 'Source Sans Pro',
-    fontWeight: '300',
-    color: '#000',
-  },
-
   employeeContainer: {
     flexDirection: 'row',
     alignItems: 'center',

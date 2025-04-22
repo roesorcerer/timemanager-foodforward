@@ -23,8 +23,33 @@ const ManagerHomeScreen = () => {
     generateCSVReport,
     loading,
     error,
+    refreshData
   } = useAdminDashboard();
 
+  // Add debug logging
+  useEffect(() => {
+    console.log('Latest completed entries:', latestCompletedEntries);
+    console.log('Most recent activity:', mostRecentActivity);
+  }, [latestCompletedEntries, mostRecentActivity]);
+
+  const formatDuration = (minutes: number) => {
+    const hours = Math.floor(minutes / 60);
+    const remainingMinutes = Math.round(minutes % 60);
+    if (hours > 0) {
+      return `${hours}h ${remainingMinutes}m`;
+    }
+    return `${remainingMinutes}m`;
+  };
+
+  const formatDateTime = (dateString: string) => {
+    return new Date(dateString).toLocaleString('en-US', {
+      month: 'short',
+      day: 'numeric',
+      hour: 'numeric',
+      minute: '2-digit',
+      hour12: true
+    });
+  };
 
   //for later when we do reports 
   const handleExportReport = async () => {
@@ -40,6 +65,16 @@ const ManagerHomeScreen = () => {
       console.error('Error sharing report:', err);
     }
   };
+
+  // Add error handling UI
+  if (error) {
+    return (
+      <View style={styles.container}>
+        <Text style={styles.errorText}>Error: {error}</Text>
+        <Button onPress={refreshData} title="Retry" />
+      </View>
+    );
+  }
 
   return (
     <View style={styles.container}>
@@ -57,46 +92,61 @@ const ManagerHomeScreen = () => {
           </Text>
         </View>
 
-        {/* Latest Shifts */}
+        {/* Most Recent Activity */}
+        {mostRecentActivity && (
+          <View style={styles.card}>
+            <Text style={styles.cardTitle}>Latest Activity</Text>
+            <Text style={styles.cardSubtitle}>
+              {mostRecentActivity.isClockedIn ? 'Currently Working' : 'Last Completed Shift'}
+            </Text>
+            <View style={styles.activityDetails}>
+              <Text style={styles.employeeName}>{mostRecentActivity.userName}</Text>
+              <Text style={styles.timeInfo}>
+                Started: {formatDateTime(mostRecentActivity.clockIn)}
+              </Text>
+              {mostRecentActivity.clockOut && (
+                <Text style={styles.timeInfo}>
+                  Ended: {formatDateTime(mostRecentActivity.clockOut)}
+                </Text>
+              )}
+              <Text style={styles.taskInfo}>
+                Task: {mostRecentActivity.taskName || mostRecentActivity.taskId || '—'}
+              </Text>
+              <Text style={styles.durationInfo}>
+                Duration: {formatDuration(mostRecentActivity.duration || 0)}
+              </Text>
+            </View>
+          </View>
+        )}
+
+        {/* Latest Completed Shifts */}
         <View style={styles.card}>
-          <Text style={styles.cardTitle}>Latest Completed Shifts</Text>
+          <Text style={styles.cardTitle}>Recent Completed Shifts</Text>
           <Text style={styles.cardSubtitle}>Last 3 shifts clocked out</Text>
-          {latestCompletedEntries.map((shift, i) => (
+          {loading ? (
+            <Text style={styles.loadingText}>Loading shifts...</Text>
+          ) : latestCompletedEntries && latestCompletedEntries.length > 0 ? (
+            latestCompletedEntries.map((shift, i) => (
               <View key={i} style={styles.shiftRow}>
                 <FontAwesome5 name="user-circle" size={36} color="#4b5563" />
                 <View style={styles.shiftInfo}>
                   <Text style={styles.shiftName}>{shift.userName}</Text>
                   <Text style={styles.shiftDetail}>
-                    Duration: {(shift.duration ?? 0 / 60).toFixed(1)} mins
+                    {formatDateTime(shift.clockIn)} - {formatDateTime(shift.clockOut || '')}
                   </Text>
                   <Text style={styles.shiftDetail}>
-                    Task: {shift.taskId || '—'}
+                    Task: {shift.taskName || shift.taskId || '—'}
+                  </Text>
+                  <Text style={styles.shiftDetail}>
+                    Duration: {formatDuration(shift.duration || 0)}
                   </Text>
                 </View>
               </View>
-            ))}
-
+            ))
+          ) : (
+            <Text style={styles.noDataText}>No completed shifts yet</Text>
+          )}
         </View>
-
-
-
-      {/* Most Recent Activity */}
-      {mostRecentActivity && (
-        <View style={styles.card}>
-          <Text style={styles.cardTitle}>Most Recent Shift Activity</Text>
-          <Text style={styles.cardSubtitle}>
-            Updated At: {new Date(mostRecentActivity.updatedAt).toLocaleString()}
-          </Text>
-          <Text style={styles.cardText}>
-            Name: {mostRecentActivity.userName}
-            {'\n'}
-            Task: {mostRecentActivity.taskId || '—'}
-            {'\n'}
-            Duration: {(mostRecentActivity.duration ?? 0 / 60).toFixed(1)} mins
-          </Text>
-        </View>
-      )}
-
 
         {/* Action Cards */}
         <View style={styles.cardRow}>
@@ -145,44 +195,41 @@ const ManagerHomeScreen = () => {
   );
 };
 
-export default ManagerHomeScreen;
-
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#eef3f9',
-    paddingHorizontal: 16,
-    paddingTop: 24,
+  container: { 
+    flex: 1, 
+    backgroundColor: '#f8f9ff', 
+    paddingHorizontal: 16, 
+    paddingVertical: 24 
   },
   scrollContent: {
     paddingBottom: 20,
   },
-  header: {
-    marginBottom: 24,
+  header: { 
+    marginBottom: 24 
   },
-  headerTitle: {
-    fontSize: 24,
-    fontWeight: '600',
+  headerTitle: { 
+    fontSize: 24, 
+    fontWeight: '600', 
     color: '#1f2937',
-    textAlign: 'center',
+    textAlign: 'center' 
   },
-  headerSubtitle: {
-    fontSize: 14,
-    color: '#6b7280',
-    textAlign: 'center',
-    marginTop: 4,
+  headerSubtitle: { 
+    fontSize: 14, 
+    color: '#6b7280', 
+    textAlign: 'center', 
+    marginTop: 4 
   },
-  card: {
-    backgroundColor: '#fff',
-    borderRadius: 12,
-    paddingVertical: 16,
-    paddingHorizontal: 20,
-    marginBottom: 20,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
-    elevation: 2,
+  card: { 
+    backgroundColor: '#fffdf7', 
+    borderRadius: 16, 
+    padding: 16, 
+    marginBottom: 16, 
+    shadowColor: '#000', 
+    shadowOpacity: 0.08, 
+    shadowOffset: { width: 0, height: 2 }, 
+    shadowRadius: 8, 
+    elevation: 3 
   },
   cardRow: {
     flexDirection: 'row',
@@ -193,63 +240,122 @@ const styles = StyleSheet.create({
   cardHalf: {
     flex: 1,
     backgroundColor: '#fff',
-    borderRadius: 12,
+    borderRadius: 16,
     padding: 16,
     shadowColor: '#000',
+    shadowOpacity: 0.06,
     shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
+    shadowRadius: 6,
     elevation: 2,
   },
   cardIcon: {
     marginBottom: 8,
+    color: '#4b5563',
   },
-  cardTitle: {
-    fontSize: 18,
-    fontWeight: '600',
-    color: '#1f2937',
-    marginBottom: 4,
+  cardTitle: { 
+    fontSize: 18, 
+    fontWeight: '600', 
+    color: '#1f2937', 
+    marginBottom: 8 
   },
-  cardTitleSmall: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: '#1f2937',
-    marginBottom: 4,
+  cardTitleSmall: { 
+    fontSize: 16, 
+    fontWeight: '600', 
+    color: '#1f2937', 
+    marginBottom: 4 
   },
-  cardSubtitle: {
-    fontSize: 13,
-    color: '#6b7280',
-    marginBottom: 12,
+  cardSubtitle: { 
+    fontSize: 14, 
+    color: '#6b7280', 
+    marginBottom: 12 
   },
-  cardText: {
-    fontSize: 12,
-    color: '#6b7280',
-    marginBottom: 12,
+  cardText: { 
+    fontSize: 13, 
+    color: '#6b7280', 
+    marginBottom: 12 
   },
   shiftRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: 12,
+    paddingVertical: 16,
+    paddingHorizontal: 12,
     borderBottomWidth: 1,
-    borderBottomColor: '#e5e7eb',
-  },
-  iconMargin: {
-    marginRight: 12,
+    borderBottomColor: '#f0ebe3',
+    backgroundColor: '#fffdf7',
+    borderRadius: 12,
+    marginBottom: 8,
   },
   shiftInfo: {
     flex: 1,
+    marginLeft: 12,
   },
   shiftName: {
-    fontWeight: 'bold',
+    fontSize: 16,
+    fontWeight: '600',
     color: '#1f2937',
+    marginBottom: 4,
   },
   shiftDetail: {
-    fontSize: 12,
+    fontSize: 13,
     color: '#6b7280',
+    marginBottom: 2,
   },
-  clockIconButton: {
-    backgroundColor: '#e5e7eb',
-    padding: 8,
-    borderRadius: 6,
+  activityDetails: {
+    marginTop: 12,
+    backgroundColor: '#fffdf7',
+    borderRadius: 12,
+    padding: 12,
   },
+  employeeName: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#1f2937',
+    marginBottom: 4,
+  },
+  timeInfo: {
+    fontSize: 13,
+    color: '#6b7280',
+    marginBottom: 4,
+  },
+  taskInfo: {
+    fontSize: 13,
+    color: '#6b7280',
+    marginBottom: 4,
+  },
+  durationInfo: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#2563eb',
+    marginTop: 4,
+  },
+  errorText: {
+    color: '#dc2626',
+    textAlign: 'center',
+    marginTop: 20,
+    fontSize: 16,
+  },
+  loadingText: {
+    textAlign: 'center',
+    color: '#6b7280',
+    marginVertical: 12,
+  },
+  noDataText: {
+    textAlign: 'center',
+    color: '#6b7280',
+    marginVertical: 12,
+  },
+  actionButton: {
+    backgroundColor: '#7ba89a',
+    paddingVertical: 8,
+    paddingHorizontal: 16,
+    borderRadius: 20,
+    alignSelf: 'flex-start',
+  },
+  actionButtonText: {
+    color: '#fff',
+    fontSize: 14,
+    fontWeight: '600',
+  }
 });
+
+export default ManagerHomeScreen;

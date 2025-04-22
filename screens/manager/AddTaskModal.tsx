@@ -1,7 +1,8 @@
 // screens/AddTaskModal.tsx
-import { View, Text, Modal, TextInput, TouchableOpacity } from 'react-native';
 import React, { useState } from 'react';
-
+import { Modal, View, Text, TextInput, StyleSheet, TouchableOpacity, ActivityIndicator } from 'react-native';
+import { FontAwesome5 } from '@expo/vector-icons';
+import { Tasks } from '../../models/Tasks';
 
 //TO DO: Add and remove tasks from sqlite 
 
@@ -10,59 +11,94 @@ import React, { useState } from 'react';
 interface AddTaskModalProps {
   visible: boolean;
   onClose: () => void;
-  onAdd: (newTask: { name: string; description: string }) => void;
+  onAdd: (newTask: { id: string | number; name: string; description?: string }) => void;
 }
 
-const AddTaskModal = ({ visible, onClose, onAdd }: AddTaskModalProps) => {
+const AddTaskModal: React.FC<AddTaskModalProps> = ({ visible, onClose, onAdd }) => {
   // State for the task name input
   const [name, setName] = useState('');
   
   // State for the task description input
   const [description, setDescription] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   // Handles the Add button click in the modal
-  const handleAdd = () => {
-    onAdd({ name, description });
-    setName('');
-    setDescription('');
-    onClose();
+  const handleAdd = async () => {
+    if (!name) {
+      setError('Please fill in the task name');
+      return;
+    }
+
+    setLoading(true);
+    try {
+      await onAdd({ id: '', name, description });
+      setName('');
+      setDescription('');
+      setError(null);
+      onClose();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to add task');
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
-    <Modal visible={visible} animationType="slide" transparent={true}>
-      <View className="flex-1 justify-center items-center bg-black bg-opacity-50">
-        {/* Modal Box */}
-        <View className="w-4/5 bg-white p-4 rounded-lg">
-          {/* Modal Header */}
-          <Text className="text-lg font-bold mb-4">Add Task</Text>
+    <Modal visible={visible} transparent animationType="slide">
+      <View style={styles.modalContainer}>
+        <View style={styles.modalContent}>
+          <Text style={styles.modalTitle}>Add New Task</Text>
+          <Text style={styles.modalText}>Enter new task information</Text>
 
-          {/* Task Name Input */}
-          <TextInput
-            className="border border-gray-300 rounded p-2 mb-4"
-            placeholder="Task Name"
-            value={name}
-            onChangeText={setName}
-          />
+          {error && (
+            <Text style={styles.errorText}>{error}</Text>
+          )}
 
-          {/* Task Description Input */}
-          <TextInput
-            className="border border-gray-300 rounded p-2 mb-4"
-            placeholder="Task Description"
-            value={description}
-            onChangeText={setDescription}
-          />
+          <View style={styles.card}>
+            <View style={styles.taskContainer}>
+              <FontAwesome5 name="tasks" size={26} color="#515151" />
+              <Text style={styles.taskName}>New Task</Text>
+            </View>
 
-          {/* Modal Action Buttons */}
-          <View className="flex-row justify-between">
-            
-            {/* Cancel Button */}
-            <TouchableOpacity onPress={onClose} className="bg-red-300 px-4 py-2 rounded-xl">
-              <Text className="text-white font-medium">Cancel</Text>
+            <View style={styles.inputContainer}>
+              <FontAwesome5 name="clipboard" size={16} color="#515151" style={styles.inputIcon} />
+              <TextInput
+                style={styles.input}
+                placeholder="Task Name"
+                value={name}
+                onChangeText={setName}
+              />
+            </View>
+
+            <View style={styles.inputContainer}>
+              <FontAwesome5 name="file-alt" size={16} color="#515151" style={styles.inputIcon} />
+              <TextInput
+                style={styles.input}
+                placeholder="Task Description"
+                value={description}
+                onChangeText={setDescription}
+                multiline
+                numberOfLines={3}
+              />
+            </View>
+          </View>
+
+          <View style={styles.buttonRow}>
+            <TouchableOpacity style={styles.cancelButton} onPress={onClose}>
+              <Text style={styles.buttonText}>Cancel</Text>
             </TouchableOpacity>
-
-            {/* Add Button */}
-            <TouchableOpacity onPress={handleAdd} className="bg-green-400 px-4 py-2 rounded-xl">
-              <Text className="text-white font-medium">Add</Text>
+            
+            <TouchableOpacity 
+              style={styles.acceptButton} 
+              onPress={handleAdd}
+              disabled={loading}
+            >
+              {loading ? (
+                <ActivityIndicator color="#000" />
+              ) : (
+                <Text style={styles.buttonText}>Add</Text>
+              )}
             </TouchableOpacity>
           </View>
         </View>
@@ -70,5 +106,108 @@ const AddTaskModal = ({ visible, onClose, onAdd }: AddTaskModalProps) => {
     </Modal>
   );
 };
+
+const styles = StyleSheet.create({
+  modalContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    backgroundColor: 'rgba(0, 0, 0, 0.5)',
+  },
+  modalContent: {
+    width: '90%',
+    backgroundColor: '#fff',
+    padding: 20,
+    borderRadius: 10,
+    alignItems: 'center',
+  },
+  modalTitle: {
+    color: '#030303',
+    fontSize: 18,
+    fontWeight: '800',
+    lineHeight: 24,
+    marginBottom: 4,
+  },
+  modalText: {
+    color: '#3d3d3d',
+    fontSize: 13,
+    lineHeight: 18,
+    marginBottom: 16,
+  },
+  errorText: {
+    color: '#ef4444',
+    fontSize: 14,
+    marginBottom: 12,
+  },
+  card: {
+    width: '100%',
+    marginVertical: 10,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    backgroundColor: '#f9f4ee',
+    borderRadius: 25,
+    borderWidth: 2,
+    borderColor: '#f4eef9',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+    elevation: 2,
+  },
+  taskContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 16,
+  },
+  taskName: {
+    fontSize: 20,
+    color: '#515151',
+    marginLeft: 12,
+  },
+  inputContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#fff',
+    borderRadius: 8,
+    marginBottom: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+  },
+  inputIcon: {
+    marginRight: 8,
+  },
+  input: {
+    flex: 1,
+    fontSize: 14,
+    color: '#000',
+  },
+  buttonRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    width: '100%',
+    marginTop: 20,
+  },
+  cancelButton: {
+    backgroundColor: '#d6ccfe',
+    borderRadius: 25,
+    paddingVertical: 10,
+    paddingHorizontal: 20,
+    minWidth: 100,
+    alignItems: 'center',
+  },
+  acceptButton: {
+    backgroundColor: '#cde4b3',
+    borderRadius: 25,
+    paddingVertical: 10,
+    paddingHorizontal: 20,
+    minWidth: 100,
+    alignItems: 'center',
+  },
+  buttonText: {
+    fontSize: 14,
+    fontWeight: '300',
+    color: '#000',
+  },
+});
 
 export default AddTaskModal;

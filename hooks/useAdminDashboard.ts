@@ -2,41 +2,60 @@ import { useState, useEffect } from 'react';
 import { API_URL } from '../config/env';
 import { TimeEntry } from '../models/TimeEntry';
 import { User } from '../models/Users';
+import { useShifts } from '../hooks/useShifts';
 
 type EnrichedEntry = TimeEntry & {
   userName: string;
+  taskName?: string;
 };
+
+interface DashboardData {
+  latestEntries: EnrichedEntry[];
+  mostRecent: EnrichedEntry | null;
+}
 
 export const useAdminDashboard = () => {
   const [entries, setEntries] = useState<EnrichedEntry[]>([]);
   const [users, setUsers] = useState<User[]>([]);
-  const [loading, setLoading] = useState<boolean>(false);
+  const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
+  const [dashboardData, setDashboardData] = useState<{
+    latestEntries: TimeEntry[];
+    mostRecent: TimeEntry | null;
+  }>({
+    latestEntries: [],
+    mostRecent: null
+  });
+
+  const {
+    pendingShifts,
+    approvedShifts,
+    loading: shiftsLoading,
+    error: shiftsError,
+    fetchShifts,
+    approveShift,
+    rejectShift,
+    calculateHours
+  } = useShifts();
 
   const fetchData = async () => {
-    setLoading(true);
     try {
-      const [entryRes, userRes] = await Promise.all([
-        fetch(`${API_URL}/time/entries`),
-        fetch(`${API_URL}/users`),
-      ]);
+      setLoading(true);
+      setError(null);
+      
+      const response = await fetch(`${API_URL}/time/latest-completed`);
+      
+      if (!response.ok) {
+        throw new Error('Failed to fetch dashboard data');
+      }
 
-      const entryData = await entryRes.json();
-      const userData = await userRes.json();
-
-      const enriched: EnrichedEntry[] = (entryData.entries || []).map((e: TimeEntry) => {
-        const user = (userData.users || []).find((u: User) => u.id === e.userId);
-        return {
-          ...e,
-          userName: user?.name || e.userId,
-        };
+      const data = await response.json();
+      setDashboardData({
+        latestEntries: data.latestEntries || [],
+        mostRecent: data.mostRecent || null
       });
-
-      setEntries(enriched);
-      setUsers(userData.users || []);
     } catch (err) {
-      console.error('Failed to fetch admin dashboard data:', err);
-      setError('Error loading dashboard data');
+      setError(err instanceof Error ? err.message : 'Failed to fetch dashboard data');
     } finally {
       setLoading(false);
     }
@@ -44,6 +63,8 @@ export const useAdminDashboard = () => {
 
   useEffect(() => {
     fetchData();
+    const interval = setInterval(fetchData, 60000); // Refresh every minute
+    return () => clearInterval(interval);
   }, []);
 
   // 1. Latest 3 completed shifts
@@ -56,48 +77,17 @@ export const useAdminDashboard = () => {
   const mostRecentActivity = [...entries]
     .sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime())[0] || null;
 
-  // 3. All pending approval shifts
-  const pendingShifts = entries.filter(e => e.approved == null);
-
-  // 4. Admin approves/rejects shift
-  const approveOrRejectShift = async (shiftId: number, action: 'approved' | 'rejected') => {
-    try {
-      const res = await fetch(`${API_URL}/time/approve-shift`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ shiftId, approvalStatus: action }),
-      });
-
-      if (!res.ok) {
-        console.error('Failed to update approval status');
-        return false;
-      }
-
-      // Update local entries without refetch
-      setEntries(prev =>
-        prev.map(e =>
-          e.id === shiftId ? { ...e, approvalStatus: action } : e
-        )
-      );
-
-      return true;
-    } catch (err) {
-      console.error('Error approving/rejecting shift:', err);
-      return false;
-    }
-  };
-
   // 5. Export entries to CSV
   const generateCSVReport = () => {
-    const headers = ['Name', 'Clock In', 'Clock Out', 'Duration (mins)', 'Task', 'Description', 'Approval'];
+    const headers = ['Name', 'Clock In', 'Clock Out', 'Duration (mins)', 'Task', 'Description', 'Status'];
     const rows = entries.map(e => [
       e.userName,
       e.clockIn,
       e.clockOut || '',
       ((e.duration || 0) / 60).toFixed(1),
-      e.taskId || '',
+      e.taskName || e.taskId || '',
       e.description || '',
-      e.approved || 'pending',
+      e.approvalStatus,
     ]);
     return [headers.join(','), ...rows.map(row => row.join(','))].join('\n');
   };
@@ -107,11 +97,18 @@ export const useAdminDashboard = () => {
     users,
     loading,
     error,
-    latestCompletedEntries,
-    mostRecentActivity,
+    latestCompletedEntries: dashboardData.latestEntries,
+    mostRecentActivity: dashboardData.mostRecent,
     pendingShifts,
-    approveOrRejectShift,
+    approvedShifts,
+    shiftsLoading,
+    shiftsError,
+    fetchShifts,
+    approveShift,
+    rejectShift,
+    calculateHours,
     generateCSVReport,
     refetch: fetchData,
+    refreshData: fetchData
   };
 };

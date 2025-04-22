@@ -66,54 +66,43 @@ const LoginScreen = () => {
       setLoading(true);
       const userCredential = await handleGoogleSignIn();
       
-      if (userCredential) {
-        const user = userCredential.user;
-        const email = user.email;
-        
-        if (!email) {
-          throw new Error('No email found in Google account');
-        }
-
-        console.log('Google Sign-In successful, verifying email:', email);
+      if (userCredential && userCredential.user.email) {
+        console.log('Google Sign-In successful, verifying email:', userCredential.user.email);
         
         try {
-          const verification = await verifyUser(email);
+          const verification = await verifyUser(userCredential.user.email);
           console.log('User verification result:', verification);
           
           if (verification.allowed) {
+            // Store user data in local storage or context
+            // This ensures the header and other components have access to the same user data
             if (verification.role === 'admin') {
-              router.replace('/manager');
+              router.replace('/(admin)/manager');
             } else {
-              router.replace('/home');
+              router.replace('/(tabs)/home');
             }
           } else {
             await logOut();
             Alert.alert(
               'Access Denied',
-              'Your email is not authorized to access this application. Please contact your administrator.'
+              'Your email is not authorized to access this application.'
             );
           }
         } catch (error) {
           console.error('Verification error:', error);
           await logOut();
-          Alert.alert(
-            'Error',
-            'Failed to verify your access. Please try again later or contact your administrator.'
-          );
+          Alert.alert('Error', 'Failed to verify access. Please try again.');
         }
       }
     } catch (error) {
       console.error('Google Sign-In Error:', error);
-      Alert.alert(
-        'Error',
-        'Failed to sign in with Google. Please try again.'
-      );
+      Alert.alert('Error', 'Failed to sign in with Google. Please try again.');
     } finally {
       setLoading(false);
     }
   };
 
-  // Handle existing auth state
+  // Remove the existing useEffect for auth state changes and replace with this:
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (user) => {
       if (user && user.email) {
@@ -121,9 +110,9 @@ const LoginScreen = () => {
           const verification = await verifyUser(user.email);
           if (verification.allowed) {
             if (verification.role === 'admin') {
-              router.replace('/manager');
+              router.replace('/(admin)/manager');
             } else {
-              router.replace('/home');
+              router.replace('/(tabs)/home');
             }
           } else {
             await logOut();

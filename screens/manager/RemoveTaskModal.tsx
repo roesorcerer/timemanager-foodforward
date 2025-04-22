@@ -1,69 +1,205 @@
 // components/RemoveTaskModal.tsx
 import React, { useState } from 'react';
-import { View, Text, Pressable, FlatList, Modal } from 'react-native';
-import Button from '../../components/Button'; 
-import { Colors, GlobalStyles, Fonts } from '../../constants/Theme';
+import { View, Text, Pressable, FlatList, Modal, StyleSheet, TouchableOpacity, ActivityIndicator } from 'react-native';
+import { FontAwesome5 } from '@expo/vector-icons';
+import { Tasks } from '../../models/Tasks';
 
 interface RemoveTaskModalProps {
   visible: boolean;
-  tasks: Array<{ id: number; name: string }>;
+  tasks: Tasks[];
   onClose: () => void;
-  onConfirm: (taskId: number) => void;
+  onConfirm: (taskId: string | number) => void;
 }
 
-const RemoveTaskModal = ({ visible, tasks, onClose, onConfirm }: RemoveTaskModalProps) => {
-  const [selectedTask, setSelectedTask] = useState<number | null>(null);
+const RemoveTaskModal: React.FC<RemoveTaskModalProps> = ({ visible, tasks, onClose, onConfirm }) => {
+  const [selectedTask, setSelectedTask] = useState<string | number | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
-  // Handle Confirm Action: If a task is selected, confirm the removal
-  const handleRemove = () => {
-    if (selectedTask !== null) {
-      onConfirm(selectedTask); // Pass selected task to parent
-      setSelectedTask(null);   // Clear the selected task
+  const handleRemove = async () => {
+    if (selectedTask === null) {
+      setError('Please select a task to remove');
+      return;
+    }
+
+    setLoading(true);
+    try {
+      await onConfirm(selectedTask);
+      setSelectedTask(null);
+      setError(null);
+      onClose();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to remove task');
+    } finally {
+      setLoading(false);
     }
   };
 
-  
-
   return (
     <Modal visible={visible} transparent animationType="slide">
-      <View className="flex-1 justify-center items-center bg-black bg-opacity-50">
-        {/* Modal Box */}
-        <View className="w-4/5 bg-white p-4 rounded-lg">
-          {/* Modal Header */}
-          <Text className="text-lg font-bold mb-4">Select Task to Remove</Text>
+      <View style={styles.modalContainer}>
+        <View style={styles.modalContent}>
+          <Text style={styles.modalTitle}>Remove Task</Text>
+          <Text style={styles.modalText}>Select a task to remove</Text>
 
-          {/* FlatList with Tasks */}
-          <FlatList
-            data={tasks}
-            keyExtractor={(item) => item.id.toString()}
-            renderItem={({ item }) => (
-              <Pressable
-                className={`p-4 mb-2 rounded-lg border-2 ${selectedTask === item.id ? 'bg-blue-200' : 'bg-white'} border-gray-300`}
-                onPress={() => setSelectedTask(item.id)}
-              >
-                <Text className="text-base">{item.name}</Text>
-              </Pressable>
-            )}
-            style={{ maxHeight: 200 }}
-          />
+          {error && (
+            <Text style={styles.errorText}>{error}</Text>
+          )}
 
-          {/* Modal Action Buttons */}
-          <View className="flex-row justify-between">
-            <Button
-              title="Cancel"
-              onPress={onClose} 
-              color={Colors.light.buttonSecondary}
+          <View style={styles.card}>
+            <View style={styles.taskContainer}>
+              <FontAwesome5 name="tasks" size={26} color="#515151" />
+              <Text style={styles.taskName}>Select Task</Text>
+            </View>
+
+            <FlatList
+              data={tasks}
+              keyExtractor={(item) => item.id.toString()}
+              renderItem={({ item }) => (
+                <Pressable
+                  style={[
+                    styles.taskItem,
+                    selectedTask === item.id && styles.selectedTaskItem
+                  ]}
+                  onPress={() => setSelectedTask(item.id)}
+                >
+                  <FontAwesome5 name="clipboard" size={16} color="#515151" style={styles.taskIcon} />
+                  <Text style={styles.taskItemText}>{item.name}</Text>
+                </Pressable>
+              )}
+              style={styles.taskList}
             />
-            <Button
-              title="Confirm"
+          </View>
+
+          <View style={styles.buttonRow}>
+            <TouchableOpacity style={styles.cancelButton} onPress={onClose}>
+              <Text style={styles.buttonText}>Cancel</Text>
+            </TouchableOpacity>
+            
+            <TouchableOpacity 
+              style={styles.acceptButton} 
               onPress={handleRemove}
-              color={Colors.light.buttonPrimary}
-            />
+              disabled={loading || selectedTask === null}
+            >
+              {loading ? (
+                <ActivityIndicator color="#000" />
+              ) : (
+                <Text style={styles.buttonText}>Remove</Text>
+              )}
+            </TouchableOpacity>
           </View>
         </View>
       </View>
     </Modal>
   );
 };
+
+const styles = StyleSheet.create({
+  modalContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    backgroundColor: 'rgba(0, 0, 0, 0.5)',
+  },
+  modalContent: {
+    width: '90%',
+    backgroundColor: '#fff',
+    padding: 20,
+    borderRadius: 10,
+    alignItems: 'center',
+  },
+  modalTitle: {
+    color: '#030303',
+    fontSize: 18,
+    fontWeight: '800',
+    lineHeight: 24,
+    marginBottom: 4,
+  },
+  modalText: {
+    color: '#3d3d3d',
+    fontSize: 13,
+    lineHeight: 18,
+    marginBottom: 16,
+  },
+  errorText: {
+    color: '#ef4444',
+    fontSize: 14,
+    marginBottom: 12,
+  },
+  card: {
+    width: '100%',
+    marginVertical: 10,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    backgroundColor: '#f9f4ee',
+    borderRadius: 25,
+    borderWidth: 2,
+    borderColor: '#f4eef9',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+    elevation: 2,
+  },
+  taskContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 16,
+  },
+  taskName: {
+    fontSize: 20,
+    color: '#515151',
+    marginLeft: 12,
+  },
+  taskList: {
+    maxHeight: 200,
+    width: '100%',
+  },
+  taskItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#fff',
+    borderRadius: 8,
+    padding: 12,
+    marginBottom: 8,
+  },
+  selectedTaskItem: {
+    backgroundColor: '#e2e8f0',
+  },
+  taskIcon: {
+    marginRight: 8,
+  },
+  taskItemText: {
+    fontSize: 14,
+    color: '#030303',
+  },
+  buttonRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    width: '100%',
+    marginTop: 20,
+  },
+  cancelButton: {
+    backgroundColor: '#d6ccfe',
+    borderRadius: 25,
+    paddingVertical: 10,
+    paddingHorizontal: 20,
+    minWidth: 100,
+    alignItems: 'center',
+  },
+  acceptButton: {
+    backgroundColor: '#cde4b3',
+    borderRadius: 25,
+    paddingVertical: 10,
+    paddingHorizontal: 20,
+    minWidth: 100,
+    alignItems: 'center',
+  },
+  buttonText: {
+    fontSize: 14,
+    fontWeight: '300',
+    color: '#000',
+  },
+});
 
 export default RemoveTaskModal;

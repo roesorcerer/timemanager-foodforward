@@ -87,33 +87,34 @@ export const useTimeManagement = () => {
     }
   };
 
-  const getPendingShifts = useCallback(async (): Promise<TimeEntry[]> => {
-    setLoading(true);
+  const getPendingShifts = useCallback(async () => {
     try {
-      const response = await fetch(`${API_URL}/time/entries?status=pending`);
+      const response = await fetch(`${API_URL}/time/pending-shifts`);
       if (!response.ok) {
-        throw new Error('Failed to fetch pending shifts');
+        const errorData = await response.json();
+        console.error('Server response:', errorData);
+        throw new Error(errorData.error || 'Failed to fetch pending shifts');
       }
       const data = await response.json();
-      return data.entries;
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to fetch pending shifts');
-      return [];
-    } finally {
-      setLoading(false);
+      console.log('Fetched pending shifts:', data);
+      return data.entries || data; // Return either entries array or the full data
+    } catch (error) {
+      console.error('Error fetching pending shifts:', error);
+      throw error;
     }
   }, []);
 
-  const getRecentlyProcessedShifts = useCallback(async (): Promise<TimeEntry[]> => {
+  const getRecentlyProcessedShifts = useCallback(async () => {
     try {
-      const response = await fetch(`${API_URL}/time/entries/recent-processed`);
+      const response = await fetch(`${API_URL}/time/recent-processed`);
       if (!response.ok) {
         throw new Error('Failed to fetch recent shifts');
       }
       const data = await response.json();
-      return data.entries;
-    } catch (err) {
-      console.error('Error fetching recent shifts:', err);
+      console.log('Fetched recent shifts:', data);
+      return data.entries || data; // Return either entries array or the full data
+    } catch (error) {
+      console.error('Error fetching recent shifts:', error);
       return [];
     }
   }, []);

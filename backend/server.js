@@ -42,4 +42,5 @@ app.use((err, req, res, next) => {
 
 app.listen(port, () => {
   console.log(`Server running at http://localhost:${port}`);
+  console.log('API URL:', process.env.API_URL || 'http://localhost:3000');
 });

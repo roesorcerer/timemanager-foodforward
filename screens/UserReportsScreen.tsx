@@ -34,8 +34,8 @@ const userReportsPage = () => {
           "clockIn": "2025-04-08T00:57:53.470Z",
           "clockOut": "2025-04-08T00:58:09.684Z",
           "duration": 120,
-          "taskId": null,
-          "description": ""
+          "tasks": ["bruh"],
+          "description": "my descriptio"
         },
         {
           "shiftId": "a3abff98-071c-4dc4-8b08-04cdf6c97780",
@@ -45,8 +45,8 @@ const userReportsPage = () => {
           "clockIn": "2025-04-08T01:55:17.147Z",
           "clockOut": "2025-04-08T01:55:18.979Z",
           "duration": 3600,
-          "taskId": null,
-          "description": ""
+          "tasks": [],
+          "description": "na"
         },
         {
           "shiftId": "06605d3f-7f69-43ff-83fd-35801992f9f9",
@@ -56,7 +56,7 @@ const userReportsPage = () => {
           "clockIn": "2025-04-08T01:55:19.773Z",
           "clockOut": "2025-04-08T01:55:21.334Z",
           "duration": 3600,
-          "taskId": null,
+          "tasks": ["cooking", "cleaning"],
           "description": ""
         }
       ]);
@@ -70,6 +70,7 @@ const userReportsPage = () => {
   const renderItem = ({ item }: any) => {
     const clockIn = item.clockIn ? new Date(item.clockIn) : null;
     const clockOut = item.clockOut ? new Date(item.clockOut) : null;
+    const tasks = item.tasks ? item.tasks.join(", ") : "no task selected";
 
     return (
       <View className="bg-white p-4 mb-3 rounded-lg shadow-md">
@@ -82,6 +83,14 @@ const userReportsPage = () => {
         {item.duration && (
           <Text className="text-sm text-gray-700 mt-1">
             Duration: {(item.duration / 3600).toFixed(2)} hrs
+          </Text>
+        )}
+        <Text className="text-sm text-gray-700 mt-1" >
+            Tasks: {tasks}
+        </Text>
+        {item.description && (
+          <Text className = "text-sm text-gray-700 mt-1">
+              Description: {item.description}
           </Text>
         )}
       </View>

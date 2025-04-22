@@ -55,3 +55,4 @@ yarn-error.*
 app-example
 
 .vscode
+.vscodecounter

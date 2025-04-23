@@ -135,6 +135,11 @@ const AdminHeaderView = ({ onClose }: { onClose: () => void }) => {
           Approve Shifts
         </Text>
       </TouchableOpacity>
+      <TouchableOpacity onPress={() => { router.push('/(admin)/tasks'); onClose(); }}>
+        <Text style={{ fontSize: 16, color: '#1f2937', paddingVertical: 8 }}>
+          Manage Tasks
+        </Text>
+      </TouchableOpacity>
       <TouchableOpacity onPress={() => { router.push('/(admin)/listemployee'); onClose(); }}>
         <Text style={{ fontSize: 16, color: '#1f2937', paddingVertical: 8 }}>
           Manage Employees

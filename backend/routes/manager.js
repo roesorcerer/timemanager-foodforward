@@ -28,13 +28,16 @@ router.post('/employees', (req, res) => {
     return res.status(400).json({ error: 'Name and email are required' });
   }
 
+  const { v4: uuidv4 } = require('uuid');
+  const id = uuidv4(); // Generate unique user ID
+
   const now = new Date().toISOString();            // Get current timestamp for created/updated fields
   const sql = `
-    INSERT INTO users (name, email, role, profilePic, createdAt, updatedAt)
-    VALUES (?, ?, ?, ?, ?, ?)
+    INSERT INTO users (id, name, email, role, profilePic, createdAt, updatedAt)
+    VALUES (?, ?, ?, ?, ?, ?, ?)
   `;                                              // SQL query with parameterized values for security
-  
-  db.run(sql, [name, email, role || 'user', profilePic || '', now, now], function(err) {
+ 
+  db.run(sql, [id, name, email, role || 'user', profilePic || '', now, now], function(err) {
     // Default role to 'user' and profilePic to empty string if not provided
     if (err) {
       console.error('Error adding employee:', err);  // Log error for debugging
@@ -42,7 +45,7 @@ router.post('/employees', (req, res) => {
     }
     return res.status(201).json({                  // Return success with 201 Created status
       message: 'Employee added successfully',
-      employeeId: this.lastID                      // Return the ID of the newly created employee
+      employeeId: id                  
     });
   });
 });
@@ -59,10 +62,10 @@ router.put('/employees/:id', async (req, res) => {
 
   const now = new Date().toISOString();            // Get current timestamp for updated field
   const sql = `
-    UPDATE users 
-    SET name = ?, 
-        email = ?, 
-        role = ?, 
+    UPDATE users
+    SET name = ?,
+        email = ?,
+        role = ?,
         updatedAt = ?
     WHERE id = ?
   `;                                              // SQL query with parameterized values

@@ -10,7 +10,6 @@ import EditEmployeeModal from './EditEmployeeModel';
 import { User } from '../../models/Users';
 import { useUserList } from '../../hooks/useUsersList';
 import { useEmployeeManagement } from '../../hooks/useEmployeeManagement';
-import RemoveEmployeeModal from './RemoveEmployeeModal';
 
 const EmployeeManagerScreen = () => {
   const [selectedEmployee, setSelectedEmployee] = useState<User | null>(null);
@@ -38,11 +37,21 @@ const EmployeeManagerScreen = () => {
 
   const handleAddEmployee = () => setAddModalVisible(true);
 
-  const handleSaveNewEmployee = async (newEmployee: User) => {
-    setAddModalVisible(false);
-    const success = await addEmployee(newEmployee);
-    if (success) {
-      await refreshUsers();
+  const handleSaveNewEmployee = async (newEmployee: { id: string | number; name: string; email: string; password: string, role: 'admin' | 'user'; }) => {
+    if (!newEmployee.name.trim()) return; // If Employee Name is empty, don't save
+
+    const employeeToAdd = {
+      id: Date.now().toString(), // Generate a unique ID
+      name: newEmployee.name.trim(),
+      email: newEmployee.email.trim(),
+      passoword: newEmployee.password.trim(),
+      role: newEmployee.role
+    };
+
+    const createdEmployee = await addEmployee(employeeToAdd);
+    if (createdEmployee) {
+      refreshUsers(); // Refresh the Employee list
+      setAddModalVisible(false);
     }
   };
 
@@ -52,23 +61,13 @@ const EmployeeManagerScreen = () => {
   };
 
 
-const handleDeleteEmployee = async (employeeId: string | number) => { 
-  try {
-    const response = await fetch(`http://localhost:3000/api/users/${employeeId}`, {
-      method: 'DELETE',
-    });
-
-    if (!response.ok) {
-      throw new Error(await response.text());
+  const handleDeleteEmployee = async (employeeId: string | number | undefined) => {
+    if (!employeeId) return;
+    const success = await deleteEmployee(employeeId.toString());
+    if (success) {
+      await refreshUsers();
     }
-    
-    await refreshUsers();
-    console.log('Employee deleted successfully');
-  } catch (error) {
-    console.error('Error deleting employee:', error);
-    
-  }
-};
+  };
 
 
   return (
@@ -106,7 +105,7 @@ const handleDeleteEmployee = async (employeeId: string | number) => {
                   </TouchableOpacity>
                   <TouchableOpacity
                     style={styles.rejectButton}
-                    onPress={() => setRemoveModalVisible(true)}>
+                    onPress={() => user.id && handleDeleteEmployee(user.id)}>
                     <Text style={styles.buttonText}>Delete</Text>
                   </TouchableOpacity>
                 </View>
@@ -145,12 +144,6 @@ const handleDeleteEmployee = async (employeeId: string | number) => {
         onAdd={handleSaveNewEmployee}
       />
 
-<RemoveEmployeeModal
-  visible={isRemoveModalVisible}
-  employees={employeeList}
-  onClose={() => setRemoveModalVisible(false)}
-  onConfirm={handleDeleteEmployee}
-/>
     </View>
   );
 };

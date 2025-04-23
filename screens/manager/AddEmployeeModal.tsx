@@ -3,11 +3,12 @@ import React, { useState } from 'react';
 import { Modal, View, Text, TextInput, StyleSheet, TouchableOpacity, ActivityIndicator } from 'react-native';
 import { FontAwesome5 } from '@expo/vector-icons';
 import { User } from '../../models/Users';
+import { v4 as uuidv4 } from 'uuid';
 
 interface AddEmployeeModalProps {
   visible: boolean;
   onClose: () => void;
-  onAdd: (newEmployee: Omit<User, 'id'>) => void;
+  onAdd: (newEmployee: User) => void;
 }
 
 const AddEmployeeModal: React.FC<AddEmployeeModalProps> = ({ visible, onClose, onAdd }) => {
@@ -26,7 +27,8 @@ const AddEmployeeModal: React.FC<AddEmployeeModalProps> = ({ visible, onClose, o
 
     setLoading(true);
     try {
-      await onAdd({ name, email, password, role });
+      const id = uuidv4();
+      await onAdd({ id, name, email, password, role });
       setName('');
       setEmail('');
       setPassword('');

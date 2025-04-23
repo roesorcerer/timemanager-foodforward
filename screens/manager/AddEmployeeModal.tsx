@@ -8,7 +8,7 @@ import { v4 as uuidv4 } from 'uuid';
 interface AddEmployeeModalProps {
   visible: boolean;
   onClose: () => void;
-  onAdd: (newEmployee: { id: string | number; name: string; email: string; password: string, role: 'admin' | 'user'; }) => void;
+  onAdd: (newEmployee: { id: string; name: string; email: string; password: string, role: 'admin' | 'user'; }) => void;
 }
 
 const AddEmployeeModal: React.FC<AddEmployeeModalProps> = ({ visible, onClose, onAdd }) => {

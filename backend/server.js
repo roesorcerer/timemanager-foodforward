@@ -36,8 +36,16 @@ app.use('/manager', managerRouter);
 
 // Error handling middleware
 app.use((err, req, res, next) => {
-  console.error(err.stack);
-  res.status(500).json({ error: 'Something went wrong!' });
+  console.error('Error details:', {
+    message: err.message,
+    stack: err.stack,
+    name: err.name
+  });
+  res.status(500).json({ 
+    error: 'Something went wrong!',
+    details: err.message,
+    type: err.name
+  });
 });
 
 app.listen(port, () => {

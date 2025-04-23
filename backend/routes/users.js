@@ -36,25 +36,55 @@ router.get('/:id', (req, res) => {
 
 // POST /users/register - Create or update (register) a user record
 router.post('/register', async (req, res) => {
-  const { id, name, email, profilePic, role } = req.body;
-  if (!id || !name || !email) {
-    return res.status(400).json({ error: 'Missing required fields (id, name, or email)' });
+  console.log('=== Starting user registration ===');
+  console.log('Request body:', req.body);
+  const { name, email, profilePic, role } = req.body;
+  
+  if (!name || !email) {
+    console.log('Missing required fields:', { name, email });
+    return res.status(400).json({ 
+      error: 'Missing required fields',
+      details: !name ? 'Name is required' : 'Email is required'
+    });
   }
 
   try {
     // Check if user already exists in Firebase
     let userRecord;
     try {
+      console.log('Attempting to get user from Firebase:', email);
       userRecord = await admin.auth().getUserByEmail(email);
+      console.log('Existing user found in Firebase:', userRecord.uid);
     } catch (error) {
       if (error.code === 'auth/user-not-found') {
-        // Create new Firebase user if they don't exist
-        userRecord = await admin.auth().createUser({
-          email,
-          displayName: name,
-          photoURL: profilePic || '',
-        });
+        console.log('User not found in Firebase, creating new user');
+        try {
+          // Create user without photoURL if not provided or empty
+          const createUserData = {
+            email,
+            displayName: name
+          };
+          // Only add photoURL if it's a valid URL
+          if (profilePic && profilePic.trim() !== '') {
+            createUserData.photoURL = profilePic;
+          }
+          
+          userRecord = await admin.auth().createUser(createUserData);
+          console.log('Successfully created new Firebase user:', userRecord.uid);
+        } catch (createError) {
+          console.error('Error creating Firebase user:', {
+            code: createError.code,
+            message: createError.message,
+            stack: createError.stack
+          });
+          throw createError;
+        }
       } else {
+        console.error('Firebase error:', {
+          code: error.code,
+          message: error.message,
+          stack: error.stack
+        });
         throw error;
       }
     }
@@ -72,11 +102,28 @@ router.post('/register', async (req, res) => {
         updatedAt = excluded.updatedAt
     `;
 
-    db.run(sql, [uid, name, email, profilePic || '', role || 'user', now, now], function (err) {
+    console.log('Executing SQL with values:', {
+      uid,
+      name,
+      email,
+      profilePic: profilePic || null,
+      role: role || 'user',
+      now
+    });
+    
+    db.run(sql, [uid, name, email, profilePic || null, role || 'user', now, now], function (err) {
       if (err) {
-        console.error('Error registering/updating user:', err);
-        return res.status(500).json({ error: 'Failed to register/update user' });
+        console.error('SQL Error:', {
+          message: err.message,
+          stack: err.stack,
+          code: err.code
+        });
+        return res.status(500).json({ 
+          error: 'Failed to register/update user',
+          details: err.message
+        });
       }
+      console.log('User successfully registered in database');
       return res.status(201).json({ 
         message: 'User registered/updated successfully',
         user: {
@@ -88,8 +135,16 @@ router.post('/register', async (req, res) => {
       });
     });
   } catch (error) {
-    console.error('Firebase Admin Error:', error.message);
-    return res.status(500).json({ error: 'Firebase Admin user creation failed' });
+    console.error('Registration error:', {
+      code: error.code,
+      message: error.message,
+      stack: error.stack
+    });
+    return res.status(500).json({ 
+      error: 'Registration failed',
+      details: error.message,
+      code: error.code
+    });
   }
 });
 
@@ -178,15 +233,31 @@ router.post('/verify-email', async (req, res) => {
 });
 // GET /users/debug-all - Debug endpoint to see all users
 router.get('/debug-all', (req, res) => {
-  console.log('Getting all users for debugging');
+  console.log('Debug-all endpoint hit');
+  console.log('Request headers:', req.headers);
   
   db.all('SELECT id, name, email, LOWER(email) as normalized_email, role FROM users', [], (err, rows) => {
     if (err) {
-      console.error('Error fetching all users:', err);
-      return res.status(500).json({ error: 'Server error retrieving users' });
+      console.error('Error in debug-all:', err);
+      return res.status(500).json({ 
+        error: 'Server error retrieving users',
+        details: err.message 
+      });
+    }
+    
+    console.log('Debug-all query results:', rows);
+    
+    if (!rows || rows.length === 0) {
+      console.log('No users found in database');
+      return res.json({
+        message: "No users found in database",
+        userCount: 0,
+        users: []
+      });
     }
     
     return res.json({
+      message: "Users retrieved successfully",
       userCount: rows.length,
       users: rows
     });
@@ -224,6 +295,110 @@ router.get('/debug-email/:email', (req, res) => {
       });
     });
   });
+});
+
+// PUT /users/:id - Update a user
+router.put('/:id', async (req, res) => {
+  console.log('=== Starting user update ===');
+  const userId = req.params.id;
+  const updateData = req.body;
+  console.log('Update request:', { userId, updateData });
+
+  try {
+    // First update in Firebase if needed
+    if (updateData.email || updateData.password || updateData.displayName) {
+      try {
+        const firebaseUpdateData = {};
+        if (updateData.email) firebaseUpdateData.email = updateData.email;
+        if (updateData.password) firebaseUpdateData.password = updateData.password;
+        if (updateData.name) firebaseUpdateData.displayName = updateData.name;
+
+        console.log('Updating Firebase user:', { userId, firebaseUpdateData });
+        await admin.auth().updateUser(userId, firebaseUpdateData);
+      } catch (error) {
+        console.error('Firebase update error:', error);
+        return res.status(500).json({
+          error: 'Failed to update Firebase user',
+          details: error.message
+        });
+      }
+    }
+
+    // Then update in local database
+    const now = new Date().toISOString();
+    const updates = [];
+    const values = [];
+    
+    if (updateData.name) {
+      updates.push('name = ?');
+      values.push(updateData.name);
+    }
+    if (updateData.email) {
+      updates.push('email = ?');
+      values.push(updateData.email);
+    }
+    if (updateData.role) {
+      updates.push('role = ?');
+      values.push(updateData.role);
+    }
+    if (updateData.profilePic !== undefined) {
+      updates.push('profilePic = ?');
+      values.push(updateData.profilePic || null);
+    }
+    
+    updates.push('updatedAt = ?');
+    values.push(now);
+    
+    // Add userId at the end for WHERE clause
+    values.push(userId);
+
+    const sql = `
+      UPDATE users 
+      SET ${updates.join(', ')}
+      WHERE id = ?
+    `;
+
+    console.log('Executing SQL update:', { sql, values });
+
+    db.run(sql, values, function(err) {
+      if (err) {
+        console.error('Database update error:', err);
+        return res.status(500).json({
+          error: 'Failed to update user in database',
+          details: err.message
+        });
+      }
+
+      if (this.changes === 0) {
+        return res.status(404).json({
+          error: 'User not found'
+        });
+      }
+
+      // Get updated user data
+      db.get('SELECT * FROM users WHERE id = ?', [userId], (err, user) => {
+        if (err) {
+          console.error('Error fetching updated user:', err);
+          return res.status(500).json({
+            error: 'Failed to fetch updated user',
+            details: err.message
+          });
+        }
+
+        console.log('User successfully updated');
+        res.json({
+          message: 'User updated successfully',
+          user
+        });
+      });
+    });
+  } catch (error) {
+    console.error('Update error:', error);
+    res.status(500).json({
+      error: 'Update failed',
+      details: error.message
+    });
+  }
 });
 
 module.exports = router;

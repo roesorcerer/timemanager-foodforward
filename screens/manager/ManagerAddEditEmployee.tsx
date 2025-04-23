@@ -18,7 +18,7 @@ const EmployeeManagerScreen = () => {
   const [employeeList, setEmployeeList] = useState<User[]>([]);
   
   const { users, loading: loadingUsers, refreshUsers } = useUserList();
-  const { deleteEmployee, loading: loadingManagement } = useEmployeeManagement();
+  const { addEmployee, deleteEmployee, loading: loadingManagement } = useEmployeeManagement();
 
   // Load users only once when component mounts
   useEffect(() => {
@@ -36,8 +36,11 @@ const EmployeeManagerScreen = () => {
   const handleAddEmployee = () => setAddModalVisible(true);
 
   const handleSaveNewEmployee = async (newEmployee: Omit<User, 'id'>) => {
-    setAddModalVisible(false);
-    await refreshUsers();
+    const success = await addEmployee(newEmployee);
+    if (success) {
+      setAddModalVisible(false);
+      await refreshUsers();
+    }
   };
 
   const handleSaveEditedEmployee = async (updatedEmployee: User) => {

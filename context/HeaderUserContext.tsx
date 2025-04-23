@@ -22,19 +22,23 @@ const HeaderUserProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [loading, setLoading] = useState<boolean>(true);
 
   const fetchUserData = async (uid: string) => {
+    console.log('[HeaderUser] Fetching data for user:', uid);
     try {
       const res = await fetch(`${API_URL}/users/${uid}`);
-      if (!res.ok) throw new Error('Failed to fetch user data');
+      if (!res.ok) {
+        console.error(`Failed to fetch user data: ${res.status} ${res.statusText}`);
+        return;
+      }
       const data = await res.json();
-      console.log('[HeaderUser] Loaded user:', data);
+      console.log('[HeaderUser] Loaded user data:', data);
       setUser(data);
     } catch (err) {
       console.error('Failed to load header user:', err);
-      setUser(null);
     }
   };
 
   const refreshUser = async () => {
+    console.log('[HeaderUser] Refreshing user data');
     const currentUser = auth.currentUser;
     if (currentUser) {
       await fetchUserData(currentUser.uid);
@@ -42,17 +46,31 @@ const HeaderUserProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   useEffect(() => {
+    console.log('[HeaderUser] Setting up auth state listener');
     const unsubscribe = onAuthStateChanged(auth, async (firebaseUser) => {
+      console.log('[HeaderUser] Auth state changed:', firebaseUser?.uid);
+      
       if (!firebaseUser) {
+        console.log('[HeaderUser] No user logged in');
         setUser(null);
         setLoading(false);
         return;
       }
 
-      await fetchUserData(firebaseUser.uid);
-      setLoading(false);
+      setLoading(true);
+      try {
+        await fetchUserData(firebaseUser.uid);
+      } catch (err) {
+        console.error('[HeaderUser] Error in auth state change:', err);
+      } finally {
+        setLoading(false);
+      }
     });
-    return () => unsubscribe();
+
+    return () => {
+      console.log('[HeaderUser] Cleaning up auth state listener');
+      unsubscribe();
+    };
   }, []);
 
   return (

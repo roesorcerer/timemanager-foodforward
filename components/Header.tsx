@@ -9,6 +9,7 @@ import {
   Platform,
   StatusBar,
   SafeAreaView,
+  ActivityIndicator,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
@@ -23,9 +24,43 @@ export interface HeaderProps {
 
 const Header: React.FC<HeaderProps> = ({ isVisible, onClose, onOpen }) => {
   const router = useRouter();
-  const { user, loading } = useHeaderUser();
-  console.log('[Header] Rendered with user:', user);
-  if (loading || !user) return null;
+  const { user, loading, refreshUser } = useHeaderUser();
+  console.log('[Header] Rendered with user:', user, 'loading:', loading);
+
+  // Add a retry mechanism if user is null but not loading
+  React.useEffect(() => {
+    if (!user && !loading) {
+      console.log('[Header] No user data but not loading, attempting refresh');
+      refreshUser();
+    }
+  }, [user, loading, refreshUser]);
+
+  if (loading) {
+    return (
+      <SafeAreaView
+        style={{
+          backgroundColor: '#2563eb',
+          paddingTop: Platform.OS === 'android' ? StatusBar.currentHeight : 0,
+        }}
+      >
+        <View style={{
+          flexDirection: 'row',
+          alignItems: 'center',
+          justifyContent: 'center',
+          paddingHorizontal: 16,
+          height: 64
+        }}>
+          <ActivityIndicator color="white" />
+        </View>
+      </SafeAreaView>
+    );
+  }
+
+  // Only return null if we're sure there's no user
+  if (!user) {
+    console.log('[Header] No user data available');
+    return null;
+  }
 
   return (
     <>

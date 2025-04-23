@@ -10,17 +10,43 @@ export const useEmployeeManagement = () => {
     setLoading(true);
     setError(null);
     try {
-      const response = await fetch(`${API_URL}/manager/employees`, {
+      // First, create the Firebase user
+      const firebaseResponse = await fetch(`${API_URL}/users/register`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify(employeeData),
+        body: JSON.stringify({
+          name: employeeData.name,
+          email: employeeData.email,
+          role: employeeData.role || 'user',
+          profilePic: employeeData.profilePic || '',
+        }),
       });
 
-      if (!response.ok) {
-        const data = await response.json();
-        throw new Error(data.error || 'Failed to add employee');
+      if (!firebaseResponse.ok) {
+        const data = await firebaseResponse.json();
+        throw new Error(data.error || 'Failed to create Firebase user');
+      }
+
+      const { user } = await firebaseResponse.json();
+      
+      // Now update the user with password if provided
+      if (employeeData.password) {
+        const updateResponse = await fetch(`${API_URL}/users/${user.id}`, {
+          method: 'PUT',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            password: employeeData.password,
+          }),
+        });
+
+        if (!updateResponse.ok) {
+          const data = await updateResponse.json();
+          throw new Error(data.error || 'Failed to set password');
+        }
       }
 
       return true;

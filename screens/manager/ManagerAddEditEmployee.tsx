@@ -7,6 +7,7 @@ import Button from '../../components/Button';
 import MapButton from '../../components/MapButton';
 import AddEmployeeModal from './AddEmployeeModal';
 import EditEmployeeModal from './EditEmployeeModel';
+import RemoveEmployeeModal from './RemoveEmployeeModal';
 import { User } from '../../models/Users';
 import { useUserList } from '../../hooks/useUsersList';
 import { useEmployeeManagement } from '../../hooks/useEmployeeManagement';
@@ -15,11 +16,14 @@ const EmployeeManagerScreen = () => {
   const [selectedEmployee, setSelectedEmployee] = useState<User | null>(null);
   const [isAddModalVisible, setAddModalVisible] = useState(false);
   const [isEditModalVisible, setEditModalVisible] = useState(false);
+  const [isRemoveModalVisible, setRemoveModalVisible] = useState(false);
   const [employeeList, setEmployeeList] = useState<User[]>([]);
+
+  
   
   const { users, loading: loadingUsers, refreshUsers } = useUserList();
   const { addEmployee, deleteEmployee, loading: loadingManagement } = useEmployeeManagement();
-
+  
   // Load users only once when component mounts
   useEffect(() => {
     const loadInitialData = async () => {
@@ -33,13 +37,29 @@ const EmployeeManagerScreen = () => {
     setEmployeeList(users);
   }, [users]);
 
+  // Opens a modal for adding a new user
   const handleAddEmployee = () => setAddModalVisible(true);
 
-  const handleSaveNewEmployee = async (newEmployee: Omit<User, 'id'>) => {
-    const success = await addEmployee(newEmployee);
-    if (success) {
+    // Opens the modal for deleting a task
+    const handleRemoveEmployee = () => {
+      setRemoveModalVisible(true);
+    };
+
+  const handleSaveNewEmployee = async (newEmployee: User) => {
+    if (!newEmployee.name.trim()) return; // If Employee Name is empty, don't save
+
+    const employeeToAdd = {
+      id: Date.now().toString(), // Generate a unique ID
+      name: newEmployee.name.trim(),
+      email: newEmployee.email.trim(),
+      passoword: newEmployee.password,
+      role: newEmployee.role
+    };
+
+    const createdEmployee = await addEmployee(employeeToAdd);
+    if (createdEmployee) {
+      refreshUsers(); // Refresh the Employee list
       setAddModalVisible(false);
-      await refreshUsers();
     }
   };
 
@@ -48,6 +68,7 @@ const EmployeeManagerScreen = () => {
     await refreshUsers();
   };
 
+
   const handleDeleteEmployee = async (employeeId: string | number | undefined) => {
     if (!employeeId) return;
     const success = await deleteEmployee(employeeId.toString());
@@ -55,6 +76,15 @@ const EmployeeManagerScreen = () => {
       await refreshUsers();
     }
   };
+
+  const handleSaveRemovedUser = async (employeeId: string) => {
+    const success = await deleteEmployee(employeeId.toString());
+    if (success) {
+      refreshUsers(); // Refresh the Employee list
+      setRemoveModalVisible(false);
+    }
+  };
+
 
   return (
     <View style={styles.container}>
@@ -91,7 +121,7 @@ const EmployeeManagerScreen = () => {
                   </TouchableOpacity>
                   <TouchableOpacity
                     style={styles.rejectButton}
-                    onPress={() => user.id && handleDeleteEmployee(user.id)}>
+                    onPress={() => handleRemoveEmployee()}>
                     <Text style={styles.buttonText}>Delete</Text>
                   </TouchableOpacity>
                 </View>
@@ -129,6 +159,13 @@ const EmployeeManagerScreen = () => {
         onClose={() => setAddModalVisible(false)}
         onAdd={handleSaveNewEmployee}
       />
+      <RemoveEmployeeModal
+        visible={isRemoveModalVisible}
+        employeeList={employeeList}
+        onClose={() => setRemoveModalVisible(false)}
+        onConfirm={handleSaveRemovedUser}
+      />
+
     </View>
   );
 };

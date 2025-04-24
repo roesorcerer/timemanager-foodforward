@@ -10,7 +10,7 @@ import {
   storeUserData,
   getUserData,
   getUserRole,
-  UserData
+  //UserData not used 
 } from '../config/firebase';
 import { Colors } from '../constants/Theme';
 import * as WebBrowser from 'expo-web-browser';

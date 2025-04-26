@@ -8,12 +8,14 @@ import { Colors } from '../constants/Theme';
 import Screen from '../components/Screen';
 import Button from '../components/Button';
 import ManualEntryModal from '@/screens/ManualEntryModal';
-import { TimeEntry } from '../services/TimeEntry';
+import { TimeEntry } from '../models/TimeEntry';
 import { ScrollView } from 'react-native';
 import ClockOutModal from './ClockOutModal';
-import { clockOut } from '@/services/userHomeScreen/clockService';
+//import { clockOut } from '@/services/userHomeScreen/clockService';
+import { clockInUser, clockOutUser } from '@/services/userHomeScreen/timeEntryService';
 
 const UserHomeScreen = () => {
+
   const [userName, setUserName] = useState('');
   const [lastShiftDate, setLastShiftDate] = useState('No recent shifts');
   const [weekRange, setWeekRange] = useState('');
@@ -234,7 +236,7 @@ useEffect(() => {
   }, [userId]);
 
 
-  const handleClockAction = () => {
+  const handleClockAction = async () => {
     const now = new Date();
     console.log('Clock action pressed, current state:', isClockedIn ? 'clocked in' : 'not clocked in');
     
@@ -245,6 +247,10 @@ useEffect(() => {
       setClockInTime(formatDate(now));
       setRawClockIn(now);
       setTimer(0);
+
+      const { entry } = await clockInUser("123", rawClockIn);
+      console.log(`created time entry with id ${entry.id}`)
+      setCurrentEntryId(entry.id)
     
       const id = setInterval(() => {
         setTimer(prev => prev + 1);
@@ -409,7 +415,7 @@ useEffect(() => {
     visible={isModalVisible}
     onClose={() => setIsModalVisible(false)}
     onSave={handleSaveEntry}
-    userId={1}
+    userId={userId}
   />
 
   <ClockOutModal
@@ -418,7 +424,7 @@ useEffect(() => {
     onSave={handleClockOutModalSave}
     ClockInTime={rawClockIn}
     ShiftId={currentEntryId}
-    UserId={"1"}
+    UserId={userId}
   />
 
 

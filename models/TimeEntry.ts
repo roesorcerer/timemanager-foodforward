@@ -1,10 +1,15 @@
 export interface TimeEntry {
-    clockIn?: Date;
-    clockOut?: Date;
-    taskId?: string | [];
-    description?: string;
-    userId: string;
-    duration?: number;
-    shiftId?: string;
-    approved?: boolean;
-  }
+  id: number;
+  userId: string;
+  userName?: string;
+  clockIn: string;
+  clockOut: string | null;
+  isClockedIn: number;
+  taskId?: string;
+  taskName?: string;
+  description?: string;
+  approvalStatus: 'pending' | 'approved' | 'rejected' | null;
+  duration?: number;
+  createdAt: string;
+  updatedAt: string;
+}

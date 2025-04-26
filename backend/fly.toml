@@ -1,0 +1,50 @@
+# fly.toml app configuration file generated for ff-time-backend-weathered-glitter-4884 on 2025-04-18T17:32:18-05:00
+#
+# See https://fly.io/docs/reference/configuration/ for information about how to use this file.
+#
+
+app = 'ff-time-backend-weathered-glitter-4884'
+primary_region = 'ord'
+kill_signal = "SIGINT"
+kill_timeout = 5
+
+[build]
+  dockerfile = 'Dockerfile'
+    context    = "."
+
+
+[[vm]]
+  memory = '1gb'
+  cpu_kind = 'shared'
+  cpus = 1
+
+
+[processes]
+  app = 'node server.js'
+
+# ── ADD THIS ────────────────────────────────────────────────────────────────
+
+[[services]]
+  processes     = ["app"]
+  internal_port = 3000
+  protocol      = "tcp"
+
+  # Optional health‑check: will GET / every 10s
+  [services.http_checks]
+    path     = "/"
+    interval = "10s"
+    timeout  = "2s"
+
+  # Expose publicly on port 80 (HTTP) and 443 (HTTPS)
+  [[services.ports]]
+    port      = 80
+    handlers  = ["http"]
+  [[services.ports]]
+    port      = 443
+    handlers  = ["http"]
+
+    [[mounts]]
+  source      = "sqlite_data"
+  destination = "/data"
+
+# ────────────────────────────────────────────────────────────────────────────

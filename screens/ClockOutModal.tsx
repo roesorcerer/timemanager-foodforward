@@ -16,9 +16,10 @@ import Button from '../components/Button';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { Calendar } from 'react-native-calendars';
 import { FontAwesome5 } from '@expo/vector-icons';
-import { TimeEntry } from '../services/TimeEntry';
+import { TimeEntry } from '../models/TimeEntry';
 import axios from 'axios';
-import { clockOut } from '@/services/userHomeScreen/clockService';
+import { clockOutUser, getTasks } from '@/services/userHomeScreen/timeEntryService';
+import { Task } from '../models/Task'
 
 // Define available tasks
 const AVAILABLE_TASKS = [
@@ -61,7 +62,11 @@ const ClockOutModal: React.FC<ClockOutModalProps> = ({
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [shiftId, setShiftId] = useState<string>('');
   const [userId, setUserId] = useState<string>('');
-  
+  const [tasks, setTasks] = useState<Task[]>([]);
+  const [selectedTask, setSelectedTask] = useState<Task | null>(null);
+
+
+
   // UI state for task picker
   const [showTaskDropdown, setShowTaskDropdown] = useState<boolean>(false);
   
@@ -69,8 +74,19 @@ const ClockOutModal: React.FC<ClockOutModalProps> = ({
   useEffect(() => {
     if (visible) {
       resetForm();
+      loadTasks();
     }
   }, [visible]);
+
+  const loadTasks = async () => {
+    try {
+      const fetchedTasks = await getTasks(); 
+      setTasks(fetchedTasks);
+    } catch (err) {
+      console.error("Failed to load tasks:", err);
+    }
+  };
+
 
   // Reset form to defaults
   const resetForm = () => {
@@ -84,10 +100,9 @@ const ClockOutModal: React.FC<ClockOutModalProps> = ({
     setShowTaskDropdown(false);
     setShiftId(ShiftId);
     setUserId(UserId);
+    calculateDuration();
   };
   
-
-
   // Calculate duration in minutes
   const calculateDuration = (): number => {
 
@@ -106,7 +121,7 @@ const ClockOutModal: React.FC<ClockOutModalProps> = ({
     try {
       setError('');
     
-      if (!selectedTaskId) {
+      if (!selectedTask) {
         setError('Please select a task');
         return;
       }
@@ -114,19 +129,26 @@ const ClockOutModal: React.FC<ClockOutModalProps> = ({
       // Show loading indicator
       setIsLoading(true);
       
-      const success = await clockOut(shiftId,
-                                     clockInTime,
-                                     clockOutTime,
-                                     selectedTaskId,
-                                     userId );
+      //const success = await clockOut(shiftId,
+      //                               clockInTime,
+      //                               clockOutTime,
+      //                               selectedTaskId,
+      //                               userId );
 
       
-      if (!success) {
-        throw "service failed to save entry";
-      }
+      //if (!success) {
+      //  throw "service failed to save entry";
+     // }
 
       // Send to backend
       //await submitTimeEntry(timeEntry);
+
+      if (selectedTask === null) {
+        setError('Please select a task');
+        return;
+      }
+
+      await clockOutUser("123", shiftId, clockOutTime, selectedTask.name, description)
       
       // Save entry locally via callback
       onSave();
@@ -185,50 +207,48 @@ const ClockOutModal: React.FC<ClockOutModalProps> = ({
             <ScrollView style={styles.formContainer} contentContainerStyle={styles.formContentContainer}>
               
               {/* Task Selector */}
-              <View style={styles.inputGroup}>
-                <Text style={styles.inputLabel}>Task Performed:</Text>
-                <TouchableOpacity
-                  onPress={() => setShowTaskDropdown(!showTaskDropdown)}
-                  style={styles.customPickerInput}
-                >
-                  <Text style={styles.pickerText}>
-                    {selectedTaskId ? getTaskLabel(selectedTaskId) : 'Select Task'}
-                  </Text>
-                  <FontAwesome5 
-                    name={showTaskDropdown ? "chevron-up" : "chevron-down"} 
-                    size={16} 
-                    color="#4b5563" 
-                  />
-                </TouchableOpacity>
-              </View>
+              <Text style={styles.inputLabel}>Task Performed:</Text>
+              <TouchableOpacity
+                onPress={() => setShowTaskDropdown(!showTaskDropdown)}
+                style={styles.customPickerInput}
+              >
+                <Text style={styles.pickerText}>
+                  {selectedTask ? selectedTask.name : 'Select Task'}
+                </Text>
+                <FontAwesome5 
+                  name={showTaskDropdown ? "chevron-up" : "chevron-down"} 
+                  size={16} 
+                  color="#4b5563" 
+                />
+              </TouchableOpacity>
 
-              {/* Task Dropdown */}
               {showTaskDropdown && (
                 <View style={styles.dropdownContainer}>
-                  <ScrollView contentContainerStyle={{ flexGrow: 1 }}>
-                  {AVAILABLE_TASKS.map(task => (
-                    <TouchableOpacity 
-                      key={task.id}
-                      style={[
-                        styles.dropdownItem,
-                        selectedTaskId === task.id && styles.dropdownItemSelected
-                      ]}
-                      onPress={() => {
-                        setSelectedTaskId(task.id);
-                        setShowTaskDropdown(false);
-                      }}
-                    >
-                      <Text style={[
-                        styles.dropdownItemText,
-                        selectedTaskId === task.id && styles.dropdownItemTextSelected
-                      ]}>
-                        {task.label}
-                      </Text>
-                    </TouchableOpacity>
-                  ))}
+                  <ScrollView>
+                    {tasks.map(task => (
+                      <TouchableOpacity 
+                        key={task.id}
+                        style={[
+                          styles.dropdownItem,
+                          selectedTask?.id === task.id && styles.dropdownItemSelected
+                        ]}
+                        onPress={() => {
+                          setSelectedTask(task);
+                          setShowTaskDropdown(false);
+                        }}
+                      >
+                        <Text style={[
+                          styles.dropdownItemText,
+                          selectedTask?.id === task.id && styles.dropdownItemTextSelected
+                        ]}>
+                          {task.name}
+                        </Text>
+                      </TouchableOpacity>
+                    ))}
                   </ScrollView>
                 </View>
               )}
+
 
               {/* Description Input */}
               <View style={styles.inputGroup}>

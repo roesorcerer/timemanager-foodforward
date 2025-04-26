@@ -16,8 +16,10 @@ import Button from '../components/Button';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { Calendar } from 'react-native-calendars';
 import { FontAwesome5 } from '@expo/vector-icons';
-import { TimeEntry } from '../services/TimeEntry';
+import { TimeEntry } from '../models/TimeEntry'
+import { Task } from '../models/Task'
 import axios from 'axios';
+import { createManualEntry, getTasks } from '@/services/userHomeScreen/timeEntryService';
 
 // Define available tasks
 const AVAILABLE_TASKS = [
@@ -38,7 +40,7 @@ interface ManualEntryModalProps {
   visible: boolean;
   onClose: () => void;
   onSave: (entry: TimeEntry) => void;
-  userId: number; // User ID from authentication
+  userId: string; // User ID from authentication
 }
 
 const ManualEntryModal: React.FC<ManualEntryModalProps> = ({ 
@@ -55,6 +57,10 @@ const ManualEntryModal: React.FC<ManualEntryModalProps> = ({
   const [description, setDescription] = useState<string>('');
   const [error, setError] = useState<string>('');
   const [isLoading, setIsLoading] = useState<boolean>(false);
+  const [currentTasks, setCurrentTasks] = useState<any[]>([]);
+
+  const [tasks, setTasks] = useState<Task[]>([]);
+  const [selectedTask, setSelectedTask] = useState<Task | null>(null);
   
   // UI state for date & time pickers
   const [showCalendar, setShowCalendar] = useState<boolean>(false);
@@ -62,20 +68,40 @@ const ManualEntryModal: React.FC<ManualEntryModalProps> = ({
   const [showClockOutPicker, setShowClockOutPicker] = useState<boolean>(false);
   const [showTaskDropdown, setShowTaskDropdown] = useState<boolean>(false);
   
+
   // Reset form when modal is opened
   useEffect(() => {
-    if (visible) {
+
+    const loadData = async () => {
       resetForm();
+      loadTasks();
+    }
+
+    if (visible) {
+      loadData();
     }
   }, [visible]);
 
+  const loadTasks = async () => {
+    try {
+      const fetchedTasks = await getTasks(); 
+      setTasks(fetchedTasks);
+    } catch (err) {
+      console.error("Failed to load tasks:", err);
+    }
+  };
+
+
   // Reset form to defaults
-  const resetForm = () => {
+  const resetForm = async () => {
     const now = new Date();
     // Set clock out 8 hours after clock in by default
     const defaultClockOut = new Date(now);
     defaultClockOut.setHours(now.getHours() + 8);
-    
+
+    const tasks = await getTasks();
+    console.log(`fetched tasks ${tasks}`);
+
     setSelectedDate(new Date());
     setClockInTime(now);
     setClockOutTime(defaultClockOut);
@@ -172,7 +198,7 @@ const ManualEntryModal: React.FC<ManualEntryModalProps> = ({
         return;
       }
 
-      if (!selectedTaskId) {
+      if (!selectedTask) {
         setError('Please select a task');
         return;
       }
@@ -188,13 +214,21 @@ const ManualEntryModal: React.FC<ManualEntryModalProps> = ({
       }
 
       // Create time entry object
+
+      const now = new Date();
+
       const timeEntry: TimeEntry = {
-        clockIn: fullClockIn,
-        clockOut: fullClockOut,
-        taskId: selectedTaskId,
+        id: -1,
+        clockIn: fullClockIn.toISOString(),
+        clockOut: fullClockOut.toISOString(),
+        isClockedIn: 0,
+        taskId: selectedTask.name, 
         description: description.trim(),
         userId: "2", // From props
-        duration: durationSeconds
+        duration: durationSeconds,
+        approvalStatus: 'pending',
+        createdAt: now.toISOString(),
+        updatedAt: now.toISOString()
       };
 
       // Show loading indicator
@@ -220,13 +254,13 @@ const ManualEntryModal: React.FC<ManualEntryModalProps> = ({
   };
 
   // Submit time entry to backend
-  const submitTimeEntry = async (entry: TimeEntry): Promise<void> => {
+  const submitTimeEntry = async (entry: TimeEntry) => {
     try {
-      const response = await axios.post(API_URL, entry);
+      const response = await createManualEntry(entry);
       
-      if (response.status !== 201) {
-        throw new Error('Failed to save time entry');
-      }
+      //if (response.status !== 201) {
+      //  throw new Error('Failed to save time entry');
+     // }
       
       return;
     } catch (error) {
@@ -237,7 +271,7 @@ const ManualEntryModal: React.FC<ManualEntryModalProps> = ({
 
   // Get task label from id
   const getTaskLabel = (taskId: string): string => {
-    const task = AVAILABLE_TASKS.find(t => t.id === taskId);
+    const task = currentTasks.find(t => t.id === taskId);
     return task ? task.label : 'Select Task';
   };
 
@@ -361,51 +395,48 @@ const ManualEntryModal: React.FC<ManualEntryModalProps> = ({
               )}
 
               {/* Task Selector */}
-              <View style={styles.inputGroup}>
-                <Text style={styles.inputLabel}>Task Performed:</Text>
-                <TouchableOpacity
-                  onPress={() => setShowTaskDropdown(!showTaskDropdown)}
-                  style={styles.customPickerInput}
-                >
-                  <Text style={styles.pickerText}>
-                    {selectedTaskId ? getTaskLabel(selectedTaskId) : 'Select Task'}
-                  </Text>
-                  <FontAwesome5 
-                    name={showTaskDropdown ? "chevron-up" : "chevron-down"} 
-                    size={16} 
-                    color="#4b5563" 
-                  />
-                </TouchableOpacity>
-              </View>
+              <Text style={styles.inputLabel}>Task Performed:</Text>
+              <TouchableOpacity
+                onPress={() => setShowTaskDropdown(!showTaskDropdown)}
+                style={styles.customPickerInput}
+              >
+                <Text style={styles.pickerText}>
+                  {selectedTask ? selectedTask.name : 'Select Task'}
+                </Text>
+                <FontAwesome5 
+                  name={showTaskDropdown ? "chevron-up" : "chevron-down"} 
+                  size={16} 
+                  color="#4b5563" 
+                />
+              </TouchableOpacity>
 
-              {/* Task Dropdown */}
               {showTaskDropdown && (
                 <View style={styles.dropdownContainer}>
-                  <ScrollView contentContainerStyle={{ flexGrow: 1 }}>
-                  {AVAILABLE_TASKS.map(task => (
-                    <TouchableOpacity 
-                      key={task.id}
-                      style={[
-                        styles.dropdownItem,
-                        selectedTaskId === task.id && styles.dropdownItemSelected
-                      ]}
-                      onPress={() => {
-                        setSelectedTaskId(task.id);
-                        setShowTaskDropdown(false);
-                      }}
-                    >
-                      <Text style={[
-                        styles.dropdownItemText,
-                        selectedTaskId === task.id && styles.dropdownItemTextSelected
-                      ]}>
-                        {task.label}
-                      </Text>
-                    </TouchableOpacity>
-                  ))}
+                  <ScrollView>
+                    {tasks.map(task => (
+                      <TouchableOpacity 
+                        key={task.id}
+                        style={[
+                          styles.dropdownItem,
+                          selectedTask?.id === task.id && styles.dropdownItemSelected
+                        ]}
+                        onPress={() => {
+                          setSelectedTask(task);
+                          setShowTaskDropdown(false);
+                        }}
+                      >
+                        <Text style={[
+                          styles.dropdownItemText,
+                          selectedTask?.id === task.id && styles.dropdownItemTextSelected
+                        ]}>
+                          {task.name}
+                        </Text>
+                      </TouchableOpacity>
+                    ))}
                   </ScrollView>
                 </View>
               )}
-
+              
               {/* Description Input */}
               <View style={styles.inputGroup}>
                 <Text style={styles.inputLabel}>Description:</Text>

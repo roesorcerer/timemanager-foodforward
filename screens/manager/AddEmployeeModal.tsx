@@ -112,7 +112,7 @@ const AddEmployeeModal: React.FC<AddEmployeeModalProps> = ({ visible, onClose, o
               disabled={loading}
             >
               {loading ? (
-                <ActivityIndicator color="#000" />
+                <ActivityIndicator color="#000" size={48}/>
               ) : (
                 <Text style={styles.buttonText}>Add</Text>
               )}

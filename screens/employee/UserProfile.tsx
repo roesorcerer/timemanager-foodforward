@@ -10,6 +10,7 @@ import {
   StyleSheet,
   TextInput,
   Alert,
+  Platform,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
@@ -43,7 +44,11 @@ const UserProfile = () => {
   }, [userInfo]);
 
   if (!userId || loading) {
-    return <ActivityIndicator style={styles.loader} size="large" color="#3b82f6" />;
+    return   <ActivityIndicator
+    style={styles.loader}
+    size={48} 
+    color="#3b82f6"
+  />;
   }
 
   if (error || !userInfo) {

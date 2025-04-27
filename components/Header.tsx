@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   Modal,
   View,
@@ -10,11 +10,13 @@ import {
   StatusBar,
   SafeAreaView,
   ActivityIndicator,
+  StyleSheet,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { useRouter } from 'expo-router';
+import { useRouter, usePathname } from 'expo-router';
 import { useHeaderUser } from '../context/HeaderUserContext';
 import woman from '../assets/images/woman.png';
+import { auth } from '../config/firebase';
 
 export interface HeaderProps {
   isVisible: boolean;
@@ -24,134 +26,103 @@ export interface HeaderProps {
 
 const Header: React.FC<HeaderProps> = ({ isVisible, onClose, onOpen }) => {
   const router = useRouter();
+  const pathname = usePathname();
   const { user, loading, refreshUser } = useHeaderUser();
-  console.log('[Header] Rendered with user:', user, 'loading:', loading);
+  const [menuOpen, setMenuOpen] = useState(false);
+  
+  // Debug logging for user data changes
+  React.useEffect(() => {
+    console.log('[Header] User data changed:', {
+      hasUser: !!user,
+      isRefreshing: loading,
+      loading,
+      timestamp: new Date().toISOString(),
+      userRole: user?.role,
+      pathname
+    });
+  }, [user, loading, pathname]);
 
-  // Add a retry mechanism if user is null but not loading
+  // Retry mechanism for user data
   React.useEffect(() => {
     if (!user && !loading) {
-      console.log('[Header] No user data but not loading, attempting refresh');
+      console.log('[Header] No user data, attempting refresh');
       refreshUser();
     }
   }, [user, loading, refreshUser]);
 
+  // Show loading state while loading
   if (loading) {
-    return (
-      <SafeAreaView
-        style={{
-          backgroundColor: '#2563eb',
-          paddingTop: Platform.OS === 'android' ? StatusBar.currentHeight : 0,
-        }}
-      >
-        <View style={{
-          flexDirection: 'row',
-          alignItems: 'center',
-          justifyContent: 'center',
-          paddingHorizontal: 16,
-          height: 64
-        }}>
-          <ActivityIndicator color="white" />
-        </View>
-      </SafeAreaView>
-    );
-  }
-
-  // Only return null if we're sure there's no user
-  if (!user) {
-    console.log('[Header] No user data available');
+    console.log('[Header] Rendering loading state');
     return null;
   }
 
+  // Only hide header on login screen or root path
+  if (pathname === '/' || pathname === '/(auth)/login') {
+    console.log('[Header] Hiding header for path:', pathname);
+    return null;
+  }
+
+  console.log('[Header] Rendering header with user role:', user?.role);
+  
+  const handleProfilePress = () => {
+    if (user) {
+      router.push('/(tabs)/user');
+    } else {
+      router.push('/(tabs)/home');
+    }
+  };
+
+  const handleLogout = async () => {
+    try {
+      await auth.signOut();
+      router.replace('/');
+    } catch (error) {
+      console.error('Error signing out:', error);
+    }
+  };
+
   return (
-    <>
-      <SafeAreaView
-        style={{
-          backgroundColor: '#2563eb',
-          paddingTop: Platform.OS === 'android' ? StatusBar.currentHeight : 0,
-        }}
-      >
-        <View style={{
-          flexDirection: 'row',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          paddingHorizontal: 16,
-          height: 64
-        }}>
-          <TouchableOpacity onPress={onOpen} style={{ padding: 8 }}>
-            <Ionicons name="menu" size={24} color="#fff" />
-          </TouchableOpacity>
+    <View style={styles.header}>
+      <TouchableOpacity onPress={() => setMenuOpen(true)} style={styles.menuButton}>
+        <Ionicons name="menu" size={40} color="#1f2937" />
+      </TouchableOpacity>
 
-          <Text style={{
-            flex: 1,
-            textAlign: 'center',
-            color: 'white',
-            fontWeight: 'bold',
-            fontSize: 18
-          }}>
-            Food Forward TimeManager⌚
-          </Text>
-
-          <TouchableOpacity onPress={() => router.push('/(tabs)/user')} style={{ padding: 8 }}>
-            <View style={{
-              width: 32,
-              height: 32,
-              borderRadius: 16,
-              overflow: 'hidden',
-              backgroundColor: 'white'
-            }}>
-              <Image
-                source={user.profilePic ? { uri: user.profilePic } : woman}
-                style={{ width: '100%', height: '100%' }}
-                resizeMode="cover"
-              />
-            </View>
-          </TouchableOpacity>
-        </View>
-      </SafeAreaView>
+      <TouchableOpacity onPress={handleProfilePress} style={styles.profileButton}>
+        {user?.profilePic ? (
+          <Image source={{ uri: user.profilePic }} style={styles.profilePic} />
+        ) : (
+          <Ionicons name="person-circle" size={40} color="#1f2937" />
+        )}
+      </TouchableOpacity>
 
       <Modal
-        visible={isVisible}
+        visible={menuOpen}
         transparent
         animationType="slide"
-        onRequestClose={onClose}
+        onRequestClose={() => setMenuOpen(false)}
       >
-        <Pressable
-          style={{
-            flex: 1,
-            backgroundColor: 'rgba(0,0,0,0.3)',
-            justifyContent: 'flex-start'
-          }}
-          onPress={onClose}
-        >
-          <Pressable style={{
-            width: '80%',
-            backgroundColor: 'white',
-            padding: 16,
-            marginTop: 48,
-            marginLeft: 16,
-            borderRadius: 12
-          }}>
-            <Text style={{ fontSize: 20, fontWeight: 'bold', marginBottom: 12 }}>Menu</Text>
+        <View style={styles.modal}>
+          <View style={styles.menuContainer}>
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalTitle}>Menu</Text>
+              <TouchableOpacity onPress={() => setMenuOpen(false)}>
+                <Ionicons name="close" size={40} color="#1f2937" />
+              </TouchableOpacity>
+            </View>
 
-            {user.role === 'admin' ? (
-              <AdminHeaderView onClose={onClose} />
+            {user?.role === 'admin' ? (
+              <AdminHeaderView onClose={() => setMenuOpen(false)} />
             ) : (
-              <EmployeeHeaderView onClose={onClose} />
+              <EmployeeHeaderView onClose={() => setMenuOpen(false)} />
             )}
 
-            <TouchableOpacity onPress={() => { router.push('/(tabs)/user'); onClose(); }}>
-              <Text style={{ fontSize: 16, color: '#1f2937', paddingVertical: 8 }}>
-                User Profile
-              </Text>
+            <TouchableOpacity style={styles.logoutButton} onPress={handleLogout}>
+              <Text style={styles.logoutText}>Logout</Text>
             </TouchableOpacity>
-
-            <TouchableOpacity onPress={onClose} style={{ marginTop: 16, alignSelf: 'flex-end' }}>
-              <Text style={{ fontSize: 14, color: '#3b82f6' }}>Close</Text>
-            </TouchableOpacity>
-          </Pressable>
-        </Pressable>
+          </View>
+        </View>
       </Modal>
-    </>
+    </View>
   );
 };
 
@@ -160,30 +131,20 @@ const AdminHeaderView = ({ onClose }: { onClose: () => void }) => {
 
   return (
     <>
-          <TouchableOpacity onPress={() => { router.push('/(admin)/manager'); onClose(); }}>
-        <Text style={{ fontSize: 16, color: '#1f2937', paddingVertical: 8 }}>
-          Home Screen
-        </Text>
-      </TouchableOpacity>
-      <TouchableOpacity onPress={() => { router.push('/(admin)/pending'); onClose(); }}>
-        <Text style={{ fontSize: 16, color: '#1f2937', paddingVertical: 8 }}>
-          Approve Shifts
-        </Text>
+      <TouchableOpacity onPress={() => { router.push('/(admin)/dashboard'); onClose(); }}>
+        <Text style={styles.menuItem}>Dashboard</Text>
       </TouchableOpacity>
       <TouchableOpacity onPress={() => { router.push('/(admin)/tasks'); onClose(); }}>
-        <Text style={{ fontSize: 16, color: '#1f2937', paddingVertical: 8 }}>
-          Manage Tasks
-        </Text>
+        <Text style={styles.menuItem}>Manage Tasks</Text>
       </TouchableOpacity>
       <TouchableOpacity onPress={() => { router.push('/(admin)/listemployee'); onClose(); }}>
-        <Text style={{ fontSize: 16, color: '#1f2937', paddingVertical: 8 }}>
-          Manage Employees
-        </Text>
+        <Text style={styles.menuItem}>Manage Employees</Text>
       </TouchableOpacity>
-      <TouchableOpacity onPress={() => { router.push('/(admin)/dashboard'); onClose(); }}> 
-        <Text style={{ fontSize: 16, color: '#1f2937', paddingVertical: 8 }}>
-          Admin Reports
-        </Text>
+      <TouchableOpacity onPress={() => { router.push('/(admin)/dashboard'); onClose(); }}>
+        <Text style={styles.menuItem}>Reports</Text>
+      </TouchableOpacity>
+      <TouchableOpacity onPress={() => { router.push('/(admin)/dashboard'); onClose(); }}>
+        <Text style={styles.menuItem}>Settings</Text>
       </TouchableOpacity>
     </>
   );
@@ -195,18 +156,106 @@ const EmployeeHeaderView = ({ onClose }: { onClose: () => void }) => {
   return (
     <>
       <TouchableOpacity onPress={() => { router.push('/(tabs)/home'); onClose(); }}>
-        <Text style={{ fontSize: 16, color: '#1f2937', paddingVertical: 8 }}>
-          Home
-        </Text>
+        <Text style={styles.menuItem}>Home</Text>
       </TouchableOpacity>
       <TouchableOpacity onPress={() => { router.push('/(tabs)/userReports'); onClose(); }}>
-        <Text style={{ fontSize: 16, color: '#1f2937', paddingVertical: 8 }}>
-          My Reports
-        </Text>
+        <Text style={styles.menuItem}>My Reports</Text>
       </TouchableOpacity>
-
     </>
   );
 };
+
+const styles = StyleSheet.create({
+  header: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    padding: 20,
+    backgroundColor: '#fff',
+    borderBottomWidth: 1,
+    borderBottomColor: '#e0e0e0',
+    height: 120,
+    width: '100%',
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    zIndex: 1000,
+  },
+  menuButton: {
+    padding: 10,
+    borderRadius: 12,
+    backgroundColor: '#f5f5f5',
+    minWidth: 50,
+    minHeight: 50,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  menuIcon: {
+    width: 40,
+    height: 40,
+  },
+  profileButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: 10,
+    borderRadius: 12,
+    backgroundColor: '#f5f5f5',
+    minWidth: 50,
+    minHeight: 50,
+  },
+  profilePic: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    marginRight: 12,
+  },
+  modal: {
+    flex: 1,
+    backgroundColor: 'rgba(0, 0, 0, 0.5)',
+    justifyContent: 'flex-start',
+    paddingTop: 120,
+  },
+  menuContainer: {
+    backgroundColor: '#fff',
+    padding: 24,
+    borderRadius: 16,
+    marginHorizontal: 20,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.25,
+    shadowRadius: 3.84,
+    elevation: 5,
+  },
+  modalHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 20,
+  },
+  modalTitle: {
+    fontSize: 20,
+    fontWeight: 'bold',
+    color: '#1f2937',
+  },
+  menuItem: {
+    fontSize: 24,
+    paddingVertical: 24,
+    color: '#333',
+    fontWeight: '500',
+  },
+  logoutButton: {
+    marginTop: 24,
+    paddingVertical: 24,
+    backgroundColor: '#f5f5f5',
+    borderRadius: 12,
+    alignItems: 'center',
+  },
+  logoutText: {
+    color: '#ff4444',
+    fontSize: 24,
+    fontWeight: '500',
+  },
+});
 
 export default Header;

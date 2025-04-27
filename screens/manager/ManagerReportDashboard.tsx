@@ -13,34 +13,18 @@ import PieChart from 'react-native-expo-pie-chart';
 import { BarChart } from 'react-native-gifted-charts';
 import { useTimeManagement } from '../../hooks/useTimeManagement';
 import { Picker } from '@react-native-picker/picker';
-
-interface User {
-  id: string;
-  name: string;
-}
-
-interface Shift {
-  id: number;
-  userId: string;
-  userName: string;
-  clockIn: string;
-  clockOut: string;
-  isClockedIn: number;
-  duration: number;
-  hours_worked: number;
-  taskId: string | null;
-  description: string;
-  approvalStatus: string;
-  createdAt: string;
-  updatedAt: string;
-}
+import { User } from '../../models/Users';
+import { TimeEntry } from '../../models/TimeEntry';
+import { useTaskList } from '../../hooks/useTasks';
+import { Tasks } from '../../models/Tasks';
 
 type OverviewSlice = { key: string; percent: number; color: string };
 
 /* ───── COMPONENT ───── */
 export default function TimeClockingScreen() {
   const { getRecentlyProcessedShifts } = useTimeManagement();
-  const [recentShifts, setRecentShifts] = useState<Shift[]>([]);
+  const { tasks, loading: tasksLoading, error: tasksError } = useTaskList();
+  const [recentShifts, setRecentShifts] = useState<TimeEntry[]>([]);
   const [overviewData, setOverviewData] = useState<OverviewSlice[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -50,6 +34,13 @@ export default function TimeClockingScreen() {
   const timeRanges = ['Week', 'Month', 'Year'];
   const [selectedTimeRange, setSelectedTimeRange] = useState(timeRanges[0]);
   const [modalVisible, setModalVisible] = useState(false);
+
+  // Helper function to get task name from taskId
+  const getTaskName = (taskId: string | null | undefined): string => {
+    if (!taskId) return 'Other';
+    const task = tasks.find(t => t.id === taskId);
+    return task?.name || 'Other';
+  };
 
   // Fetch shifts and calculate overview data
   useEffect(() => {
@@ -61,26 +52,28 @@ export default function TimeClockingScreen() {
         setRecentShifts(shifts);
 
         // Extract unique users
-        const uniqueUsers = shifts.reduce((acc: User[], shift: Shift) => {
+        const uniqueUsers = shifts.reduce((acc: User[], shift: TimeEntry) => {
           if (!acc.find(u => u.id === shift.userId)) {
-            acc.push({ id: shift.userId, name: shift.userName });
+            acc.push({ 
+              id: shift.userId, 
+              name: shift.userName || 'Unknown User',
+              email: '',
+              role: 'user'
+            });
           }
           return acc;
         }, []);
         setUsers(uniqueUsers);
 
-        // Calculate overview data based on selected user
-        const filteredShifts = selectedUser === 'all' 
-          ? shifts 
-          : shifts.filter((shift: Shift) => shift.userId === selectedUser);
-
+        // Calculate overview data for all shifts by default
         const taskCounts: { [key: string]: number } = {};
         let totalHours = 0;
 
-        filteredShifts.forEach((shift: Shift) => {
+        // Process all shifts by default
+        shifts.forEach((shift: TimeEntry) => {
           if (shift.approvalStatus === 'approved') {
-            const taskName = shift.taskId || 'Other';
-            const hours = shift.duration / 3600; // Convert seconds to hours
+            const taskName = getTaskName(shift.taskId);
+            const hours = shift.duration ? shift.duration / 3600 : 0; // Convert seconds to hours
             taskCounts[taskName] = (taskCounts[taskName] || 0) + hours;
             totalHours += hours;
           }
@@ -103,7 +96,36 @@ export default function TimeClockingScreen() {
     };
 
     fetchData();
-  }, [selectedUser]);
+  }, [tasks]); // Add tasks as a dependency
+
+  // Add a new effect to update data when user selection changes
+  useEffect(() => {
+    if (recentShifts.length > 0) {
+      const taskCounts: { [key: string]: number } = {};
+      let totalHours = 0;
+
+      const filteredShifts = selectedUser === 'all' 
+        ? recentShifts 
+        : recentShifts.filter((shift: TimeEntry) => shift.userId === selectedUser);
+
+      filteredShifts.forEach((shift: TimeEntry) => {
+        if (shift.approvalStatus === 'approved') {
+          const taskName = getTaskName(shift.taskId);
+          const hours = shift.duration ? shift.duration / 3600 : 0;
+          taskCounts[taskName] = (taskCounts[taskName] || 0) + hours;
+          totalHours += hours;
+        }
+      });
+
+      const overview: OverviewSlice[] = Object.entries(taskCounts).map(([task, hours]) => ({
+        key: task,
+        percent: Math.round((hours / totalHours) * 100),
+        color: getColorForTask(task)
+      }));
+
+      setOverviewData(overview);
+    }
+  }, [selectedUser, recentShifts, tasks]); // Add tasks as a dependency
 
   // Helper function to get colors for tasks
   const getColorForTask = (task: string): string => {
@@ -249,15 +271,15 @@ export default function TimeClockingScreen() {
                 <View style={{ flex: 1 }}>
                   <Text style={styles.shiftEmployee}>{shift.userName}</Text>
                   <Text style={styles.shiftDetails}>
-                    {new Date(shift.clockIn).toLocaleTimeString([], {
+                    {shift.clockIn ? new Date(shift.clockIn).toLocaleTimeString([], {
                       hour: '2-digit',
                       minute: '2-digit'
-                    })} - {new Date(shift.clockOut).toLocaleTimeString([], {
+                    }) : 'N/A'} - {shift.clockOut ? new Date(shift.clockOut).toLocaleTimeString([], {
                       hour: '2-digit',
                       minute: '2-digit'
-                    })}
+                    }) : 'N/A'}
                   </Text>
-                  <Text style={styles.shiftDetails}>Task: {shift.taskId || 'Other'}</Text>
+                  <Text style={styles.shiftDetails}>Task: {getTaskName(shift.taskId)}</Text>
                   <Text style={styles.shiftDescription}>{shift.description}</Text>
                 </View>
                 <Text
@@ -315,9 +337,11 @@ const styles = StyleSheet.create({
     flex: 1, 
     backgroundColor: '#eef3f9',
     paddingHorizontal: 16,
-    paddingTop: 24,
   },
-  flexColumn: { flex: 1 },
+  flexColumn: { 
+    flex: 1,
+    paddingTop: 80,
+  },
   errorText: { 
     color: 'red', 
     textAlign: 'center', 

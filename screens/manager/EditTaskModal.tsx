@@ -93,7 +93,7 @@ const EditTaskModal: React.FC<EditTaskModalProps> = ({ visible, onClose, task, o
               disabled={loading}
             >
               {loading ? (
-                <ActivityIndicator color="#000" />
+                <ActivityIndicator color="#000" size={48}/>
               ) : (
                 <Text style={styles.buttonText}>Save</Text>
               )}

@@ -186,51 +186,95 @@ router.get('/verify/:id', (req, res) => {
   });
 });
 
-// POST /users/verify-email - Check if a user's email is allowed to access the application
-router.post('/verify-email', async (req, res) => {
-  const { email } = req.body;
-  if (!email) {
-    return res.status(400).json({ error: 'Email is required' });
-  }
+// POST /users/verify - Check if a user's email is allowed to access the application
+router.post('/verify', async (req, res) => {
+  try {
+    const { email } = req.body;
+    console.log('Received verification request for email:', email);
 
-  // Normalize the email (trim and lowercase)
-  const normalizedEmail = email.trim().toLowerCase();
-  console.log('Verifying email:', normalizedEmail);
-  
-  // Use a case-insensitive search using LOWER function for better compatibility
-  const sql = 'SELECT * FROM users WHERE LOWER(email) = LOWER(?)';
-  
-  db.get(sql, [normalizedEmail], (err, row) => {
-    if (err) {
-      console.error(`Error verifying email ${normalizedEmail}:`, err);
-      return res.status(500).json({ 
-        error: 'Server error verifying user',
-        details: err.message 
+    if (!email) {
+      return res.status(400).json({ 
+        allowed: false, 
+        message: 'Email is required' 
       });
     }
-    
-    if (!row) {
-      console.log(`Email ${normalizedEmail} not found in database`);
-      return res.status(404).json({ 
-        allowed: false,
-        message: 'Email not found in allowed users list'
-      });
-    }
-    
-    console.log(`Email ${normalizedEmail} verified successfully, role: ${row.role}`);
-    return res.json({
-      allowed: true,
-      role: row.role,
-      user: {
-        id: row.id,
-        name: row.name,
-        email: row.email,
-        role: row.role,
-        profilePic: row.profilePic
+
+    // Normalize email
+    const normalizedEmail = email.toLowerCase().trim();
+
+    // Try SQLite first
+    const sql = 'SELECT * FROM users WHERE LOWER(email) = LOWER(?)';
+    db.get(sql, [normalizedEmail], async (err, row) => {
+      if (err) {
+        console.error('SQLite error verifying user:', err);
+        // If SQLite fails, try Firestore
+        try {
+          const user = await admin.firestore().collection('users')
+            .where('email', '==', normalizedEmail)
+            .get();
+
+          if (user.empty) {
+            console.log('User not found in Firestore:', normalizedEmail);
+            return res.status(404).json({ 
+              allowed: false, 
+              message: 'User not found' 
+            });
+          }
+
+          const userData = user.docs[0].data();
+          console.log('User found in Firestore:', userData);
+          return res.json({
+            allowed: true,
+            role: userData.role,
+            user: {
+              id: user.docs[0].id,
+              name: userData.name,
+              email: userData.email,
+              role: userData.role,
+              profilePic: userData.profilePic
+            }
+          });
+        } catch (firestoreError) {
+          console.error('Firestore error verifying user:', firestoreError);
+          return res.status(500).json({ 
+            allowed: false, 
+            message: 'Internal server error',
+            error: firestoreError.message 
+          });
+        }
       }
+      
+      if (!row) {
+        console.log('User not found in SQLite:', normalizedEmail);
+        return res.status(404).json({ 
+          allowed: false, 
+          message: 'User not found' 
+        });
+      }
+
+      console.log('User found in SQLite:', row);
+      res.json({
+        allowed: true,
+        role: row.role,
+        user: {
+          id: row.id,
+          name: row.name,
+          email: row.email,
+          role: row.role,
+          profilePic: row.profilePic
+        }
+      });
     });
-  });
+  } catch (error) {
+    console.error('Error verifying user:', error);
+    res.status(500).json({ 
+      allowed: false, 
+      message: 'Internal server error',
+      error: error.message 
+    });
+  }
 });
+
 // GET /users/debug-all - Debug endpoint to see all users
 router.get('/debug-all', (req, res) => {
   console.log('Debug-all endpoint hit');

@@ -168,7 +168,7 @@ const ManualEntryModal: React.FC<ManualEntryModalProps> = ({
             {showClockOutPicker && <DateTimePicker value={clockOutTime} mode="time" display="default" onChange={handleClockOutChange} />}
             {/* Task Picker */}
             <View style={styles.input}>
-              {tasksLoading ? <ActivityIndicator /> : tasksError ? <Text style={styles.error}>{tasksError}</Text> : (
+              {tasksLoading ? <ActivityIndicator size={48}/> : tasksError ? <Text style={styles.error}>{tasksError}</Text> : (
                 <Picker selectedValue={selectedTaskId} onValueChange={setSelectedTaskId} style={styles.picker}>
                   <Picker.Item label="Select Task…" value="" />
                   {tasks.map(t => <Picker.Item key={t.id} label={t.name} value={t.id} />)}

@@ -82,7 +82,7 @@ const RemoveEmployeeModal: React.FC<RemoveEmployeeModalProps> = ({ visible, empl
               disabled={loading || selectedEmployee === null}
             >
               {loading ? (
-                <ActivityIndicator color="#000" />
+                <ActivityIndicator color="#000" size={48}/>
               ) : (
                 <Text style={styles.buttonText}>Remove</Text>
               )}

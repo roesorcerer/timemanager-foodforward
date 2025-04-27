@@ -1,5 +1,5 @@
 // screens/TaskManagerScreen.tsx
-import {View, Text, StyleSheet, TouchableOpacity, Image, SafeAreaView, ScrollView, Pressable, ActivityIndicator} from 'react-native';
+import {View, Text, StyleSheet, TouchableOpacity, Image, SafeAreaView, ScrollView, Pressable, ActivityIndicator, Platform} from 'react-native';
 import React, { useState, useEffect } from 'react';
 import { FontAwesome5 } from '@expo/vector-icons';
 import EditTaskModal from '../manager/EditTaskModal';
@@ -84,7 +84,10 @@ const TaskManagerScreen = () => {
   if (tasksLoading) {
     return (
       <View style={styles.loadingContainer}>
-        <ActivityIndicator size="large" color="#000" />
+        <ActivityIndicator
+            size={48} 
+            color="#000"
+/>
       </View>
     );
   }
@@ -180,7 +183,8 @@ const styles = StyleSheet.create({
     flex: 1, 
     backgroundColor: '#eef3f9', 
     paddingHorizontal: 16, 
-    paddingVertical: 24 
+    paddingVertical: 24,
+    paddingTop: 140,
   },
   loadingContainer: {
     flex: 1,

@@ -82,7 +82,7 @@ const RemoveTaskModal: React.FC<RemoveTaskModalProps> = ({ visible, tasks, onClo
               disabled={loading || selectedTask === null}
             >
               {loading ? (
-                <ActivityIndicator color="#000" />
+                <ActivityIndicator color="#000" size={48}/>
               ) : (
                 <Text style={styles.buttonText}>Remove</Text>
               )}

@@ -1,18 +1,16 @@
 import { Stack } from 'expo-router';
-import { useState } from 'react';
-import Header from '@/components/Header';
+import { StyleSheet } from 'react-native';
 
 export default function AppLayout() {
-  const [menuOpen, setMenuOpen] = useState(false);
-
   return (
-    <>
-      <Header
-        isVisible={menuOpen}
-        onOpen={() => setMenuOpen(true)}
-        onClose={() => setMenuOpen(false)}
-      />
-      <Stack screenOptions={{ headerShown: false }} />
-    </>
+    <Stack 
+      screenOptions={{ 
+        headerShown: false,
+        contentStyle: {
+          flex: 1,
+          backgroundColor: '#eef3f9'
+        }
+      }} 
+    />
   );
 }

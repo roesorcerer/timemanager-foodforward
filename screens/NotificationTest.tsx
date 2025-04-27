@@ -5,12 +5,13 @@ import {
   Pressable,
   Text,
   ActivityIndicator,
+  Platform,
 } from 'react-native';
 
 import {
   initializeNotifications,
   sendImmediateNotificationAsync,
-  scheduleLocalNotificationAsync,
+  scheduleNotification,
 } from '../utils/notifications';
 
 export default function NotificationDemoScreen() {
@@ -37,7 +38,7 @@ export default function NotificationDemoScreen() {
   // Schedule +1 minute
   const handleSchedule = () => {
     const fireAt = new Date(Date.now() + 60_000); // 60 000 ms = 1 min
-    scheduleLocalNotificationAsync(
+    scheduleNotification(
       'Scheduled alert',
       'This fired 1 minute after you tapped!',
       fireAt,
@@ -47,7 +48,7 @@ export default function NotificationDemoScreen() {
   if (!ready) {
     return (
       <SafeAreaView style={styles.container}>
-        <ActivityIndicator size="large" />
+        <ActivityIndicator size={48}  />
       </SafeAreaView>
     );
   }

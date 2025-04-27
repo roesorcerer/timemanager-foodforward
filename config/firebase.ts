@@ -10,13 +10,19 @@ import {
   signInWithEmailAndPassword,
   setPersistence,
   browserLocalPersistence,
-  inMemoryPersistence
+  inMemoryPersistence,
+  UserCredential,
+  User,
+  initializeAuth,
+  getReactNativePersistence,
+  Auth
 } from 'firebase/auth';
 import { getFirestore } from 'firebase/firestore';
 import { Platform } from 'react-native';
 import * as WebBrowser from 'expo-web-browser';
 import * as Google from 'expo-auth-session/providers/google';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import * as AuthSession from 'expo-auth-session';
 
 WebBrowser.maybeCompleteAuthSession();
 
@@ -30,27 +36,31 @@ const firebaseConfig = {
   measurementId: "G-QB5T2RJQHD"
 };
 
+// Define user data interface
+export interface UserData {
+  id: string;
+  email: string;
+  name: string;
+  profilePic?: string;
+}
+
 // Initialize Firebase
 const app = initializeApp(firebaseConfig);
-const auth = getAuth(app);
-const db = getFirestore(app);
 
-// Set Firebase persistence based on platform
-try {
-  // For web, use browser local persistence
-  if (Platform.OS === 'web') {
-    setPersistence(auth, browserLocalPersistence).catch(error => {
-      console.error("Error setting auth persistence:", error);
-    });
-  } else {
-    // For mobile, use in-memory persistence to prevent auto-login issues
-    setPersistence(auth, inMemoryPersistence).catch(error => {
-      console.error("Error setting auth persistence:", error);
-    });
-  }
-} catch (error) {
-  console.log("Persistence setup error:", error);
+// Initialize auth with platform-specific persistence
+let auth: Auth;
+if (Platform.OS === 'web') {
+  auth = getAuth(app);
+  setPersistence(auth, browserLocalPersistence).catch(error => {
+    console.error('Error setting persistence:', error);
+  });
+} else {
+  auth = initializeAuth(app, {
+    persistence: getReactNativePersistence(AsyncStorage)
+  });
 }
+
+const db = getFirestore(app);
 
 // Google OAuth configuration
 const GOOGLE_CLIENT_IDS = {
@@ -65,7 +75,7 @@ const USER_ROLE_KEY = 'user_role';
 
 // Safe AsyncStorage operations that check for platform
 const safeAsyncStorage = {
-  setItem: async (key, value) => {
+  setItem: async (key: string, value: string): Promise<void> => {
     try {
       if (Platform.OS !== 'web' || (typeof window !== 'undefined')) {
         await AsyncStorage.setItem(key, value);
@@ -76,7 +86,7 @@ const safeAsyncStorage = {
     }
   },
   
-  getItem: async (key) => {
+  getItem: async (key: string): Promise<string | null> => {
     try {
       if (Platform.OS !== 'web' || (typeof window !== 'undefined')) {
         return await AsyncStorage.getItem(key);
@@ -88,7 +98,7 @@ const safeAsyncStorage = {
     }
   },
   
-  removeItem: async (key) => {
+  removeItem: async (key: string): Promise<void> => {
     try {
       if (Platform.OS !== 'web' || (typeof window !== 'undefined')) {
         await AsyncStorage.removeItem(key);
@@ -99,7 +109,7 @@ const safeAsyncStorage = {
     }
   },
   
-  multiRemove: async (keys) => {
+  multiRemove: async (keys: string[]): Promise<void> => {
     try {
       if (Platform.OS !== 'web' || (typeof window !== 'undefined')) {
         await AsyncStorage.multiRemove(keys);
@@ -112,7 +122,7 @@ const safeAsyncStorage = {
 };
 
 // Store user data safely
-export const storeUserData = async (userData, role) => {
+export const storeUserData = async (userData: UserData, role: string): Promise<void> => {
   try {
     await safeAsyncStorage.setItem(USER_DATA_KEY, JSON.stringify(userData));
     await safeAsyncStorage.setItem(USER_ROLE_KEY, role);
@@ -123,10 +133,10 @@ export const storeUserData = async (userData, role) => {
 };
 
 // Get user data safely
-export const getUserData = async () => {
+export const getUserData = async (): Promise<UserData | null> => {
   try {
     const userData = await safeAsyncStorage.getItem(USER_DATA_KEY);
-    return userData ? JSON.parse(userData) : null;
+    return userData ? JSON.parse(userData) as UserData : null;
   } catch (error) {
     console.error("Error retrieving user data:", error);
     return null;
@@ -134,7 +144,7 @@ export const getUserData = async () => {
 };
 
 // Get user role safely
-export const getUserRole = async () => {
+export const getUserRole = async (): Promise<string | null> => {
   try {
     return await safeAsyncStorage.getItem(USER_ROLE_KEY);
   } catch (error) {
@@ -144,7 +154,7 @@ export const getUserRole = async () => {
 };
 
 // Clear user data safely
-export const clearUserData = async () => {
+export const clearUserData = async (): Promise<void> => {
   try {
     await safeAsyncStorage.multiRemove([USER_DATA_KEY, USER_ROLE_KEY]);
     console.log("User data cleared from storage");
@@ -154,33 +164,26 @@ export const clearUserData = async () => {
 };
 
 // Email/Password auth
-export const registerWithEmail = (email, password) => {
+export const registerWithEmail = (email: string, password: string): Promise<UserCredential> => {
   return createUserWithEmailAndPassword(auth, email, password);
 };
 
-export const loginWithEmail = (email, password) => {
+export const loginWithEmail = (email: string, password: string): Promise<UserCredential> => {
   return signInWithEmailAndPassword(auth, email, password);
 };
 
+// Define a type for the credential result to match both native and web auth flows
+interface AuthCredentialResult {
+  user: User;
+}
+
 // Custom hook for Google auth with better web support
 export const useGoogleAuth = () => {
-  // Configure Google auth request for native platforms
-  const [request, response, nativePromptAsync] = Google.useAuthRequest({
-    expoClientId: GOOGLE_CLIENT_IDS.webClientId,
+  const [request, response, promptAsync] = Google.useAuthRequest({
     clientId: GOOGLE_CLIENT_IDS.webClientId,
     iosClientId: GOOGLE_CLIENT_IDS.iosClientId,
-    androidClientId: GOOGLE_CLIENT_IDS.androidClientId, 
+    androidClientId: GOOGLE_CLIENT_IDS.androidClientId,
     scopes: ['profile', 'email'],
-    redirectUri: Platform.select({
-      web: 'https://auth.expo.io/@roesorcerer/myapp1',
-      default: 'com.googleusercontent.apps.683097027536-ntsbi26rl9729lbvah7g1krhk11977b9:/oauth2redirect/google'
-    }),
-    usePKCE: true,
-    responseType: Platform.select({
-      web: 'token',
-      default: 'id_token'
-    }),
-    prompt: 'select_account'
   });
 
   // Create a Google provider for direct Firebase auth on web
@@ -191,87 +194,92 @@ export const useGoogleAuth = () => {
     prompt: 'select_account'
   });
 
-  const handleGoogleSignIn = async () => {
+  const handleGoogleSignIn = async (): Promise<AuthCredentialResult | null> => {
     try {
-      console.log("Starting Google Sign-In process...");
-      
-      // First, ensure user is signed out
+      console.log("=== Google Sign-In: Starting process ===");
+      console.log("Platform:", Platform.OS);
+      console.log("Is Expo Go:", __DEV__);
+
+      // Sign out any previous user
       try {
         await signOut(auth);
-        console.log("Previous user signed out");
+        console.log("=== Google Sign-In: Previous user signed out ===");
       } catch (signOutError) {
-        console.log("No user to sign out or error:", signOutError);
+        console.log("=== Google Sign-In: No user to sign out or error ===", signOutError);
       }
-      
-      // Use different auth flow based on platform
+
       if (Platform.OS === 'web') {
-        console.log("Using web authentication flow with Firebase popup");
+        console.log("=== Google Sign-In: Using web authentication flow ===");
         try {
-          // On web, use direct Firebase popup for better cross-origin handling
           const result = await signInWithPopup(auth, googleProvider);
-          console.log("Firebase web sign-in successful");
-          
-          // Return a userCredential-like object to match the mobile flow
-          return { 
-            user: result.user 
-          };
+          console.log("=== Google Sign-In: Firebase web sign-in successful ===", result);
+          return { user: result.user };
         } catch (error) {
-          console.error("Firebase web sign-in error:", error);
+          console.error("=== Google Sign-In: Firebase web sign-in error ===", error);
           throw error;
         }
       } else {
-        // For native platforms, use Expo Auth Session
-        console.log("Using native authentication flow");
-        const result = await nativePromptAsync({ showInRecents: true });
-        console.log("Google OAuth result type:", result.type);
+        console.log("=== Google Sign-In: Using native authentication flow ===");
         
+        // For Expo Go, we'll skip Google Auth and return null
+        if (__DEV__) {
+          console.log("=== Google Sign-In: Running in Expo Go, skipping Google Auth ===");
+          return null;
+        }
+
+        let result;
+        try {
+          result = await promptAsync({ showInRecents: true });
+          console.log("=== Google Sign-In: nativePromptAsync result ===", result);
+        } catch (error) {
+          console.error("=== Google Sign-In: Error during nativePromptAsync ===", error);
+          throw error;
+        }
+
         if (result?.type === 'success') {
           const { authentication } = result;
-          
+          console.log("=== Google Sign-In: Authentication object ===", authentication);
+
           if (!authentication?.accessToken) {
+            console.error("=== Google Sign-In: No access token received from Google ===");
             throw new Error('No access token received from Google');
           }
 
-          console.log("Got Google authentication token, signing in to Firebase...");
-          
-          // Create the appropriate credential based on platform
-          const credential = GoogleAuthProvider.credential(authentication.idToken, authentication.accessToken);
-
-          // Sign in to Firebase
-          const userCredential = await signInWithCredential(auth, credential);
-          
-          if (!userCredential?.user) {
-            throw new Error('Failed to get user credentials from Firebase');
+          try {
+            const credential = GoogleAuthProvider.credential(authentication.idToken, authentication.accessToken);
+            const userCredential = await signInWithCredential(auth, credential);
+            console.log("=== Google Sign-In: Firebase sign-in successful ===", userCredential);
+            return userCredential;
+          } catch (firebaseError) {
+            console.error("=== Google Sign-In: Error signing in to Firebase ===", firebaseError);
+            throw firebaseError;
           }
-
-          console.log("Firebase sign-in successful for:", userCredential.user.email);
-          return userCredential;
         } else if (result?.type === 'error') {
-          console.error("Google Sign-In error:", result.error);
+          console.error("=== Google Sign-In: Google Sign-In error ===", result.error);
           throw new Error(result.error?.message || 'Google Sign-In was canceled or failed');
         } else {
-          console.log("Sign-in was canceled");
+          console.log("=== Google Sign-In: Sign-in was canceled or no result ===", result);
           return null;
         }
       }
     } catch (error) {
-      console.error('Google Sign-In Error:', error);
+      console.error("=== Google Sign-In: Outer catch error ===", error);
       throw error;
     }
   };
 
   return {
     request,
-    response, 
+    response,
     promptAsync: handleGoogleSignIn
   };
 };
 
-export const getCurrentUser = () => {
+export const getCurrentUser = (): User | null => {
   return auth.currentUser;
 };
 
-export const logOut = async () => {
+export const logOut = async (): Promise<void> => {
   try {
     console.log("Signing out user from Firebase...");
     await signOut(auth);

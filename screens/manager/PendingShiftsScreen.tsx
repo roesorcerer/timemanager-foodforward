@@ -5,7 +5,8 @@ import {
   TouchableOpacity,
   ScrollView,
   ActivityIndicator,
-  RefreshControl
+  RefreshControl,
+  Platform
 } from 'react-native';
 import React, { useState, useEffect, useCallback } from 'react';
 import { FontAwesome5 } from '@expo/vector-icons';
@@ -153,7 +154,11 @@ const PendingShiftsScreen = () => {
   if (loading && pendingShifts.length === 0) {
     return (
       <View style={styles.container}>
-        <ActivityIndicator size="large" color="#4CAF50" />
+
+                <ActivityIndicator
+                    size={48} 
+                    color="#4CAF50"
+        />
       </View>
     );
   }

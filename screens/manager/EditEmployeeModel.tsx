@@ -103,7 +103,7 @@ const EditEmployeeModal: React.FC<EditEmployeeModalProps> = ({
               disabled={loading}
             >
               {loading ? (
-                <ActivityIndicator color="#000" />
+                <ActivityIndicator color="#000" size={48}/>
               ) : (
                 <Text style={styles.buttonText}>Save</Text>
               )}

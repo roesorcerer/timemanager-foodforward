@@ -2,7 +2,7 @@ import { Platform } from 'react-native';
 import Constants from 'expo-constants';
 
 // 👇 Update this when you switch Wi‑Fi networks
-const LOCAL_IP = '192.168.0.13';
+const LOCAL_IP = '172.20.10.3';
 
 const isDev = __DEV__;
 const isWeb = Platform.OS === 'web';

@@ -98,7 +98,7 @@ const ManagerHomeScreen = () => {
       <ScrollView contentContainerStyle={styles.scrollContent}>
         {/* Header */}
         <View style={styles.header}>
-          <Text style={styles.headerTitle}>Welcome {user?.name || 'Manager'}! 👋</Text>
+          <Text style={styles.headerTitle}>Welcome {user?.name || 'User'}! 👋</Text>
           <Text style={styles.headerSubtitle}>
             Today is{' '}
             {new Date().toLocaleDateString('en-US', {
@@ -265,7 +265,8 @@ const styles = StyleSheet.create({
     flex: 1, 
     backgroundColor: '#f8f9ff', 
     paddingHorizontal: 12, 
-    paddingVertical: 16 
+    paddingVertical: 16,
+    paddingTop: 140,
   },
   scrollContent: {
     paddingBottom: 16,

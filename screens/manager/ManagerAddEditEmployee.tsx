@@ -175,7 +175,8 @@ const styles = StyleSheet.create({
     flex: 1, 
     backgroundColor: '#eef3f9', 
     paddingHorizontal: 16, 
-    paddingVertical: 24 
+    paddingVertical: 24,
+    paddingTop: 140,
   },
   headerContainer: { 
     marginBottom: 24,

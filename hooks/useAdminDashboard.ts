@@ -15,14 +15,9 @@ interface DashboardData {
 }
 
 export const useAdminDashboard = () => {
-  const [entries, setEntries] = useState<EnrichedEntry[]>([]);
-  const [users, setUsers] = useState<User[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
-  const [dashboardData, setDashboardData] = useState<{
-    latestEntries: TimeEntry[];
-    mostRecent: TimeEntry | null;
-  }>({
+  const [dashboardData, setDashboardData] = useState<DashboardData>({
     latestEntries: [],
     mostRecent: null
   });
@@ -43,6 +38,7 @@ export const useAdminDashboard = () => {
       setLoading(true);
       setError(null);
       
+      console.log('[useAdminDashboard] Fetching dashboard data');
       const response = await fetch(`${API_URL}/time/latest-completed`);
       
       if (!response.ok) {
@@ -50,11 +46,14 @@ export const useAdminDashboard = () => {
       }
 
       const data = await response.json();
+      console.log('[useAdminDashboard] Received data:', data);
+      
       setDashboardData({
         latestEntries: data.latestEntries || [],
         mostRecent: data.mostRecent || null
       });
     } catch (err) {
+      console.error('[useAdminDashboard] Error:', err);
       setError(err instanceof Error ? err.message : 'Failed to fetch dashboard data');
     } finally {
       setLoading(false);
@@ -68,19 +67,19 @@ export const useAdminDashboard = () => {
   }, []);
 
   // 1. Latest 3 completed shifts
-  const latestCompletedEntries = entries
+  const latestCompletedEntries = dashboardData.latestEntries
     .filter(e => e.clockOut)
     .sort((a, b) => new Date(b.clockOut!).getTime() - new Date(a.clockOut!).getTime())
     .slice(0, 3);
 
   // 2. Most recent clock-in or out
-  const mostRecentActivity = [...entries]
+  const mostRecentActivity = [...dashboardData.latestEntries]
     .sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime())[0] || null;
 
   // 5. Export entries to CSV
   const generateCSVReport = () => {
     const headers = ['Name', 'Clock In', 'Clock Out', 'Duration (mins)', 'Task', 'Description', 'Status'];
-    const rows = entries.map(e => [
+    const rows = dashboardData.latestEntries.map(e => [
       e.userName,
       e.clockIn,
       e.clockOut || '',
@@ -93,12 +92,10 @@ export const useAdminDashboard = () => {
   };
 
   return {
-    entries,
-    users,
     loading,
     error,
-    latestCompletedEntries: dashboardData.latestEntries,
-    mostRecentActivity: dashboardData.mostRecent,
+    latestCompletedEntries,
+    mostRecentActivity,
     pendingShifts,
     approvedShifts,
     shiftsLoading,
@@ -108,7 +105,6 @@ export const useAdminDashboard = () => {
     rejectShift,
     calculateHours,
     generateCSVReport,
-    refetch: fetchData,
     refreshData: fetchData
   };
 };

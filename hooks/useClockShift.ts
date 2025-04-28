@@ -3,7 +3,7 @@ import { Alert } from 'react-native';
 import { API_URL } from '../config/env';
 import { TimeEntry } from '../models/TimeEntry';
 
-export const useClockShift = (userId: string, maxWeeklyHours: number) => {
+export const useClockShift = (userId: string, maxWeeklyHours: number, selectedWeek?: Date) => {
   const [isClockedIn, setIsClockedIn] = useState(false);
   const [currentShift, setCurrentShift] = useState<TimeEntry | null>(null);
   const [timer, setTimer] = useState(0);
@@ -11,6 +11,10 @@ export const useClockShift = (userId: string, maxWeeklyHours: number) => {
   const [weeklyHours, setWeeklyHours] = useState(0);
   const [loading, setLoading] = useState(false);
   const [clockInTime, setClockInTime] = useState<string>('');
+  const [userEntries, setUserEntries] = useState<TimeEntry[]>([]);
+  const [approvedHours, setApprovedHours] = useState(0);
+  const [pendingHours, setPendingHours] = useState(0);
+  const [elapsedTime, setElapsedTime] = useState(0);
 
   const clearTimer = () => {
     if (intervalId) clearInterval(intervalId);
@@ -18,29 +22,111 @@ export const useClockShift = (userId: string, maxWeeklyHours: number) => {
   };
 
   const fetchUserEntries = useCallback(async (): Promise<TimeEntry[]> => {
-    if (!userId) return [];
-    const res = await fetch(`${API_URL}/time/entries/user/${userId}`);
-    const data = await res.json();
-    return data.entries || [];
+    if (!userId) {
+      console.log('No userId provided to fetchUserEntries');
+      return [];
+    }
+    try {
+      console.log('Fetching entries for user:', userId);
+      const response = await fetch(`${API_URL}/api/time/entries/user/${userId}`);
+      if (!response.ok) {
+        throw new Error(`Failed to fetch entries: ${response.status}`);
+      }
+      const data = await response.json();
+      console.log('Fetched entries:', data);
+      
+      // Validate the entries
+      const validEntries = (data.entries || []).filter((entry: TimeEntry) => {
+        const isValid = entry.clockIn && entry.approvalStatus && entry.duration !== undefined;
+        if (!isValid) {
+          console.log('Invalid entry from API:', entry);
+        }
+        return isValid;
+      });
+      
+      console.log('Valid entries from API:', validEntries.length);
+      return validEntries;
+    } catch (error) {
+      console.error('Error fetching entries:', error);
+      return [];
+    }
   }, [userId]);
 
-  const calculateWeeklyHours = (entries: TimeEntry[]) => {
-    const now = new Date();
-    const startOfWeek = new Date(now);
-    startOfWeek.setDate(now.getDate() - now.getDay() + 1);
-    startOfWeek.setHours(0, 0, 0, 0);
-    const endOfWeek = new Date(startOfWeek);
-    endOfWeek.setDate(startOfWeek.getDate() + 6);
-    endOfWeek.setHours(23, 59, 59, 999);
+  const calculateWeeklyHours = (entries: TimeEntry[], weekDate: Date) => {
+    // Debug: log week range and all entry dates
+    console.log('--- Calculating weekly hours ---');
+    console.log('Input entries count:', entries.length);
+    
+    // Calculate week boundaries in UTC
+    const week = new Date(weekDate);
+    const day = week.getUTCDay(); // 0 (Sun) - 6 (Sat)
+    const startOfWeek = new Date(Date.UTC(
+      week.getUTCFullYear(),
+      week.getUTCMonth(),
+      week.getUTCDate() - day,
+      0, 0, 0, 0
+    ));
+    const endOfWeek = new Date(Date.UTC(
+      week.getUTCFullYear(),
+      week.getUTCMonth(),
+      week.getUTCDate() - day + 6,
+      23, 59, 59, 999
+    ));
 
-    const weeklyLogs = entries.filter(entry => {
-      const endTime = entry.clockOut || entry.clockIn;
-      const date = new Date(endTime);
-      return date >= startOfWeek && date <= endOfWeek && entry.duration;
+    console.log('Week start:', startOfWeek.toISOString(), 'Week end:', endOfWeek.toISOString());
+
+    // Filter out invalid entries first
+    const validEntries = entries.filter(entry => {
+      const isValid = entry.clockIn && entry.approvalStatus && entry.duration !== undefined;
+      if (!isValid) {
+        console.log('Invalid entry:', entry);
+      }
+      return isValid;
     });
+    console.log('Valid entries count:', validEntries.length);
 
-    const totalSeconds = weeklyLogs.reduce((acc, e) => acc + (e.duration || 0), 0);
-    setWeeklyHours(totalSeconds / 3600);
+    // Filter entries for the selected week
+    const weekEntries = validEntries.filter(entry => {
+      const entryDate = new Date(entry.clockIn);
+      const inWeek = entryDate >= startOfWeek && entryDate <= endOfWeek;
+      if (inWeek) {
+        console.log('  INCLUDED in week:', entry.id, entry.clockIn, 'duration:', entry.duration, 'status:', entry.approvalStatus);
+      }
+      return inWeek;
+    });
+    console.log('Total entries in week:', weekEntries.length);
+
+    // Calculate approved and pending hours (in hours, not seconds)
+    const approvedHours = weekEntries
+      .filter(entry => entry.approvalStatus === 'approved' && entry.duration)
+      .reduce((total, entry) => {
+        const hours = (entry.duration || 0) / 3600;
+        console.log('Adding approved hours:', hours, 'from entry:', entry.id);
+        return total + hours;
+      }, 0);
+
+    const pendingHours = weekEntries
+      .filter(entry => entry.approvalStatus === 'pending' && entry.duration)
+      .reduce((total, entry) => {
+        const hours = (entry.duration || 0) / 3600;
+        console.log('Adding pending hours:', hours, 'from entry:', entry.id);
+        return total + hours;
+      }, 0);
+
+    const totalHours = approvedHours + pendingHours;
+
+    console.log('Final calculations:');
+    console.log('- Approved hours:', approvedHours);
+    console.log('- Pending hours:', pendingHours);
+    console.log('- Total hours:', totalHours);
+
+    return {
+      approved: approvedHours,
+      pending: pendingHours,
+      total: totalHours,
+      weekStart: startOfWeek.toISOString(),
+      weekEnd: endOfWeek.toISOString()
+    };
   };
 
   const findActiveShift = (entries: TimeEntry[]) => {
@@ -50,80 +136,192 @@ export const useClockShift = (userId: string, maxWeeklyHours: number) => {
   };
 
   const refreshState = useCallback(async () => {
-    setLoading(true);
+    if (!userId) return;
     try {
       const entries = await fetchUserEntries();
-      calculateWeeklyHours(entries);
+      setUserEntries(entries);
+      const weekly = calculateWeeklyHours(entries, selectedWeek || new Date());
+      setWeeklyHours(weekly.total);
+      setApprovedHours(weekly.approved);
+      setPendingHours(weekly.pending);
       const active = findActiveShift(entries);
+      setCurrentShift(active);
 
       if (active) {
         setIsClockedIn(true);
-        setCurrentShift(active);
         const clockIn = new Date(active.clockIn).getTime();
         const now = Date.now();
-        setTimer(Math.floor((now - clockIn) / 1000));
-        clearTimer();
-        const id = setInterval(() => setTimer(t => t + 1), 1000);
-        setIntervalId(id);
+        setElapsedTime(Math.floor((now - clockIn) / 1000));
       } else {
         setIsClockedIn(false);
-        setCurrentShift(null);
-        setTimer(0);
-        clearTimer();
+        setElapsedTime(0);
       }
+
+      console.log('All entries:', entries);
+      console.log('Active shift:', active);
     } catch (err) {
-      Alert.alert('Error', 'Failed to refresh clock-in state.');
-    } finally {
-      setLoading(false);
+      console.error('Error refreshing state:', err);
     }
-  }, [fetchUserEntries]);
+  }, [userId, selectedWeek, fetchUserEntries]);
+
+  // Initialize state when component mounts and when selectedWeek changes
+  useEffect(() => {
+    loadInitialData();
+  }, [userId, selectedWeek]);
+
+  // Timer effect: update elapsedTime every second when clocked in
+  useEffect(() => {
+    if (!currentShift) {
+      setElapsedTime(0);
+      return;
+    }
+    const clockIn = new Date(currentShift.clockIn).getTime();
+    setElapsedTime(Math.floor((Date.now() - clockIn) / 1000));
+    const interval = setInterval(() => {
+      const now = Date.now();
+      setElapsedTime(Math.floor((now - clockIn) / 1000));
+    }, 1000);
+    return () => clearInterval(interval);
+  }, [currentShift]);
+
+  const loadInitialData = async () => {
+    if (!userId) return;
+    try {
+      const entries = await fetchUserEntries();
+      setUserEntries(entries);
+      const weekly = calculateWeeklyHours(entries, selectedWeek || new Date());
+      setWeeklyHours(weekly.total);
+      setApprovedHours(weekly.approved);
+      setPendingHours(weekly.pending);
+      const active = findActiveShift(entries);
+      setCurrentShift(active);
+      setIsClockedIn(!!active);
+      
+      if (active) {
+        const clockIn = new Date(active.clockIn).getTime();
+        const now = Date.now();
+        setElapsedTime(Math.floor((now - clockIn) / 1000));
+      }
+
+      console.log('All entries:', entries);
+      console.log('Active shift:', active);
+    } catch (err) {
+      console.error('Error loading initial data:', err);
+    }
+  };
 
   const clockIn = async () => {
     setLoading(true);
     try {
-      const now = new Date().toISOString();
-      const payload = {
-        userId,
-        clockInTime: now,
-        isClockedIn: true,
-        clockOutTime: null,
-        hours_worked: null,
-      };
+      if (!userId) {
+        console.error('No userId available for clock in');
+        return;
+      }
 
-      const res = await fetch(`${API_URL}/time/createtime`, {
+      console.log('Attempting to clock in user:', userId);
+      const now = new Date().toISOString();
+      const response = await fetch(`${API_URL}/api/time/clock-in`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          userId: userId,
+          clockIn: now,
+          isClockedIn: 1
+        }),
       });
 
-      if (!res.ok) throw new Error('Clock-in failed');
+      if (!response.ok) {
+        throw new Error(`Clock in failed: ${response.status}`);
+      }
+
+      const newEntry = await response.json();
+      console.log('Clock in response:', newEntry);
+
+      // Update local state immediately
+      setCurrentShift(newEntry);
+      setIsClockedIn(true);
+      setClockInTime(now);
+      setElapsedTime(0);
+      
+      // Start the timer
+      const interval = setInterval(() => {
+        setElapsedTime(prev => prev + 1);
+      }, 1000);
+      setIntervalId(interval);
+      
+      // Refresh the state to get updated entries
       await refreshState();
-    } catch (err) {
-      Alert.alert('Error', 'Clock in failed.');
+    } catch (error) {
+      console.error('Error clocking in:', error);
+      Alert.alert('Error', 'Failed to clock in. Please try again.');
     } finally {
       setLoading(false);
     }
   };
 
   const clockOut = async () => {
+    if (!currentShift) {
+      Alert.alert('Error', 'No active shift found');
+      return;
+    }
+
     setLoading(true);
     try {
       const now = new Date().toISOString();
-      const payload = {
-        userId,
-        clockOutTime: now,
-      };
+      const clockInTime = new Date(currentShift.clockIn).getTime();
+      const clockOutTime = new Date(now).getTime();
+      const duration = Math.floor((clockOutTime - clockInTime) / 1000);
 
-      const res = await fetch(`${API_URL}/time/updatetime`, {
-        method: 'POST',
+      const res = await fetch(`${API_URL}/api/time/updatetime/${currentShift.id}`, {
+        method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
+        body: JSON.stringify({
+          clockOut: now,
+          duration,
+          hours_worked: duration / 3600,
+          isClockedIn: 0
+        }),
       });
 
-      if (!res.ok) throw new Error('Clock-out failed');
+      if (!res.ok) {
+        const errorData = await res.json();
+        throw new Error(errorData.error || 'Clock-out failed');
+      }
+
+      const updatedEntry = await res.json();
+      console.log('Updated time entry:', updatedEntry);
+      
+      // Clear the timer
+      if (intervalId) {
+        clearInterval(intervalId);
+        setIntervalId(null);
+      }
+      
+      // Update local state
+      setCurrentShift(null);
+      setIsClockedIn(false);
+      setElapsedTime(0);
+      
+      // Update user entries
+      const updatedEntries = userEntries.map(entry => 
+        entry.id === currentShift.id ? updatedEntry : entry
+      );
+      setUserEntries(updatedEntries);
+      
+      // Calculate new weekly hours
+      const { total, approved, pending } = calculateWeeklyHours(updatedEntries, selectedWeek || new Date());
+      setWeeklyHours(total);
+      setApprovedHours(approved);
+      setPendingHours(pending);
+
+      // Refresh the state to ensure everything is in sync
       await refreshState();
-    } catch (err) {
-      Alert.alert('Error', 'Clock out failed.');
+      
+    } catch (err: any) {
+      console.error('Clock out error:', err);
+      Alert.alert('Error', err.message || 'Clock-out failed.');
     } finally {
       setLoading(false);
     }
@@ -131,34 +329,34 @@ export const useClockShift = (userId: string, maxWeeklyHours: number) => {
 
   const clockOutWithDetails = async (taskId: string, description: string) => {
     if (!currentShift) {
-      Alert.alert('Error', 'No active shift found to clock out.');
+      Alert.alert('Error', 'No active shift found');
       return;
     }
-  
-    if (!taskId) {
-      Alert.alert('Missing Task', 'Please select a task before clocking out.');
-      return;
-    }
-  
+
     setLoading(true);
     try {
       const now = new Date().toISOString();
-      const payload = {
-        userId,
-        shiftId: currentShift.id,
-        clockOutTime: now,
-        taskId,
-        description,
-      };
-  
-      const res = await fetch(`${API_URL}/time/updatetime`, {
-        method: 'POST',
+      const clockInTime = new Date(currentShift.clockIn).getTime();
+      const clockOutTime = new Date(now).getTime();
+      const duration = Math.floor((clockOutTime - clockInTime) / 1000);
+
+      const res = await fetch(`${API_URL}/api/time/updatetime/${currentShift.id}`, {
+        method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
+        body: JSON.stringify({
+          clockOut: now,
+          duration,
+          hours_worked: duration / 3600,
+          taskId,
+          description,
+        }),
       });
-  
+
       if (!res.ok) throw new Error('Clock-out failed');
       await refreshState();
+      setCurrentShift(null);
+      setIsClockedIn(false);
+      setElapsedTime(0);
     } catch (err) {
       Alert.alert('Error', 'Clock-out failed.');
     } finally {
@@ -167,47 +365,36 @@ export const useClockShift = (userId: string, maxWeeklyHours: number) => {
   };
   
   const fetchLatestShift = async () => {
+    if (!userId) {
+      console.log('No userId provided to fetchLatestShift');
+      return null;
+    }
     try {
-      const res = await fetch(`${API_URL}/time/entries/user/${userId}`);
-      const data = await res.json();
-      const entries: TimeEntry[] = data.entries;
-  
-      if (entries.length === 0) return;
-  
-      // Sort by createdAt DESC to get most recent entry
-      const latest = entries.sort(
-        (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
-      )[0];
-  
-      if (latest.isClockedIn && !latest.clockOut) {
-        setIsClockedIn(true);
-        setCurrentShift(latest);
-        setClockInTime(new Date(latest.clockIn).toLocaleTimeString());
-  
-        const now = Date.now();
-        const clockIn = new Date(latest.clockIn).getTime();
-        setTimer(Math.floor((now - clockIn) / 1000));
-      } else {
-        setIsClockedIn(false);
+      const res = await fetch(`${API_URL}/api/time/entries/user/${userId}/latest`);
+      if (!res.ok) {
+        console.error('Failed to fetch latest shift:', res.status, res.statusText);
+        return null;
       }
+      const data = await res.json();
+      return data.entry || null;
     } catch (err) {
-      console.error('Failed to fetch latest shift:', err);
+      console.error('Error fetching latest shift:', err);
+      return null;
     }
   };
-  useEffect(() => {
-    if (userId) refreshState(); fetchLatestShift();
-    return () => clearTimer();
-  }, [userId]);
 
   return {
     isClockedIn,
     currentShift,
     timer,
     weeklyHours,
-    maxWeeklyHours,
+    approvedHours,
+    pendingHours,
     loading,
+    clockInTime,
     clockIn,
     clockOut,
     clockOutWithDetails,
+    refreshState
   };
 };

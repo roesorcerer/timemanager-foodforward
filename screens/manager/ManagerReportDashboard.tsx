@@ -49,10 +49,11 @@ export default function TimeClockingScreen() {
         setLoading(true);
         // Fetch recent shifts
         const shifts = await getRecentlyProcessedShifts();
-        setRecentShifts(shifts);
+        console.log('Received shifts:', shifts);
+        setRecentShifts(shifts || []);
 
         // Extract unique users
-        const uniqueUsers = shifts.reduce((acc: User[], shift: TimeEntry) => {
+        const uniqueUsers = (shifts || []).reduce((acc: User[], shift: TimeEntry) => {
           if (!acc.find(u => u.id === shift.userId)) {
             acc.push({ 
               id: shift.userId, 
@@ -70,7 +71,7 @@ export default function TimeClockingScreen() {
         let totalHours = 0;
 
         // Process all shifts by default
-        shifts.forEach((shift: TimeEntry) => {
+        (shifts || []).forEach((shift: TimeEntry) => {
           if (shift.approvalStatus === 'approved') {
             const taskName = getTaskName(shift.taskId);
             const hours = shift.duration ? shift.duration / 3600 : 0; // Convert seconds to hours
@@ -96,7 +97,7 @@ export default function TimeClockingScreen() {
     };
 
     fetchData();
-  }, [tasks]); // Add tasks as a dependency
+  }, [tasks]);
 
   // Add a new effect to update data when user selection changes
   useEffect(() => {

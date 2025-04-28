@@ -10,7 +10,7 @@ export const useUserList = () => {
   const refreshUsers = useCallback(async () => {
     setLoading(true);
     try {
-      const response = await fetch(`${API_URL}/manager/employees`);
+      const response = await fetch(`${API_URL}/api/manager/employees`);
       if (!response.ok) {
         throw new Error('Failed to fetch users');
       }

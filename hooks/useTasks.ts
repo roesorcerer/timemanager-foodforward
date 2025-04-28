@@ -1,4 +1,3 @@
-
 import { useState, useEffect } from 'react';
 import { API_URL } from '../config/env';
 import { Tasks } from '../models/Tasks';
@@ -15,7 +14,7 @@ export const useTaskList = () => {
     setLoading(true);
     setError(null);
     try {
-      const res = await fetch(`${API_URL}/tasks`);
+      const res = await fetch(`${API_URL}/api/tasks`);
       if (!res.ok) throw new Error(res.statusText);
       const data = await res.json();
       setTasks(data.tasks || []);
@@ -157,13 +156,10 @@ export const useDeleteTask = () => {
     setLoading(true);
     setError(null);
     try {
-      const res = await fetch(`${API_URL}/tasks/${taskId}`, {
+      const res = await fetch(`${API_URL}/api/tasks/${taskId}`, {
         method: 'DELETE',
       });
-      if (!res.ok) {
-        const txt = await res.text();
-        throw new Error(txt || res.statusText);
-      }
+      if (!res.ok) throw new Error(res.statusText);
       return true;
     } catch (err: any) {
       console.error('[useDeleteTask] Error deleting task:', err.message);

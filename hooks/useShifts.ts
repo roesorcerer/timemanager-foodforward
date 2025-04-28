@@ -28,27 +28,31 @@ export const useShifts = () => {
       setLoading(true);
       setError(null);
 
-      console.log('Fetching shifts from:', {
-        pending: `${API_URL}/time/pending-shifts`,
-        recent: `${API_URL}/time/recent-processed`
-      });
+      const pendingUrl = `${API_URL}/api/time/pending-shifts`;
+      const recentUrl = `${API_URL}/api/time/recent-processed`;
+
+      console.log('API_URL:', API_URL);
+      console.log('Pending URL:', pendingUrl);
+      console.log('Recent URL:', recentUrl);
 
       const [pendingResponse, approvedResponse] = await Promise.all([
-        fetch(`${API_URL}/time/pending-shifts`),
-        fetch(`${API_URL}/time/recent-processed`)
+        fetch(pendingUrl),
+        fetch(recentUrl)
       ]);
 
       console.log('API Responses:', {
         pendingStatus: pendingResponse.status,
-        approvedStatus: approvedResponse.status
+        pendingStatusText: pendingResponse.statusText,
+        approvedStatus: approvedResponse.status,
+        approvedStatusText: approvedResponse.statusText
       });
 
       if (!pendingResponse.ok) {
-        throw new Error(`Failed to fetch pending shifts: ${pendingResponse.status}`);
+        throw new Error(`Failed to fetch pending shifts: ${pendingResponse.status} ${pendingResponse.statusText}`);
       }
 
       if (!approvedResponse.ok) {
-        throw new Error(`Failed to fetch recent shifts: ${approvedResponse.status}`);
+        throw new Error(`Failed to fetch recent shifts: ${approvedResponse.status} ${approvedResponse.statusText}`);
       }
 
       const pendingData = await pendingResponse.json();

@@ -89,7 +89,7 @@ export const useTimeManagement = () => {
 
   const getPendingShifts = useCallback(async () => {
     try {
-      const response = await fetch(`${API_URL}/time/pending-shifts`);
+      const response = await fetch(`${API_URL}/api/time/pending-shifts`);
       if (!response.ok) {
         const errorData = await response.json();
         console.error('Server response:', errorData);
@@ -97,7 +97,7 @@ export const useTimeManagement = () => {
       }
       const data = await response.json();
       console.log('Fetched pending shifts:', data);
-      return data.entries || data; // Return either entries array or the full data
+      return data;
     } catch (error) {
       console.error('Error fetching pending shifts:', error);
       throw error;
@@ -106,13 +106,13 @@ export const useTimeManagement = () => {
 
   const getRecentlyProcessedShifts = useCallback(async () => {
     try {
-      const response = await fetch(`${API_URL}/time/recent-processed`);
+      const response = await fetch(`${API_URL}/api/time/recent-processed`);
       if (!response.ok) {
         throw new Error('Failed to fetch recent shifts');
       }
       const data = await response.json();
       console.log('Fetched recent shifts:', data);
-      return data.entries || data; // Return either entries array or the full data
+      return data;
     } catch (error) {
       console.error('Error fetching recent shifts:', error);
       return [];

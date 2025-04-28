@@ -19,6 +19,7 @@ import { router } from 'expo-router';
 import { API_URL } from '../config/env';
 import axios from 'axios';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { GoogleAuthProvider, signInWithCredential } from 'firebase/auth';
 
 WebBrowser.maybeCompleteAuthSession();
 
@@ -131,58 +132,59 @@ const LoginScreen: React.FC = () => {
       console.log('Starting Google login process');
       
       // Use our single authentication method that works on both web and native
-      const userCredential = await promptAsync();
+      const result = await promptAsync();
       
-      if (!userCredential) {
+      if (!result) {
         console.log('Google sign-in was canceled');
         return;
       }
       
-      const { user } = userCredential;
+      const { user } = result;
+      
+      if (!user?.email) {
+        throw new Error('No email found in user credentials');
+      }
+      
       console.log('Firebase auth successful for user:', user.email);
       
-      if (user?.email) {
-        try {
-          // Verify this user has access in our system
-          const verification = await verifyUser(user.email);
+      try {
+        // Verify this user has access in our system
+        const verification = await verifyUser(user.email);
+        
+        if (verification.allowed) {
+          console.log(`User ${user.email} is allowed access with role: ${verification.role}`);
           
-          if (verification.allowed) {
-            console.log(`User ${user.email} is allowed access with role: ${verification.role}`);
-            
-            // Store user data and role
-            await storeUserData({
-              id: user.uid,
-              email: user.email,
-              name: user.displayName || 'User',
-              profilePic: user.photoURL || ''
-            }, verification.role);
-            
-            // Clear any mock user data when using Google auth
-            await AsyncStorage.removeItem('mock_user_data');
-            
-            // Redirect based on role
-            if (verification.role === 'admin') {
-              console.log('Redirecting to admin dashboard');
-              router.replace('/(admin)/manager');
-            } else {
-              console.log('Redirecting to user dashboard');
-              router.replace('/(tabs)/home');
-            }
+          // Store user data and role
+          await storeUserData({
+            id: user.uid,
+            email: user.email,
+            name: user.displayName || 'User',
+            profilePic: user.photoURL || ''
+          }, verification.role);
+          
+          // Clear any mock user data when using Google auth
+          await AsyncStorage.removeItem('mock_user_data');
+          
+          // Redirect based on role
+          if (verification.role === 'admin') {
+            console.log('Redirecting to admin dashboard');
+            router.replace('/(admin)/manager');
           } else {
-            console.log(`User ${user.email} is not allowed access`);
-            await logOut();
-            Alert.alert(
-              'Access Denied',
-              'Your email is not authorized to access this application.'
-            );
+            console.log('Redirecting to user dashboard');
+            router.replace('/(tabs)/home');
           }
-        } catch (error: any) {
-          console.error('Verification error:', error);
+        } else {
+          console.log(`User ${user.email} is not allowed access`);
           await logOut();
-          Alert.alert('Access Error', error.message || 'Failed to verify access. Please try again.');
+          Alert.alert(
+            'Access Denied',
+            'Your email is not authorized to access this application.'
+          );
         }
-      } else {
-        throw new Error('No email found in user credentials');
+      } catch (error: any) {
+        console.error('Verification error:', error);
+        await logOut();
+        Alert.alert('Access Error', error.message || 'Failed to verify access. Please try again.');
       }
     } catch (error: any) {
       console.error('Google Sign-In Error:', error);

@@ -3,13 +3,21 @@ const path    = require('path');
 
 //  open DB
 const dbPath = process.env.DB_PATH || path.join(__dirname, "db.sqlite");
+console.log(`Attempting to open database at: ${dbPath}`);
+
 const db     = new sqlite3.Database(dbPath, err => {
-  if (err) console.error("Failed to open database:", err.message);
-  else     console.log(`Connected to SQLite at ${dbPath}`);
+  if (err) {
+    console.error("Failed to open database:", err.message);
+    process.exit(1);
+  } else {
+    console.log(`Connected to SQLite at ${dbPath}`);
+  }
 });
 
 //  create tables if they don't exist
 db.serialize(() => {
+  console.log('Creating tables if they don\'t exist...');
+  
   db.run(`
     CREATE TABLE IF NOT EXISTS users (
       id TEXT PRIMARY KEY,
@@ -21,7 +29,10 @@ db.serialize(() => {
       updatedAt TEXT NOT NULL,
       UNIQUE(email) ON CONFLICT REPLACE
     );
-  `);
+  `, (err) => {
+    if (err) console.error('Error creating users table:', err);
+    else console.log('Users table created/verified');
+  });
 
   db.run(`
     CREATE TABLE IF NOT EXISTS time_entries (
@@ -39,15 +50,34 @@ db.serialize(() => {
       updatedAt TEXT NOT NULL,
       FOREIGN KEY(userId) REFERENCES users(id)
     );
-  `);
+  `, (err) => {
+    if (err) console.error('Error creating time_entries table:', err);
+    else console.log('Time_entries table created/verified');
+  });
 
   db.run(`
     CREATE TABLE IF NOT EXISTS tasks (
-      id          TEXT    PRIMARY KEY,
-      name        TEXT    NOT NULL,
-      description TEXT    DEFAULT ''
+      id TEXT PRIMARY KEY,
+      name TEXT NOT NULL,
+      description TEXT DEFAULT ''
     );
-  `);
+  `, (err) => {
+    if (err) console.error('Error creating tasks table:', err);
+    else console.log('Tasks table created/verified');
+  });
+
+  // Verify tables exist and show their contents
+  db.all("SELECT name FROM sqlite_master WHERE type='table'", (err, tables) => {
+    if (err) console.error('Error checking tables:', err);
+    else {
+      console.log('Existing tables:', tables.map(t => t.name));
+      // Show contents of time_entries table
+      db.all("SELECT * FROM time_entries", (err, rows) => {
+        if (err) console.error('Error checking time_entries:', err);
+        else console.log('Time entries:', rows);
+      });
+    }
+  });
 });
 
 //your data

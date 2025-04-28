@@ -19,7 +19,7 @@ export const useUserInfo = (userId: string | undefined) => {
 
     const fetchUserInfo = async () => {
       try {
-        const response = await fetch(`${API_URL}/users/${userId}`);
+        const response = await fetch(`${API_URL}/api/users/${userId}`);
         if (!response.ok) {
           throw new Error('Failed to fetch user info');
         }

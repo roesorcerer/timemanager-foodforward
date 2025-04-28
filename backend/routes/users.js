@@ -4,17 +4,7 @@ const db = require('../db');
 const admin = require('../firebaseAdmin');
 
 // GET all users from SQLite table "users"
-const db = require('../db');
-const admin = require('../firebaseAdmin');
-
-// GET all users from SQLite table "users"
 router.get('/', (req, res) => {
-  const sql = 'SELECT * FROM users';
-  db.all(sql, [], (err, rows) => {
-    if (err) {
-      console.error('Error fetching users:', err);
-      return res.status(500).json({ error: 'Server error retrieving users' });
-    }
   const sql = 'SELECT * FROM users';
   db.all(sql, [], (err, rows) => {
     if (err) {
@@ -23,24 +13,12 @@ router.get('/', (req, res) => {
     }
     return res.json({
       message: "All users",
-      users: rows,
-      users: rows,
+      users: rows
     });
   });
 });
 
-});
-
-
 router.get('/:id', (req, res) => {
-  const userId = req.params.id;
-  const sql = 'SELECT * FROM users WHERE id = ?';
-  db.get(sql, [userId], (err, row) => {
-    if (err) {
-      console.error(`Error fetching user with id ${userId}:`, err);
-      return res.status(500).json({ error: 'Server error retrieving user' });
-    }
-    if (!row) {
   const userId = req.params.id;
   const sql = 'SELECT * FROM users WHERE id = ?';
   db.get(sql, [userId], (err, row) => {
@@ -467,4 +445,5 @@ router.put('/:id', async (req, res) => {
 });
 
 module.exports = router;
+
 

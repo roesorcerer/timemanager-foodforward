@@ -38,11 +38,14 @@ export const useAdminDashboard = () => {
       setLoading(true);
       setError(null);
       
-      console.log('[useAdminDashboard] Fetching dashboard data');
-      const response = await fetch(`${API_URL}/time/latest-completed`);
+      const requestUrl = `${API_URL}/api/time/latest-completed`;
+      console.log('[useAdminDashboard] API_URL:', API_URL);
+      console.log('[useAdminDashboard] Full request URL:', requestUrl);
+      
+      const response = await fetch(requestUrl);
       
       if (!response.ok) {
-        throw new Error('Failed to fetch dashboard data');
+        throw new Error(`Failed to fetch dashboard data: ${response.status} ${response.statusText}`);
       }
 
       const data = await response.json();
@@ -62,9 +65,13 @@ export const useAdminDashboard = () => {
 
   useEffect(() => {
     fetchData();
-    const interval = setInterval(fetchData, 60000); // Refresh every minute
+    fetchShifts();
+    const interval = setInterval(() => {
+      fetchData();
+      fetchShifts();
+    }, 60000);
     return () => clearInterval(interval);
-  }, []);
+  }, [fetchShifts]);
 
   // 1. Latest 3 completed shifts
   const latestCompletedEntries = dashboardData.latestEntries

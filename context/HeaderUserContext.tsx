@@ -40,7 +40,7 @@ const HeaderUserProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       }
 
       // If not in storage, fetch from API
-      const res = await fetch(`${API_URL}/users/${uid}`);
+      const res = await fetch(`${API_URL}/api/users/${uid}`);
       if (!res.ok) {
         console.error(`Failed to fetch user data: ${res.status} ${res.statusText}`);
         return null;

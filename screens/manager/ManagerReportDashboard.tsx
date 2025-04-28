@@ -13,6 +13,9 @@ import PieChart from 'react-native-expo-pie-chart';
 import { BarChart } from 'react-native-gifted-charts';
 import { useTimeManagement } from '../../hooks/useTimeManagement';
 import { Picker } from '@react-native-picker/picker';
+import * as FileSystem from 'expo-file-system';
+import * as Sharing from 'expo-sharing';
+import { API_URL } from '@/config/env';
 
 interface User {
   id: string;
@@ -133,7 +136,50 @@ export default function TimeClockingScreen() {
 
   function handleGenerateReport() {
     setModalVisible(false);
-    // TODO: Implement report generation
+   
+    (async () => {
+      try {
+          // Fetch all entries for the selected user
+          const res = await fetch(`https://${API_URL}/entries/user/${selectedUser}`);
+          const { entries } = (await res.json()) as { entries: Shift[] };
+          if (!entries.length) {
+            alert('No time entries found for this user.');
+            return;
+          }
+        
+          // Build the CSV
+          const userName = entries[0].userName;
+          let csv = `Employee Name,${userName}\n\nDate,Duration (hours)\n`;
+      
+          entries.forEach(e => {
+          const d = new Date(e.clockIn);
+          const mm = String(d.getMonth() + 1).padStart(2, '0');
+          const dd = String(d.getDate()).padStart(2, '0');
+          const yyyy = d.getFullYear();
+          const dateStr = `${mm}/${dd}/${yyyy}`;
+          const hours = (e.duration / 60).toFixed(2);
+          csv += `${dateStr},${hours}\n`;
+        });
+      
+        // Write CSV to a file
+        const filename = `${userName.replace(/ /g, '_')}_TimeReport.csv`;
+        const fileUri = FileSystem.documentDirectory + filename;
+        await FileSystem.writeAsStringAsync(
+          fileUri,
+          csv,
+          { encoding: FileSystem.EncodingType.UTF8 }
+        );
+      
+        // Trigger share/download dialog
+        await Sharing.shareAsync(fileUri, {
+          mimeType: 'text/csv',
+          dialogTitle: 'Download Time Report'
+        });
+      } catch (err) {
+          console.error('Report generation error:', err);
+          alert('Failed to generate report.');
+      }
+    })();
   }
 
   if (error) {

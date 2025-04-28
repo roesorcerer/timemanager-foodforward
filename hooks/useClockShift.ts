@@ -234,7 +234,9 @@ export const useClockShift = (userId: string, maxWeeklyHours: number, selectedWe
         body: JSON.stringify({
           userId: userId,
           clockIn: now,
-          isClockedIn: 1
+          isClockedIn: 1,
+          createdAt: now,
+          updatedAt: now
         }),
       });
 

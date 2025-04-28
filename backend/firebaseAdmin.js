@@ -1,10 +1,14 @@
 //Lets backend create Firebase accounts
-const admin = require('firebase-admin');
-const path = require('path');
-const fs = require('fs');
+import admin from 'firebase-admin';
+import { fileURLToPath } from 'url';
+import { dirname, join } from 'path';
+import fs from 'fs';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = dirname(__filename);
 
 // Check if service account key exists
-const serviceAccountPath = path.join(__dirname, './serviceAccountKey.json');
+const serviceAccountPath = join(__dirname, './serviceAccountKey.json');
 if (!fs.existsSync(serviceAccountPath)) {
   console.error('Error: serviceAccountKey.json is missing!');
   console.error('Please download it from Firebase Console and place it in the backend directory.');
@@ -12,7 +16,7 @@ if (!fs.existsSync(serviceAccountPath)) {
 }
 
 try {
-  const serviceAccount = require(serviceAccountPath);
+  const serviceAccount = JSON.parse(fs.readFileSync(serviceAccountPath, 'utf8'));
   
   // Validate required fields
   if (!serviceAccount.project_id || !serviceAccount.private_key || !serviceAccount.client_email) {
@@ -30,4 +34,4 @@ try {
   process.exit(1);
 }
 
-module.exports = admin;
+export default admin;

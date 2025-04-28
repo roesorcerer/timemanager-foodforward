@@ -14,8 +14,8 @@ import {
   UserCredential,
   User,
   initializeAuth,
-  getReactNativePersistence,
-  Auth
+  Auth,
+  indexedDBLocalPersistence
 } from 'firebase/auth';
 import { getFirestore } from 'firebase/firestore';
 import { Platform } from 'react-native';
@@ -23,6 +23,7 @@ import * as WebBrowser from 'expo-web-browser';
 import * as Google from 'expo-auth-session/providers/google';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as AuthSession from 'expo-auth-session';
+import { User as UserModel } from '../models/Users';
 
 WebBrowser.maybeCompleteAuthSession();
 
@@ -36,14 +37,6 @@ const firebaseConfig = {
   measurementId: "G-QB5T2RJQHD"
 };
 
-// Define user data interface
-export interface UserData {
-  id: string;
-  email: string;
-  name: string;
-  profilePic?: string;
-}
-
 // Initialize Firebase
 const app = initializeApp(firebaseConfig);
 
@@ -51,12 +44,13 @@ const app = initializeApp(firebaseConfig);
 let auth: Auth;
 if (Platform.OS === 'web') {
   auth = getAuth(app);
-  setPersistence(auth, browserLocalPersistence).catch(error => {
-    console.error('Error setting persistence:', error);
-  });
+  setPersistence(auth, browserLocalPersistence)
+    .catch((error) => {
+      console.error('Error setting persistence:', error);
+    });
 } else {
   auth = initializeAuth(app, {
-    persistence: getReactNativePersistence(AsyncStorage)
+    persistence: inMemoryPersistence
   });
 }
 
@@ -122,7 +116,7 @@ const safeAsyncStorage = {
 };
 
 // Store user data safely
-export const storeUserData = async (userData: UserData, role: string): Promise<void> => {
+export const storeUserData = async (userData: UserModel, role: string): Promise<void> => {
   try {
     await safeAsyncStorage.setItem(USER_DATA_KEY, JSON.stringify(userData));
     await safeAsyncStorage.setItem(USER_ROLE_KEY, role);
@@ -133,10 +127,10 @@ export const storeUserData = async (userData: UserData, role: string): Promise<v
 };
 
 // Get user data safely
-export const getUserData = async (): Promise<UserData | null> => {
+export const getUserData = async (): Promise<UserModel | null> => {
   try {
     const userData = await safeAsyncStorage.getItem(USER_DATA_KEY);
-    return userData ? JSON.parse(userData) as UserData : null;
+    return userData ? JSON.parse(userData) as UserModel : null;
   } catch (error) {
     console.error("Error retrieving user data:", error);
     return null;
@@ -177,6 +171,14 @@ interface AuthCredentialResult {
   user: User;
 }
 
+// Create a Google provider for direct Firebase auth on web
+const googleProvider = new GoogleAuthProvider();
+googleProvider.addScope('profile');
+googleProvider.addScope('email');
+googleProvider.setCustomParameters({
+  prompt: 'select_account'
+});
+
 // Custom hook for Google auth with better web support
 export const useGoogleAuth = () => {
   const [request, response, promptAsync] = Google.useAuthRequest({
@@ -186,28 +188,11 @@ export const useGoogleAuth = () => {
     scopes: ['profile', 'email'],
   });
 
-  // Create a Google provider for direct Firebase auth on web
-  const googleProvider = new GoogleAuthProvider();
-  googleProvider.addScope('profile');
-  googleProvider.addScope('email');
-  googleProvider.setCustomParameters({
-    prompt: 'select_account'
-  });
-
   const handleGoogleSignIn = async (): Promise<AuthCredentialResult | null> => {
     try {
       console.log("=== Google Sign-In: Starting process ===");
       console.log("Platform:", Platform.OS);
-      console.log("Is Expo Go:", __DEV__);
-
-      // Sign out any previous user
-      try {
-        await signOut(auth);
-        console.log("=== Google Sign-In: Previous user signed out ===");
-      } catch (signOutError) {
-        console.log("=== Google Sign-In: No user to sign out or error ===", signOutError);
-      }
-
+      
       if (Platform.OS === 'web') {
         console.log("=== Google Sign-In: Using web authentication flow ===");
         try {
@@ -220,16 +205,15 @@ export const useGoogleAuth = () => {
         }
       } else {
         console.log("=== Google Sign-In: Using native authentication flow ===");
-        
         // For Expo Go, we'll skip Google Auth and return null
-        if (__DEV__) {
+        if ( __DEV__) {
           console.log("=== Google Sign-In: Running in Expo Go, skipping Google Auth ===");
           return null;
         }
 
         let result;
         try {
-          result = await promptAsync({ showInRecents: true });
+          result = await promptAsync();
           console.log("=== Google Sign-In: nativePromptAsync result ===", result);
         } catch (error) {
           console.error("=== Google Sign-In: Error during nativePromptAsync ===", error);
@@ -268,11 +252,7 @@ export const useGoogleAuth = () => {
     }
   };
 
-  return {
-    request,
-    response,
-    promptAsync: handleGoogleSignIn
-  };
+  return { handleGoogleSignIn, request, response };
 };
 
 export const getCurrentUser = (): User | null => {
@@ -281,25 +261,25 @@ export const getCurrentUser = (): User | null => {
 
 export const logOut = async (): Promise<void> => {
   try {
-    console.log("Signing out user from Firebase...");
-    await signOut(auth);
+    console.log("Starting logout process...");
+    // First clear local data
     await clearUserData();
-    console.log("User successfully signed out");
+    console.log("Local data cleared");
+    
+    // Then sign out from Firebase
+    if (auth.currentUser) {
+      console.log("Current user exists, signing out...");
+      await signOut(auth);
+      console.log("Firebase sign out successful");
+    } else {
+      console.log("No current user to sign out");
+    }
+    
+    console.log("Logout process completed");
   } catch (error) {
-    console.error('Error signing out:', error);
+    console.error('Error during logout:', error);
+    throw error;
   }
 };
-
-// Safely perform an initial logout when possible
-if (typeof window !== 'undefined') {
-  (async () => {
-    try {
-      console.log("Performing initial logout on firebase config load");
-      await logOut();
-    } catch (error) {
-      console.error("Error during initial logout:", error);
-    }
-  })();
-}
 
 export { auth, db, onAuthStateChanged, GOOGLE_CLIENT_IDS };

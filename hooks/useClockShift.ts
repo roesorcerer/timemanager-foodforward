@@ -185,8 +185,14 @@ export const useClockShift = (userId: string, maxWeeklyHours: number, selectedWe
   }, [currentShift]);
 
   const loadInitialData = async () => {
-    if (!userId) return;
+    if (!userId) {
+      console.log('loadInitialData: No userId provided, cannot load data');
+      return;
+    }
+    
     try {
+      console.log(`loadInitialData: Loading data for user: ${userId}`);
+      
       const entries = await fetchUserEntries();
       setUserEntries(entries);
       const weekly = calculateWeeklyHours(entries, selectedWeek || new Date());
@@ -220,7 +226,7 @@ export const useClockShift = (userId: string, maxWeeklyHours: number, selectedWe
 
       console.log('Attempting to clock in user:', userId);
       const now = new Date().toISOString();
-      const response = await fetch(`${API_URL}/api/time/clock-in`, {
+      const response = await fetch(`${API_URL}/api/time/createtime`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

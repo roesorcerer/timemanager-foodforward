@@ -10,6 +10,7 @@ export interface TimeEntry {
   description?: string;
   approvalStatus: 'pending' | 'approved' | 'rejected' | null;
   duration?: number;
+  hours_worked?: number;
   createdAt: string;
   updatedAt: string;
 }

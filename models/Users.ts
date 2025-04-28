@@ -6,5 +6,6 @@ export interface User {
     password?: string;
     weeklyLimit?: number;
     role: 'admin' | 'user';
+    max_hours?: number;
   }
   

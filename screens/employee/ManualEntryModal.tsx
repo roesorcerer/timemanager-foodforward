@@ -24,27 +24,40 @@ import {
   useUpdateTask, 
   useDeleteTask 
 } from '../../hooks/useTasks';
+import { useClockShift } from '@/hooks/useClockShift';
 
 interface ManualEntryModalProps {
   visible: boolean;
   onClose: () => void;
+  onConfirm: () => void;
+  taskId: string;
+  setTaskId: (taskId: string) => void;
   onSave: (entry: TimeEntry) => void;
   userId: string;
   shiftId: string;
+  description: string;
+  setDescription: (desc: string) => void;
+  availableTasks: string[]; 
 }
 
 const ManualEntryModal: React.FC<ManualEntryModalProps> = ({
   visible,
   onClose,
   onSave,
+  onConfirm,
   userId,
-  shiftId
+  shiftId,
+  taskId,
+  setTaskId,
+  description,
+  setDescription,
+  availableTasks
 }) => {
   const [selectedDate, setSelectedDate] = useState(new Date());
   const [clockInTime, setClockInTime] = useState(new Date());
   const [clockOutTime, setClockOutTime] = useState(new Date());
   const [selectedTaskId, setSelectedTaskId] = useState<string>('');
-  const [description, setDescription] = useState<string>('');
+
   const [error, setError] = useState<string>('');
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [showCalendar, setShowCalendar] = useState<boolean>(false);
@@ -104,25 +117,61 @@ const ManualEntryModal: React.FC<ManualEntryModalProps> = ({
     if (!selectedTaskId) return setError('Please select a task.');
     setIsLoading(true);
     try {
-      const payload = {
-        userId,
-        shiftId,
-        clockOutTime: outDT.toISOString(),
-        taskId: selectedTaskId,
-        description,
-      };
-      const res = await fetch(`${API_URL}/time/updatetime`, {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload)
+      // First create the time entry with clock in
+      const createRes = await fetch(`${API_URL}/api/time/createtime`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          userId,
+          clockIn: inDT.toISOString(),
+          isClockedIn: 0,
+          createdAt: inDT.toISOString(),
+          updatedAt: inDT.toISOString()
+        })
       });
-      if (!res.ok) throw new Error(await res.text());
+
+      if (!createRes.ok) {
+        const errorData = await createRes.json();
+        console.error('Error response:', errorData);
+        throw new Error(errorData.error || 'Failed to create time entry');
+      }
+      
+      const { timeEntryId } = await createRes.json();
+      if (!timeEntryId) {
+        throw new Error('No time entry ID returned from server');
+      }
+
+      // Calculate hours worked (duration in hours)
+      const duration = calculateDuration();
+      const hoursWorked = duration / 3600; // Convert seconds to hours
+
+      // Then update it with clock out and task details
+      const updateRes = await fetch(`${API_URL}/api/time/updatetime/${timeEntryId}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          clockOut: outDT.toISOString(),
+          duration: duration,
+          hours_worked: hoursWorked,
+          taskId: selectedTaskId,
+          description
+        })
+      });
+
+      if (!updateRes.ok) {
+        const errorData = await updateRes.json();
+        console.error('Error response:', errorData);
+        throw new Error(errorData.error || 'Failed to update time entry');
+      }
+
       const selectedTask = tasks.find(t => t.id === selectedTaskId);
       onSave({
-        id: parseInt(shiftId),
+        id: timeEntryId,
         userId,
         clockIn: inDT.toISOString(),
         clockOut: outDT.toISOString(),
-        duration: calculateDuration(),
+        duration: duration,
+        hours_worked: hoursWorked,
         isClockedIn: 0,
         description,
         taskId: selectedTaskId,
@@ -133,6 +182,7 @@ const ManualEntryModal: React.FC<ManualEntryModalProps> = ({
       });
       onClose();
     } catch (e: any) {
+      console.error('Error in validateAndSave:', e);
       setError(e.message || 'Failed to update shift.');
     } finally {
       setIsLoading(false);

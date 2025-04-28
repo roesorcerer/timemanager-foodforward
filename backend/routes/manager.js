@@ -1,9 +1,11 @@
 // manager.js - Employee Management API Routes
 // This file defines Express routes for managing employee data in the application
 
-const express = require('express');                // Import Express framework
-const router = express.Router();                   // Create a router instance
-const db = require('../db');                       // Import database connection
+import express from 'express';
+import { db } from '../db.js';
+import { v4 as uuidv4 } from 'uuid';
+
+const router = express.Router();
 
 // GET /employees - Retrieve all employees from the database
 // Returns a JSON list of all employee records with basic information
@@ -28,7 +30,6 @@ router.post('/employees', (req, res) => {
     return res.status(400).json({ error: 'Name and email are required' });
   }
 
-  const { v4: uuidv4 } = require('uuid');
   const id = uuidv4(); // Generate unique user ID
 
   const now = new Date().toISOString();            // Get current timestamp for created/updated fields
@@ -119,4 +120,4 @@ router.delete('/employees/:id', (req, res) => {
   });
 });
 
-module.exports = router;                           // Export the router for use in the main app
+export default router;

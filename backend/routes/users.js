@@ -1,7 +1,8 @@
-const express = require('express');
+import express from 'express';
+import { db } from '../db.js';
+import admin from '../firebaseAdmin.js';
+
 const router = express.Router();
-const db = require('../db');
-const admin = require('../firebaseAdmin');
 
 // GET all users from SQLite table "users"
 router.get('/', (req, res) => {
@@ -444,6 +445,113 @@ router.put('/:id', async (req, res) => {
   }
 });
 
-module.exports = router;
+// PUT /users/:userId/max-hours - Update a user's max hours
+router.put('/:userId/max-hours', (req, res) => {
+  const userId = req.params.userId;
+  const { max_hours } = req.body;
+
+  if (!max_hours || typeof max_hours !== 'number' || max_hours <= 0) {
+    return res.status(400).json({ error: 'Invalid max hours value' });
+  }
+
+  const sql = `
+    UPDATE users 
+    SET max_hours = ?, 
+        updatedAt = datetime('now')
+    WHERE id = ?
+  `;
+
+  db.run(sql, [max_hours, userId], function(err) {
+    if (err) {
+      console.error('Error updating max hours:', err);
+      return res.status(500).json({ error: 'Failed to update max hours' });
+    }
+    
+    if (this.changes === 0) {
+      return res.status(404).json({ error: 'User not found' });
+    }
+    
+    res.json({ message: 'Max hours updated successfully' });
+  });
+});
+
+// PUT update user's name
+router.put('/:userId/name', (req, res) => {
+  const { userId } = req.params;
+  const { name } = req.body;
+
+  if (!name || typeof name !== 'string') {
+    return res.status(400).json({ error: 'Name is required and must be a string' });
+  }
+
+  const sql = 'UPDATE users SET name = ? WHERE id = ?';
+  db.run(sql, [name, userId], function(err) {
+    if (err) {
+      console.error('Error updating user name:', err);
+      return res.status(500).json({ error: 'Server error updating name' });
+    }
+    if (this.changes === 0) {
+      return res.status(404).json({ error: 'User not found' });
+    }
+    return res.json({ message: 'Name updated successfully' });
+  });
+});
+
+// PUT update user's profile picture
+router.put('/:userId/profile-pic', (req, res) => {
+  const { userId } = req.params;
+  const { profilePic } = req.body;
+
+  if (!profilePic || typeof profilePic !== 'string') {
+    return res.status(400).json({ error: 'Profile picture data is required' });
+  }
+
+  // Validate that it's a base64 string
+  if (!profilePic.startsWith('data:image/')) {
+    return res.status(400).json({ error: 'Invalid image format' });
+  }
+
+  const sql = 'UPDATE users SET profilePic = ? WHERE id = ?';
+  db.run(sql, [profilePic, userId], function(err) {
+    if (err) {
+      console.error('Error updating profile picture:', err);
+      return res.status(500).json({ error: 'Server error updating profile picture' });
+    }
+    if (this.changes === 0) {
+      return res.status(404).json({ error: 'User not found' });
+    }
+    return res.json({ message: 'Profile picture updated successfully' });
+  });
+});
+
+// PUT /users/:id/profile-pic - Update a user's profile picture
+router.put('/:id/profile-pic', (req, res) => {
+  const userId = req.params.id;
+  const { profilePic } = req.body;
+
+  if (!profilePic) {
+    return res.status(400).json({ error: 'Profile picture is required' });
+  }
+
+  const sql = `
+    UPDATE users 
+    SET profilePic = ?, 
+        updatedAt = CURRENT_TIMESTAMP
+    WHERE id = ?
+  `;
+
+  db.run(sql, [profilePic, userId], function(err) {
+    if (err) {
+      console.error(`Error updating profile picture for user ${userId}:`, err);
+      return res.status(500).json({ error: 'Server error updating profile picture' });
+    }
+    if (this.changes === 0) {
+      return res.status(404).json({ error: 'User not found' });
+    }
+    return res.json({ message: 'Profile picture updated successfully' });
+  });
+});
+
+export default router;
 
 

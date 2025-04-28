@@ -21,6 +21,7 @@ app.use((req, res, next) => {
 app.use('/time', timeRoutes);
 app.use('/manager', managerRoutes);
 app.use('/tasks', taskRoutes);
+app.use('/users', userRoutes);
 
 // Basic error handling
 app.use((err, req, res, next) => {

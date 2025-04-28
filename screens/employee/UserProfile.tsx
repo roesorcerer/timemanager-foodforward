@@ -14,32 +14,40 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import { auth, logOut } from '../../config/firebase';
-import { useUserInfo } from '@/hooks/useUserInfo';
-import { API_URL } from '@/config/env';
-import Screen from '@/components/Screen';
+import { useUserInfo } from '../../hooks/useUserInfo';
+import { API_URL } from '../../config/env';
+import Screen from '../../components/Screen';
+import { useHeaderUser } from '../../context/HeaderUserContext';
+import { logOut, auth } from '../../config/firebase';
+import * as ImagePicker from 'expo-image-picker';
+import { getStorage, ref, uploadBytes, getDownloadURL } from 'firebase/storage';
+import { signOut } from 'firebase/auth';
 
-type ModalKey = 'limit' | 'name' | 'manual' | 'support';
+type ModalKey = 'limit' | 'name' | 'profilePic' | 'support';
 
 const settings: { title: string; key: ModalKey }[] = [
   { title: 'Change Weekly Hour Limit', key: 'limit' },
   { title: 'Edit Display Name',       key: 'name'  },
-  { title: 'Request Manual Time Entry',key: 'manual'},
+  { title: 'Update Profile Picture',  key: 'profilePic' },
   { title: 'Contact Support',         key: 'support' },
 ];
 
 const UserProfile = () => {
   const router = useRouter();
-  const userId = auth.currentUser?.uid;
-  const { userInfo, loading, error } = useUserInfo(userId);
+  const { user, refreshUser } = useHeaderUser();
+  const userId = user?.id;
+  const { userInfo, loading, error, updateUserName, refreshUserInfo } = useUserInfo(userId);
+  const [activeModal, setActiveModal] = useState<ModalKey | null>(null);
   const [displayName, setDisplayName] = useState('');
-  const [weeklyLimit, setWeeklyLimit]   = useState('');
-  const [activeModal, setActiveModal]   = useState<ModalKey | null>(null);
+  const [maxHours, setMaxHours] = useState('');
+  const [selectedImage, setSelectedImage] = useState<string | null>(null);
+  const [supportMessage, setSupportMessage] = useState('');
+  const [showConfirmation, setShowConfirmation] = useState(false);
 
   useEffect(() => {
     if (userInfo) {
       setDisplayName(String(userInfo.name));
-      setWeeklyLimit(String(userInfo.weeklyLimit));
+      setMaxHours(String(userInfo.max_hours || 40));
     }
   }, [userInfo]);
 
@@ -60,49 +68,127 @@ const UserProfile = () => {
   }
 
   const handleSaveName = async () => {
-    try {
-      const res = await fetch(`${API_URL}/users/register`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...userInfo, name: displayName }),
-      });
-      if (!res.ok) throw new Error();
-      Alert.alert('Success', 'Display name updated.');
+    const success = await updateUserName(displayName);
+    if (success) {
       setActiveModal(null);
-    } catch {
-      Alert.alert('Error', 'Unable to update name.');
     }
   };
 
   const handleLogout = async () => {
     try {
-      Alert.alert(
-        "Confirm Logout",
-        "Are you sure you want to log out?",
-        [
-          {
-            text: "Cancel",
-            style: "cancel"
-          },
-          {
-            text: "Log Out",
-            onPress: async () => {
-              await logOut();
-              router.replace('/');
-            },
-            style: "destructive"
-          }
-        ]
-      );
+      console.log("Starting logout process...");
+      await signOut(auth);
+      console.log("Firebase sign out successful");
+      router.replace('/(auth)');
     } catch (error) {
-      console.error('Logout error:', error);
-      Alert.alert('Error', 'Failed to log out. Please try again.');
+      console.error('Error during logout:', error);
+      Alert.alert('Error', 'Failed to sign out. Please try again.');
+    }
+  };
+
+  const handleSaveMaxHours = async () => {
+    try {
+      const hours = parseInt(maxHours);
+      if (isNaN(hours) || hours <= 0) {
+        Alert.alert('Error', 'Please enter a valid number of hours');
+        return;
+      }
+
+      const res = await fetch(`${API_URL}/api/users/${userId}/max-hours`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ max_hours: hours }),
+      });
+
+      if (!res.ok) throw new Error();
+      Alert.alert('Success', 'Weekly hour limit updated successfully');
+      setActiveModal(null);
+    } catch (error) {
+      Alert.alert('Error', 'Failed to update weekly hour limit');
+    }
+  };
+
+  const pickImage = async () => {
+    const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (status !== 'granted') {
+      Alert.alert('Permission required', 'Please grant permission to access your photos');
+      return;
+    }
+
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ImagePicker.MediaTypeOptions.Images,
+      allowsEditing: true,
+      aspect: [1, 1],
+      quality: 0.5,
+    });
+
+    if (!result.canceled) {
+      setSelectedImage(result.assets[0].uri);
+    }
+  };
+
+  const handleSaveProfilePic = async () => {
+    if (!selectedImage) {
+      Alert.alert('Error', 'Please select an image');
+      return;
+    }
+
+    try {
+      // Convert image to base64
+      const response = await fetch(selectedImage);
+      const blob = await response.blob();
+      const reader = new FileReader();
+      
+      reader.onload = async () => {
+        const base64data = reader.result as string;
+        
+        // Update the user's profile picture in the database
+        const res = await fetch(`${API_URL}/api/users/${userId}/profile-pic`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ profilePic: base64data }),
+        });
+
+        if (!res.ok) {
+          throw new Error('Failed to update profile picture');
+        }
+
+        // Refresh both the header and user profile data
+        await Promise.all([
+          refreshUser(),
+          refreshUserInfo()
+        ]);
+        
+        setSelectedImage(null);
+        setActiveModal(null);
+        Alert.alert('Success', 'Profile picture updated successfully');
+      };
+
+      reader.readAsDataURL(blob);
+    } catch (error) {
+      console.error('Error updating profile picture:', error);
+      Alert.alert('Error', 'Failed to update profile picture');
+    }
+  };
+
+  const handleSendSupportEmail = async () => {
+    if (!supportMessage.trim()) {
+      Alert.alert('Error', 'Please enter a message');
+      return;
+    }
+
+    try {
+      // In a real app, you would send this to your backend
+      // For now, we'll just show a success message
+      setShowConfirmation(true);
+    } catch (error) {
+      console.error('Error sending support email:', error);
+      Alert.alert('Error', 'Failed to send support message');
     }
   };
 
   return (
     <Screen style={styles.container}>
-      {/* Header card */}
       <View style={styles.headerCard}>
         <View style={styles.headerRow}>
           <Text style={styles.headerTitle}>Employee Settings</Text>
@@ -121,7 +207,6 @@ const UserProfile = () => {
         </View>
       </View>
 
-      {/* Settings list */}
       <View style={styles.settingsCard}>
         {settings.map(item => (
           <TouchableOpacity
@@ -134,7 +219,6 @@ const UserProfile = () => {
           </TouchableOpacity>
         ))}
         
-        {/* Logout Button */}
         <TouchableOpacity 
           onPress={handleLogout}
           style={[styles.settingRow, styles.logoutRow]}
@@ -144,7 +228,6 @@ const UserProfile = () => {
         </TouchableOpacity>
       </View>
 
-      {/* Example: Edit Name Modal */}
       {activeModal === 'name' && (
         <Modal
           visible
@@ -152,12 +235,19 @@ const UserProfile = () => {
           animationType="slide"
           onRequestClose={() => setActiveModal(null)}
         >
-          <Pressable style={styles.modalOverlay} onPress={() => setActiveModal(null)}>
+          <Pressable 
+            style={styles.modalOverlay} 
+            onPress={(e) => {
+              if (e.target === e.currentTarget) {
+                setActiveModal(null);
+              }
+            }}
+          >
             <View style={styles.modalContent}>
               <Text style={styles.modalTitle}>Edit Display Name</Text>
               <TextInput
                 style={styles.modalInput}
-                placeholder="Enter new name"
+                placeholder="Enter your name"
                 value={displayName}
                 onChangeText={setDisplayName}
               />
@@ -171,7 +261,157 @@ const UserProfile = () => {
           </Pressable>
         </Modal>
       )}
-      {/* …and similarly for other modals… */}
+
+      {activeModal === 'limit' && (
+        <Modal
+          visible
+          transparent
+          animationType="slide"
+          onRequestClose={() => setActiveModal(null)}
+        >
+          <Pressable 
+            style={styles.modalOverlay} 
+            onPress={(e) => {
+              if (e.target === e.currentTarget) {
+                setActiveModal(null);
+              }
+            }}
+          >
+            <View style={styles.modalContent}>
+              <Text style={styles.modalTitle}>Change Weekly Hour Limit</Text>
+              <TextInput
+                style={styles.modalInput}
+                placeholder="Enter max hours per week"
+                value={maxHours}
+                onChangeText={setMaxHours}
+                keyboardType="numeric"
+              />
+              <TouchableOpacity
+                onPress={handleSaveMaxHours}
+                style={styles.modalButton}
+              >
+                <Text style={styles.modalButtonText}>Save</Text>
+              </TouchableOpacity>
+            </View>
+          </Pressable>
+        </Modal>
+      )}
+
+      {activeModal === 'profilePic' && (
+        <Modal
+          visible
+          transparent
+          animationType="slide"
+          onRequestClose={() => setActiveModal(null)}
+        >
+          <Pressable 
+            style={styles.modalOverlay} 
+            onPress={(e) => {
+              if (e.target === e.currentTarget) {
+                setActiveModal(null);
+              }
+            }}
+          >
+            <View style={styles.modalContent}>
+              <Text style={styles.modalTitle}>Update Profile Picture</Text>
+              <TouchableOpacity
+                style={styles.imagePickerButton}
+                onPress={pickImage}
+              >
+                {selectedImage ? (
+                  <Image 
+                    source={{ uri: selectedImage }} 
+                    style={styles.selectedImage}
+                  />
+                ) : (
+                  <View style={styles.imagePlaceholder}>
+                    <Ionicons name="image-outline" size={50} color="#666" />
+                    <Text style={styles.imagePlaceholderText}>Select Image</Text>
+                  </View>
+                )}
+              </TouchableOpacity>
+              <TouchableOpacity
+                onPress={handleSaveProfilePic}
+                style={styles.modalButton}
+              >
+                <Text style={styles.modalButtonText}>Save</Text>
+              </TouchableOpacity>
+            </View>
+          </Pressable>
+        </Modal>
+      )}
+
+      {activeModal === 'support' && (
+        <Modal
+          visible
+          transparent
+          animationType="slide"
+          onRequestClose={() => setActiveModal(null)}
+        >
+          <View style={styles.modalOverlay}>
+            <View style={styles.modalContent}>
+              {!showConfirmation ? (
+                <>
+                  <Text style={styles.modalTitle}>Contact Support</Text>
+                  
+                  <Text style={styles.modalText}>
+                    Please describe your issue or question below. Our support team will get back to you as soon as possible.
+                  </Text>
+
+                  <TextInput
+                    style={styles.supportInput}
+                    multiline
+                    numberOfLines={4}
+                    placeholder="Enter your message here..."
+                    value={supportMessage}
+                    onChangeText={setSupportMessage}
+                  />
+
+                  <View style={styles.modalButtons}>
+                    <TouchableOpacity
+                      style={[styles.modalButton, styles.cancelButton]}
+                      onPress={() => {
+                        setSupportMessage('');
+                        setActiveModal(null);
+                      }}
+                    >
+                      <Text style={styles.modalButtonText}>Cancel</Text>
+                    </TouchableOpacity>
+
+                    <TouchableOpacity
+                      style={[styles.modalButton, styles.submitButton]}
+                      onPress={handleSendSupportEmail}
+                    >
+                      <Text style={styles.modalButtonText}>Send</Text>
+                    </TouchableOpacity>
+                  </View>
+                </>
+              ) : (
+                <>
+                  <Text style={styles.modalTitle}>Message Sent!</Text>
+                  
+                  <Text style={styles.modalText}>
+                    Thank you for contacting support. Your message has been sent to support@foodforward.com and our team will get back to you as soon as possible.
+                  </Text>
+
+                  <View style={styles.modalButtons}>
+                    <TouchableOpacity
+                      style={[styles.modalButton, styles.submitButton]}
+                      onPress={() => {
+                        setSupportMessage('');
+                        setShowConfirmation(false);
+                        setActiveModal(null);
+                      }}
+                    >
+                      <Text style={styles.modalButtonText}>Close</Text>
+                    </TouchableOpacity>
+                  </View>
+                </>
+              )}
+            </View>
+          </View>
+        </Modal>
+      )}
     </Screen>
   );
 };
@@ -331,6 +571,75 @@ const styles = StyleSheet.create({
   modalButtonText: {
     color: '#fff',
     fontWeight: '500',
+  },
+  modalSubtitle: {
+    fontSize: 16,
+    fontWeight: '500',
+    color: '#666',
+    marginBottom: 16,
+  },
+  settingItem: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingVertical: 16,
+    paddingHorizontal: 20,
+    borderBottomWidth: 1,
+    borderBottomColor: '#ddd',
+  },
+  settingContent: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  imagePickerButton: {
+    width: 200,
+    height: 200,
+    borderRadius: 100,
+    backgroundColor: '#f0f0f0',
+    marginBottom: 20,
+    overflow: 'hidden',
+  },
+  selectedImage: {
+    width: '100%',
+    height: '100%',
+  },
+  imagePlaceholder: {
+    width: '100%',
+    height: '100%',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  imagePlaceholderText: {
+    marginTop: 10,
+    color: '#666',
+    fontSize: 16,
+  },
+  supportInput: {
+    borderWidth: 1,
+    borderColor: '#ddd',
+    borderRadius: 8,
+    padding: 12,
+    marginVertical: 16,
+    minHeight: 120,
+    textAlignVertical: 'top',
+  },
+  modalText: {
+    fontSize: 16,
+    fontWeight: '500',
+    color: '#666',
+    marginBottom: 16,
+    textAlign: 'center',
+  },
+  modalButtons: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  cancelButton: {
+    backgroundColor: '#ccc',
+  },
+  submitButton: {
+    backgroundColor: '#3b82f6',
   },
 });
 

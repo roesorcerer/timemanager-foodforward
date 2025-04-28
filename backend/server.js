@@ -1,21 +1,20 @@
-// fileName : server.js 
-// Example using the http module
-const express = require('express');
-const cors = require('cors');
-const { networkInterfaces } = require('os');
-const app = express();
-const db = require('./db');
+import express from 'express';
+import cors from 'cors';
+import { networkInterfaces } from 'os';
+import { app, db } from './db.js';
+import { API_URL } from './config/env.js';
 
 // Configure CORS
 app.use(cors({
-  origin: ['http://localhost:8081', 'http://localhost:19006', 'http://localhost:3000', 'http://127.0.0.1:3000', 'http://127.0.0.1:8081'],
+  origin: ['http://localhost:8081', 'http://localhost:19006', 'http://localhost:3000', `http://${API_URL}:3000`, `http://${API_URL}:8081`],
   methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
   allowedHeaders: ['Content-Type', 'Authorization'],
   credentials: true
 }));
 
-app.use(express.json());
-app.use(express.urlencoded({ extended: true }));
+// Increase body-parser limits
+app.use(express.json({ limit: '50mb' }));
+app.use(express.urlencoded({ extended: true, limit: '50mb' }));
 
 // Health check endpoint
 app.get('/', (req, res) => {
@@ -23,10 +22,10 @@ app.get('/', (req, res) => {
 });
 
 // Include route files
-const usersRoute = require('./routes/users');
-const timesRoute = require('./routes/time');
-const tasksRouter = require('./routes/tasks');
-const managerRouter = require('./routes/manager');
+import usersRoute from './routes/users.js';
+import timesRoute from './routes/time.js';
+import tasksRouter from './routes/tasks.js';
+import managerRouter from './routes/manager.js';
 
 // Mount routes
 app.use('/api/users', usersRoute);

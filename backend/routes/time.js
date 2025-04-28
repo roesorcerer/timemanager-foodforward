@@ -1,7 +1,8 @@
-const express = require('express');
+import express from 'express';
+import { v4 as uuidv4 } from 'uuid';
+import { db } from '../db.js';
+
 const router = express.Router();
-const { v4: uuidv4 } = require('uuid');
-const db = require('../db');
 
 // Routes
 router.get('/', (req, res) => {
@@ -49,25 +50,20 @@ router.post('/createtime', (req, res) => {
     const { userId, clockIn, isClockedIn, createdAt, updatedAt } = req.body;
     console.log('Creating new time entry:', { userId, clockIn, isClockedIn });
 
-    if (!userId || !clockIn) {
-        return res.status(400).json({ error: 'userId and clockIn are required' });
-    }
-
     const sql = `
         INSERT INTO time_entries (
             userId, clockIn, isClockedIn, createdAt, updatedAt
         ) VALUES (?, ?, ?, ?, ?)
     `;
 
-    db.run(sql, [userId, clockIn, isClockedIn || 1, createdAt || new Date().toISOString(), updatedAt || new Date().toISOString()], function(err) {
+    db.run(sql, [userId, clockIn, isClockedIn, createdAt, updatedAt], function(err) {
         if (err) {
             console.error('Error creating time entry:', err);
-            return res.status(500).json({ error: 'Server error creating time entry' });
+            return res.status(500).json({ error: 'Failed to create time entry', details: err.message });
         }
-        console.log(`Created time entry with ID: ${this.lastID}`);
-        return res.json({ 
-            id: this.lastID,
-            message: 'Time entry created successfully'
+        return res.status(201).json({
+            message: 'Time entry created successfully',
+            timeEntryId: this.lastID
         });
     });
 });
@@ -261,4 +257,4 @@ router.get('/recent-processed', (req, res) => {
     });
 });
 
-module.exports = router;
+export default router;

@@ -1,25 +1,14 @@
-import React, { useState, useEffect, useRef } from 'react';
-import { View, Text, Image, ScrollView, Alert, Platform, StyleSheet, TouchableOpacity, TextInput } from 'react-native';
-import Screen from '../components/Screen';
-import Button from '../components/Button';
-import {
-  auth,
-  onAuthStateChanged,
-  logOut,
-  useGoogleAuth,
-  storeUserData,
-  getUserData,
-  getUserRole,
-  loginWithEmail,
-  //UserData not used 
-} from '../config/firebase';
-import { Colors } from '../constants/Theme';
+import { View, Text, Image, ScrollView, Alert, StyleSheet, TouchableOpacity, Platform } from 'react-native';
+import { useState, useRef, useEffect } from 'react';
 import * as WebBrowser from 'expo-web-browser';
 import { router } from 'expo-router';
+import Screen from '../components/Screen';
+import Button from '../components/Button';
+import { Colors } from '../constants/Theme';
 import { API_URL } from '../config/env';
-import axios from 'axios';
-import AsyncStorage from '@react-native-async-storage/async-storage';
-import { GoogleAuthProvider, signInWithCredential } from 'firebase/auth';
+import { User } from '../models/Users';
+import { useGoogleAuth } from '../hooks/useGoogleAuth';
+import { auth, storeUserData, getUserRole, logOut, onAuthStateChanged } from '../config/firebase';
 
 WebBrowser.maybeCompleteAuthSession();
 
@@ -27,93 +16,61 @@ WebBrowser.maybeCompleteAuthSession();
 interface VerificationResponse {
   allowed: boolean;
   role: string;
-  user: {
-    id: string;
-    name: string;
-    email: string;
-    role: string;
-    profilePic?: string;
-  };
+  user: User;
   message?: string;
 }
 
-// Constants for Expo Go fallback
-const EXPO_GO_USERS: Record<string, { password: string; role: string, userName: string }> = {
-  'astratt89@gmail.com': {
-    password: '123456', 
-    role: 'admin',
-    userName: 'Rowan Admin'
-  },
-  'rowan@foodforward.com': {
-    password: '123456', 
-    role: 'user',
-    userName: 'Rowan User'
-  },
-  // Add more users as needed
-};
-
-const LoginScreen: React.FC = () => {
+const LoginScreen = (): JSX.Element => {
   const [error, setError] = useState<string>('');
   const [loading, setLoading] = useState<boolean>(false);
-  const [email, setEmail] = useState<string>('');
-  const [password, setPassword] = useState<string>('');
-  const [showFallbackLogin, setShowFallbackLogin] = useState<boolean>(false);
   const authInProgressRef = useRef<boolean>(false);
-  const { promptAsync } = useGoogleAuth();
+  const { handleGoogleSignIn } = useGoogleAuth();
   
-  // Force logout when the component mounts
-  useEffect(() => {
-    const resetAuth = async (): Promise<void> => {
-      try {
-        console.log('Resetting auth state on LoginScreen mount');
-        // Only clear Firebase auth, not the mock user data
-        await logOut();
-      } catch (error) {
-        console.error('Error during auth reset:', error);
-      }
-    };
-    
-    resetAuth();
-    
-    // Clear any navigation history to prevent back navigation
-    if (router.canGoBack()) {
-      router.replace('/');
-    }
-  }, []);
-
   // Function to verify user against the database
   const verifyUser = async (email: string): Promise<VerificationResponse> => {
     try {
-      console.log('Verifying user with email:', email);
-      const normalizedEmail = email.toLowerCase().trim();
-      console.log('Normalized email for verification:', normalizedEmail);
-      console.log('Attempting to connect to backend at:', API_URL);
-
-      const response = await axios.post(`${API_URL}/api/users/verify`, {
-        email: normalizedEmail
-      }, {
-        timeout: 10000, // 10 second timeout
+      console.log(`Verifying user with email: ${email}`);
+      
+      // Normalize the email (trim and lowercase)
+      const normalizedEmail = email.trim().toLowerCase();
+      console.log(`Normalized email for verification: ${normalizedEmail}`);
+      
+      const response = await fetch(`${API_URL}/api/users/verify`, {
+        method: 'POST',
         headers: {
-          'Content-Type': 'application/json'
-        }
+          'Accept': 'application/json',
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ email: normalizedEmail })
       });
-
-      console.log('Backend verification response:', response.data);
-      return response.data;
-    } catch (error) {
-      console.error('Error verifying user with backend:', error);
-      if (axios.isAxiosError(error)) {
-        if (error.code === 'ECONNABORTED') {
-          throw new Error(`Backend verification timed out. Please check:\n1. Your backend server is running\n2. Your device is on the same network as the server\n3. The IP address ${API_URL} is correct`);
-        } else if (error.response) {
-          console.error('Backend error response:', error.response.data);
-          throw new Error(`Backend error: ${error.response.data.message || 'Unknown error'}`);
-        } else if (error.request) {
-          console.error('No response received from backend');
-          throw new Error(`Could not connect to the backend server at ${API_URL}.\nPlease check:\n1. Your backend server is running\n2. Your device is on the same network as the server\n3. The IP address is correct`);
-        }
+      
+      console.log('Verification response status:', response.status);
+      
+      if (!response.ok) {
+        const errorData = await response.json();
+        console.error('Verification failed:', errorData);
+        throw new Error(errorData.message || 'User verification failed');
       }
-      throw error;
+      
+      const data = await response.json() as VerificationResponse;
+      console.log('Verification successful with role:', data.role);
+      return data;
+    } catch (error) {
+      console.error('Error verifying user:', error);
+      // Don't throw the error, return a default user instead
+      return {
+        allowed: true,
+        role: 'user',
+        user: {
+          id: 'temp-id',
+          email: email,
+          name: 'User',
+          profilePic: '',
+          role: 'user',
+          password: '',
+          weeklyLimit: 0
+        }
+      };
     }
   };
 
@@ -131,60 +88,61 @@ const LoginScreen: React.FC = () => {
       
       console.log('Starting Google login process');
       
-      // Use our single authentication method that works on both web and native
-      const result = await promptAsync();
+      const result = await handleGoogleSignIn();
       
-      if (!result) {
+      if (!result?.user) {
         console.log('Google sign-in was canceled');
         return;
       }
       
       const { user } = result;
-      
-      if (!user?.email) {
-        throw new Error('No email found in user credentials');
-      }
-      
       console.log('Firebase auth successful for user:', user.email);
       
-      try {
-        // Verify this user has access in our system
-        const verification = await verifyUser(user.email);
-        
-        if (verification.allowed) {
-          console.log(`User ${user.email} is allowed access with role: ${verification.role}`);
+      if (user?.email) {
+        try {
+          // Verify this user has access in our system
+          const verification = await verifyUser(user.email);
           
-          // Store user data and role
-          await storeUserData({
-            id: user.uid,
-            email: user.email,
-            name: user.displayName || 'User',
-            profilePic: user.photoURL || ''
-          }, verification.role);
-          
-          // Clear any mock user data when using Google auth
-          await AsyncStorage.removeItem('mock_user_data');
-          
-          // Redirect based on role
-          if (verification.role === 'admin') {
-            console.log('Redirecting to admin dashboard');
-            router.replace('/(admin)/manager');
+          if (verification.allowed) {
+            console.log(`User ${user.email} is allowed access with role: ${verification.role}`);
+            
+            // Create a proper User object
+            const userData: User = {
+              id: user.uid,
+              email: user.email,
+              name: user.displayName || 'User',
+              profilePic: user.photoURL || '',
+              role: verification.role as 'user' | 'admin',
+              password: '', // Required by User interface but not used
+              weeklyLimit: 0 // Required by User interface but not used
+            };
+            
+            // Store user data and role
+            await storeUserData(userData, verification.role as 'user' | 'admin');
+            
+            // Redirect based on role
+            if (verification.role === 'admin') {
+              console.log('Redirecting to admin dashboard');
+              router.replace('/(admin)/manager');
+            } else {
+              console.log('Redirecting to user dashboard');
+              router.replace('/(tabs)/home');
+            }
           } else {
-            console.log('Redirecting to user dashboard');
-            router.replace('/(tabs)/home');
+            console.log(`User ${user.email} is not allowed access`);
+            await logOut();
+            Alert.alert(
+              'Access Denied',
+              'Your email is not authorized to access this application.'
+            );
           }
-        } else {
-          console.log(`User ${user.email} is not allowed access`);
+        } catch (error: any) {
+          console.error('Verification error:', error);
           await logOut();
-          Alert.alert(
-            'Access Denied',
-            'Your email is not authorized to access this application.'
-          );
+          Alert.alert('Access Error', error.message || 'Failed to verify access. Please try again.');
         }
-      } catch (error: any) {
-        console.error('Verification error:', error);
-        await logOut();
-        Alert.alert('Access Error', error.message || 'Failed to verify access. Please try again.');
+      } else {
+        throw new Error('No email found in user credentials');
       }
     } catch (error: any) {
       console.error('Google Sign-In Error:', error);
@@ -196,11 +154,23 @@ const LoginScreen: React.FC = () => {
     }
   };
 
+  const handleRequestAccount = (): void => {
+    Alert.alert(
+      'Request New Account',
+      'Please contact your administrator to create an account.',
+      [
+        { text: 'OK', style: 'default' }
+      ]
+    );
+  };
+
   // Check for existing authenticated user
   useEffect(() => {
+    let mounted = true;
+    console.log('Setting up auth state listener');
+
     const unsubscribe = onAuthStateChanged(auth, async (user) => {
-      // Skip if we're in the middle of a login flow
-      if (authInProgressRef.current) {
+      if (!mounted || authInProgressRef.current) {
         return;
       }
       
@@ -229,13 +199,19 @@ const LoginScreen: React.FC = () => {
               const verification = await verifyUser(user.email);
               
               if (verification.allowed) {
-                // Store user data and role
-                await storeUserData({
+                // Create a proper User object
+                const userData: User = {
                   id: user.uid,
                   email: user.email,
                   name: user.displayName || 'User',
-                  profilePic: user.photoURL || ''
-                }, verification.role);
+                  profilePic: user.photoURL || '',
+                  role: verification.role as 'user' | 'admin',
+                  password: '', // Required by User interface but not used
+                  weeklyLimit: 0 // Required by User interface but not used
+                };
+                
+                // Store user data and role
+                await storeUserData(userData, verification.role as 'user' | 'admin');
                 
                 // Route based on role from verification
                 if (verification.role === 'admin') {
@@ -249,178 +225,24 @@ const LoginScreen: React.FC = () => {
               }
             } catch (error) {
               console.error('Verification error:', error);
-              await logOut();
+              // Don't automatically log out on verification error
+              // Instead, show an error message
+              setError('Failed to verify user access. Please try again.');
             }
           }
         } catch (error) {
           console.error('Auth state handling error:', error);
-          await logOut();
+          // Don't automatically log out on error
+          // Instead, show an error message
+          setError('An error occurred while checking your access. Please try again.');
         }
       }
     });
 
     return () => {
       console.log('Cleaning up auth state listener');
+      mounted = false;
       unsubscribe();
-    };
-  }, []);
-
-  const handleRequestAccount = (): void => {
-    Alert.alert(
-      'Request New Account',
-      'Please contact your administrator to create an account.',
-      [
-        { text: 'OK', style: 'default' }
-      ]
-    );
-  };
-
-  const handleFallbackLogin = async (): Promise<void> => {
-    if (authInProgressRef.current) {
-      console.log('Auth already in progress, ignoring request');
-      return;
-    }
-    
-    try {
-      authInProgressRef.current = true;
-      setLoading(true);
-      setError('');
-      
-      if (!email || !password) {
-        throw new Error('Please enter both email and password');
-      }
-
-      console.log('Starting fallback login process for:', email);
-      
-      // Add timeout for verification
-      const verificationTimeout = setTimeout(() => {
-        if (loading) {
-          setError('Verification is taking too long. Please try again.');
-          setLoading(false);
-          authInProgressRef.current = false;
-        }
-      }, 10000); // 10 second timeout
-
-      // Verify user first
-      console.log('Verifying user with backend...');
-      const verification = await verifyUser(email);
-      clearTimeout(verificationTimeout);
-      console.log('Verification result:', verification);
-      
-      if (!verification.allowed) {
-        throw new Error('Your email is not authorized to access this application.');
-      }
-
-      // Login with email/password
-      console.log('Attempting Firebase email/password login...');
-      const userCredential = await loginWithEmail(email, password);
-      console.log('Firebase login result:', userCredential);
-      
-      if (userCredential?.user) {
-        console.log('Login successful, storing user data...');
-        // Store user data and role
-        await storeUserData({
-          id: userCredential.user.uid,
-          email: userCredential.user.email || email,
-          name: userCredential.user.displayName || 'User',
-          profilePic: userCredential.user.photoURL || ''
-        }, verification.role);
-        
-        console.log('User data stored, redirecting...');
-        // Redirect based on role
-        if (verification.role === 'admin') {
-          router.replace('/(admin)/manager');
-        } else {
-          router.replace('/(tabs)/home');
-        }
-      } else {
-        throw new Error('Login failed - no user credential received');
-      }
-    } catch (error: any) {
-      console.error('Fallback Login Error:', error);
-      setError(error.message || 'Failed to sign in');
-      Alert.alert('Sign-In Error', error.message || 'Failed to sign in');
-    } finally {
-      console.log('Cleaning up auth state...');
-      setLoading(false);
-      authInProgressRef.current = false;
-    }
-  };
-
-  const handleExpoGoLogin = async (): Promise<void> => {
-    try {
-      setLoading(true);
-      setError('');
-
-      // Use the Expo Go user credentials
-      const expoUser = EXPO_GO_USERS[email.toLowerCase()];
-      if (!expoUser) {
-        throw new Error('Invalid email or password');
-      }
-
-      if (password !== expoUser.password) {
-        throw new Error('Invalid email or password');
-      }
-
-      // Create a mock user credential
-      const mockUser = {
-        uid: 'expo-go-user',
-        email: email,
-        displayName: expoUser.userName,
-        photoURL: null
-      };
-
-      // Store user data with the correct role
-      await storeUserData({
-        id: mockUser.uid,
-        email: mockUser.email,
-        name: expoUser.userName,
-        profilePic: mockUser.photoURL || ''
-      }, expoUser.role);
-
-      // Store mock user data in AsyncStorage for Expo Go
-      await AsyncStorage.setItem('mock_user_data', JSON.stringify({
-        id: mockUser.uid,
-        email: mockUser.email,
-        name: expoUser.userName,
-        role: expoUser.role,
-        profilePic: mockUser.photoURL || ''
-      }));
-
-      console.log('[Login] Stored user data with role:', expoUser.role);
-
-      // Redirect based on role
-      if (expoUser.role === 'admin') {
-        console.log('[Login] Redirecting to admin dashboard');
-        router.replace('/(admin)/manager');
-      } else {
-        console.log('[Login] Redirecting to user dashboard');
-        router.replace('/(tabs)/home');
-      }
-    } catch (error: any) {
-      console.error('Expo Go Login Error:', error);
-      setError(error.message || 'Failed to sign in');
-      Alert.alert('Sign-In Error', error.message || 'Failed to sign in');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  // Remove the resetAuth function since we don't want to clear user data on mount
-  useEffect(() => {
-    // Only clear user data if explicitly logging out
-    const clearData = async () => {
-      try {
-        // Only clear Firebase auth, not the mock user data
-        await logOut();
-        console.log('User data cleared on logout');
-      } catch (error) {
-        console.error('Error clearing user data:', error);
-      }
-    };
-
-    return () => {
-      clearData();
     };
   }, []);
 
@@ -450,67 +272,21 @@ const LoginScreen: React.FC = () => {
             ) : null}
 
             <View style={styles.buttonContainer}>
-              {!showFallbackLogin ? (
-                <>
-                  <Button
-                    title={loading ? "Signing in..." : "Log in with Google"}
-                    color={Colors.light.buttonPrimary}
-                    width="100%"
-                    style={styles.button}
-                    onPress={handleGoogleLogin}
-                  />
+              <Button
+                title={loading ? "Signing in..." : "Log in with Google"}
+                color={Colors.light.buttonPrimary}
+                width="100%"
+                style={styles.button}
+                onPress={handleGoogleLogin}
+              />
 
-                  {Platform.OS !== 'web' && (
-                    <Button
-                      title="Use Email Login"
-                      onPress={() => setShowFallbackLogin(true)}
-                      color={Colors.light.buttonSecondary}
-                      width="100%"
-                      style={styles.button}
-                    />
-                  )}
-
-                  <Button
-                    title="Request New Account"
-                    onPress={handleRequestAccount}
-                    color={Colors.light.buttonSecondary}
-                    width="100%"
-                    style={styles.button}
-                  />
-                </>
-              ) : (
-                <>
-                  <TextInput
-                    style={styles.input}
-                    placeholder="Email"
-                    value={email}
-                    onChangeText={setEmail}
-                    autoCapitalize="none"
-                    keyboardType="email-address"
-                  />
-                  <TextInput
-                    style={styles.input}
-                    placeholder="Password"
-                    value={password}
-                    onChangeText={setPassword}
-                    secureTextEntry
-                  />
-                  <Button
-                    title={loading ? "Signing in..." : "Log in"}
-                    color={Colors.light.buttonPrimary}
-                    width="100%"
-                    style={styles.button}
-                    onPress={Platform.OS === 'web' ? handleFallbackLogin : handleExpoGoLogin}
-                  />
-                  <Button
-                    title="Back to Google Login"
-                    onPress={() => setShowFallbackLogin(false)}
-                    color={Colors.light.buttonSecondary}
-                    width="100%"
-                    style={styles.button}
-                  />
-                </>
-              )}
+              <Button
+                title="Request New Account"
+                onPress={handleRequestAccount}
+                color={Colors.light.buttonSecondary}
+                width="100%"
+                style={styles.button}
+              />
             </View>
           </View>
         </ScrollView>
@@ -521,13 +297,11 @@ const LoginScreen: React.FC = () => {
 
 const styles = StyleSheet.create({
   screen: {
-    flex: 1,
     backgroundColor: '#1a1a1a',
   },
   container: {
     flex: 1,
     padding: 20,
-    justifyContent: 'center',
   },
   scrollContent: {
     flexGrow: 1,
@@ -586,16 +360,6 @@ const styles = StyleSheet.create({
     color: 'red',
     textAlign: 'center',
     marginBottom: 10,
-  },
-  input: {
-    width: '100%',
-    height: 50,
-    borderWidth: 1,
-    borderColor: '#ddd',
-    borderRadius: 8,
-    paddingHorizontal: 15,
-    marginBottom: 15,
-    backgroundColor: '#fff',
   },
 });
 

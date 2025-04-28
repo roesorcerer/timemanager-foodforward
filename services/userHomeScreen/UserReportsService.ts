@@ -1,10 +1,11 @@
+import { User } from 'firebase/auth';
 import { Task } from '../../models/Task'
 import api from '../api'
 
 
 const userId = '123';
 
-export const fetchEntries = async (startDate: Date, endDate: Date) => {
+export const fetchEntries = async (startDate: Date, endDate: Date, userId: User) => {
 
     try {
         const response = await api.get(`time/entries/user/${userId}`);

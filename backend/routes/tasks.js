@@ -1,9 +1,10 @@
 // tasks.js - Task Management API Routes
 // This file defines Express routes for managing tasks in the application
 
-const express = require('express');                // Import Express framework
-const router = express.Router();                   // Create a router instance
-const db = require('../db');                       // Import database connection module
+import express from 'express';
+import { db } from '../db.js';
+
+const router = express.Router();
 
 // GET all tasks
 // Route: GET /tasks
@@ -49,19 +50,19 @@ router.post('/', (req, res) => {
     return res.status(400).json({ error: 'Missing required fields: id and name' }); // Return validation error
   }
 
-  const now = new Date().toISOString();            // Get current timestamp (not actually used in this route)
   const sql = `
     INSERT INTO tasks (id, name, description)
     VALUES (?, ?, ?)
-  `;                                              // SQL query with parameterized values for security
-  db.run(sql, [id, name, description], function(err) { // Execute query to insert new task
+  `;
+  
+  db.run(sql, [id, name, description], function(err) {
     if (err) {
-      console.error('Error creating task:', err);  // Log error details
-      return res.status(500).json({ error: 'Failed to create task' }); // Return error response
+      console.error('Error creating task:', err);
+      return res.status(500).json({ error: 'Failed to create task' });
     }
-    return res.status(201).json({                  // Return 201 Created status code
+    return res.status(201).json({
       message: 'Task created successfully',
-      task: { id, name, description }              // Return the newly created task object
+      taskId: id
     });
   });
 });
@@ -114,4 +115,4 @@ router.delete('/:id', (req, res) => {
   });
 });
 
-module.exports = router;                           // Export the router for use in the main app
+export default router;

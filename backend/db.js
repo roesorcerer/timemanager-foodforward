@@ -1,11 +1,19 @@
-const sqlite3 = require('sqlite3').verbose();
-const path    = require('path');
+import { fileURLToPath } from 'url';
+import { dirname, join } from 'path';
+import sqlite3 from 'sqlite3';
+import express from 'express';
 
-//  open DB
-const dbPath = process.env.DB_PATH || path.join(__dirname, "db.sqlite");
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = dirname(__filename);
+
+// Create Express app
+const app = express();
+
+// Open DB
+const dbPath = process.env.DB_PATH || join(__dirname, "db.sqlite");
 console.log(`Attempting to open database at: ${dbPath}`);
 
-const db     = new sqlite3.Database(dbPath, err => {
+const db = new sqlite3.Database(dbPath, err => {
   if (err) {
     console.error("Failed to open database:", err.message);
     process.exit(1);
@@ -14,7 +22,7 @@ const db     = new sqlite3.Database(dbPath, err => {
   }
 });
 
-//  create tables if they don't exist
+// Create tables if they don't exist
 db.serialize(() => {
   console.log('Creating tables if they don\'t exist...');
   
@@ -25,6 +33,7 @@ db.serialize(() => {
       email TEXT NOT NULL UNIQUE,
       profilePic TEXT DEFAULT '',
       role TEXT DEFAULT 'user',
+      max_hours INTEGER DEFAULT 10,
       createdAt TEXT NOT NULL,
       updatedAt TEXT NOT NULL,
       UNIQUE(email) ON CONFLICT REPLACE
@@ -71,6 +80,18 @@ db.serialize(() => {
     if (err) console.error('Error checking tables:', err);
     else {
       console.log('Existing tables:', tables.map(t => t.name));
+      
+      // Add max_hours column if it doesn't exist
+      db.run(`
+        ALTER TABLE users ADD COLUMN max_hours INTEGER DEFAULT 10;
+      `, (err) => {
+        if (err && !err.message.includes('duplicate column name')) {
+          console.error('Error adding max_hours column:', err);
+        } else {
+          console.log('max_hours column verified');
+        }
+      });
+
       // Show contents of time_entries table
       db.all("SELECT * FROM time_entries", (err, rows) => {
         if (err) console.error('Error checking time_entries:', err);
@@ -83,10 +104,10 @@ db.serialize(() => {
 //your data
 const now   = new Date().toISOString();
 const users = [
-  ['JehM07AQAiNYk3aeEFjZGSqUVPy2', 'Rowan Stratton', 'astratt89@gmail.com', '', 'admin', now, now],
-  ['u4plnAEc2VP3L2gzKQhIBlmgIvv1', 'Test User', 'test@example.com', '', 'user', now, now],
-  ['PHMOiH5MHhg74lWouJKfCi1IaKA2', 'Rowan Stratton', 'strat238@d.umn.edu', '', 'user', now, now],
-  ['bYeEQVXTRwbnKKyn4P1yAsYwJZN2', 'Pavel Novikau', 'novik011@d.umn.edu', '', 'admin', now, now]
+  ['JehM07AQAiNYk3aeEFjZGSqUVPy2', 'Rowan Stratton', 'astratt89@gmail.com', '', 10, 'admin', now, now],
+  ['u4plnAEc2VP3L2gzKQhIBlmgIvv1', 'Test User', 'test@example.com', '', 10, 'user', now, now],
+  ['PHMOiH5MHhg74lWouJKfCi1IaKA2', 'Rowan Stratton', 'strat238@d.umn.edu', '', 10, 'user', now, now],
+  ['bYeEQVXTRwbnKKyn4P1yAsYwJZN2', 'Pavel Novikau', 'novik011@d.umn.edu', '', 10, 'admin', now, now]
 ];
 
 const tasks = [
@@ -96,13 +117,14 @@ const tasks = [
 
 // UPSERT statements
 const insertSql = `
-  INSERT INTO users (id, name, email, profilePic, role, createdAt, updatedAt)
+  INSERT INTO users (id, name, email, profilePic, max_hours, role, createdAt, updatedAt)
   VALUES (?, ?, ?, ?, ?, ?, ?)
   ON CONFLICT(id) DO UPDATE SET
     name       = excluded.name,
     email      = excluded.email,
     profilePic = excluded.profilePic,
     role       = excluded.role,
+    max_hours  = excluded.max_hours,
     updatedAt  = excluded.updatedAt;
 `;
 
@@ -187,4 +209,4 @@ testEntries.forEach(entry => {
   });
 });
 
-module.exports = db;
+export { app, db };

@@ -217,7 +217,7 @@ router.post('/updatetime', (req, res) => {
 
       const clockInMs = new Date(activeRow.clockIn).getTime();
       const clockOutMs = new Date(clockOutTime).getTime();
-      const duration = Math.floor((clockOutMs - clockInMs) / (1000 * 60)); // Duration in minutes
+      const duration = Math.floor((clockOutMs - clockInMs) / (1000)); // Duration in minutes
 
       const updateSql = `
         UPDATE time_entries

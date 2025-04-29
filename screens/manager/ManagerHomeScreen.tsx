@@ -15,6 +15,7 @@ import { TimeEntry } from '../../models/TimeEntry';
 import { User } from '../../models/Users';
 import { useAdminDashboard } from '../../hooks/useAdminDashboard';
 import { useHeaderUser } from '../../context/HeaderUserContext';
+import { useTaskList } from '../../hooks/useTasks';
 
 const ManagerHomeScreen = () => {
   const router = useRouter();
@@ -28,19 +29,33 @@ const ManagerHomeScreen = () => {
     refreshData
   } = useAdminDashboard();
 
+  // Add task list hook
+  const { tasks, loading: tasksLoading } = useTaskList();
+
+  // Function to get task name by ID
+  const getTaskName = (taskId: string | undefined) => {
+    if (!taskId) return 'No task specified';
+    const task = tasks.find(t => t.id.toString() === taskId.toString());
+    return task ? task.name : 'Task not found';
+  };
+
   // Add debug logging
   useEffect(() => {
     console.log('Latest completed entries:', latestCompletedEntries);
     console.log('Most recent activity:', mostRecentActivity);
   }, [latestCompletedEntries, mostRecentActivity]);
 
-  const formatDuration = (minutes: number) => {
-    const hours = Math.floor(minutes / 60);
-    const remainingMinutes = Math.round(minutes % 60);
-    if (hours > 0) {
-      return `${hours}h ${remainingMinutes}m`;
+  const formatDuration = (hours: number) => {
+    if (!hours) return '0h 0m';
+    
+    const totalMinutes = Math.round(hours * 60);
+    const hoursPart = Math.floor(totalMinutes / 60);
+    const minutesPart = totalMinutes % 60;
+    
+    if (hoursPart > 0) {
+      return `${hoursPart}h ${minutesPart}m`;
     }
-    return `${remainingMinutes}m`;
+    return `${minutesPart}m`;
   };
 
   const formatTime = (dateString: string) => {
@@ -129,7 +144,7 @@ const ManagerHomeScreen = () => {
               <View style={styles.employeeDetails}>
                 <Text style={styles.employeeName}>{mostRecentActivity.userName}</Text>
                 <Text style={styles.taskInfo}>
-                  {mostRecentActivity.taskName || mostRecentActivity.taskId || 'No task specified'}
+                  {getTaskName(mostRecentActivity.taskId)}
                 </Text>
               </View>
             </View>
@@ -143,7 +158,7 @@ const ManagerHomeScreen = () => {
               
               <View style={styles.durationColumn}>
                 <Text style={styles.durationValue}>
-                  {formatDuration(mostRecentActivity.duration || 0)}
+                  {formatDuration(mostRecentActivity.hours_worked || 0)}
                 </Text>
                 <Text style={styles.durationLabel}>Duration</Text>
               </View>
@@ -185,7 +200,7 @@ const ManagerHomeScreen = () => {
                     
                     <View style={styles.shiftDurationBadge}>
                       <Text style={styles.shiftDurationText}>
-                        {formatDuration(shift.duration || 0)}
+                        {formatDuration(shift.hours_worked || 0)}
                       </Text>
                     </View>
                     
@@ -203,7 +218,7 @@ const ManagerHomeScreen = () => {
                   </View>
                   
                   <Text style={styles.shiftDetail}>
-                    Task: {shift.taskName || shift.taskId || '—'}
+                    Task: {getTaskName(shift.taskId)}
                   </Text>
                 </View>
               </View>

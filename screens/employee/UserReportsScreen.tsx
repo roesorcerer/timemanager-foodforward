@@ -1,35 +1,30 @@
 // app/(tabs)/userReports.tsx
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
   View,
   Text,
-  ScrollView,
-  TouchableOpacity,
   FlatList,
-  Image,
+  Pressable,
   StyleSheet,
   Dimensions,
+  TouchableOpacity
 } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useRouter, useFocusEffect } from 'expo-router';
 import { auth } from '../../config/firebase';
-import { API_URL } from '@/config/env';
 import { useUserInfo } from '@/hooks/useUserInfo';
-import { format, differenceInCalendarDays, addDays } from 'date-fns';
-import { Ionicons, FontAwesome5 } from '@expo/vector-icons';
-import Screen from '@/components/Screen';
-import PieChart from 'react-native-expo-pie-chart';
-import { startOfWeek, endOfWeek } from 'date-fns';
-
-const { width: SCREEN_WIDTH } = Dimensions.get('window');
+import { format } from 'date-fns';
+import DateInput from '@/components/DateInput';
+import { fetchEntries } from '@/services/employee/userReportsService';
+import { TimeEntry } from '@/models/TimeEntry';
+import EditEntryModal from './UserEditEntryModal';
+import { FontAwesome5 } from '@expo/vector-icons';
+import { Calendar } from 'react-native-calendars';
 
 export default function UserReports() {
   const router = useRouter();
   const userId = auth.currentUser?.uid ?? '';
+  const { userInfo } = useUserInfo(userId);
 
-  // fetch name + avatar + weeklyLimit
-  const { userInfo, loading: userLoading } = useUserInfo(userId);
-
-  // two‑week window defaults
   const [startDate, setStartDate] = useState(() => {
     const d = new Date();
     d.setDate(d.getDate() - 14);
@@ -53,9 +48,41 @@ export default function UserReports() {
     '#f97316', '#dc2626', '#6b7280', '#3b82f6', '#10b981', '#eab308', '#a855f7', '#ef4444'
   ];
   // load entries whenever window changes
+  const [entries, setEntries] = useState<TimeEntry[]>([]);
+  const [isEditModalVisible, setIsEditModalVisible] = useState(false);
+  const [entryToEdit, setEntryToEdit] = useState<TimeEntry>({
+    id: 123,
+    isClockedIn: 0,
+    approvalStatus: 'pending',
+    clockIn: new Date().toISOString(),
+    clockOut: new Date().toISOString(),
+    description: '',
+    userId: '',
+    duration: 0,
+    taskId: 'bad_task_name',
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
+  });
+  const [showStartCalendar, setShowStartCalendar] = useState(false);
+  const [showEndCalendar, setShowEndCalendar] = useState(false);
+
+  const formatDate = (date: Date) => format(date, 'PPP'); // e.g., Apr 30, 2025
+  const toISOStringDate = (date: Date) => date.toISOString().split('T')[0];
+
+  useFocusEffect(
+    useCallback(() => {
+      const loadEntries = async () => {
+        if (auth.currentUser) {
+          const res = await fetchEntries(startDate, endDate, auth.currentUser.uid);
+          setEntries(res);
+        }
+      };
+      loadEntries();
+    }, [])
+  );
+
   useEffect(() => {
-    if (!userId) return;
-    (async () => {
+    const loadData = async () => {
       try {
         const res = await fetch(
           `${API_URL}/api/time/entries/user/${userId}`
@@ -65,6 +92,10 @@ export default function UserReports() {
         setEntries(json.entries || []);
       } catch (e) {
         console.error('Error loading user reports', e);
+        const result = await fetchEntries(startDate, endDate, userId);
+        setEntries(result);
+      } catch (err) {
+        console.log("error loading data", err);
       }
     })();
   }, [userId]);
@@ -174,9 +205,59 @@ export default function UserReports() {
   }, [startDate, endDate]);
 
   if (userLoading) {
+    };
+    loadData();
+  }, [startDate, endDate, userId]);
+
+  const handleCloseEditModal = () => setIsEditModalVisible(false);
+  const handleSaveEditModal = () => setIsEditModalVisible(false);
+
+  const handleEditModalVisible = (item: TimeEntry) => {
+    setEntryToEdit(item);
+    setIsEditModalVisible(true);
+  };
+
+  const renderItem = ({ item }: { item: TimeEntry }) => {
+    const clockIn = item.clockIn ? new Date(item.clockIn) : null;
+    const clockOut = item.clockOut ? new Date(item.clockOut) : null;
+
     return (
-      <View style={styles.loader}>
-        <Text>Loading…</Text>
+      <View style={styles.card}>
+        <View style={styles.cardHeader}>
+          <Text style={styles.cardHeaderText}>
+            {clockOut ? format(clockOut, 'eeee, MMM d') : 'Ongoing Shift'}
+          </Text>
+          {item.approvalStatus !== 'approved' && (
+            <Pressable style={styles.editButton} onPress={() => handleEditModalVisible(item)}>
+              <Text style={styles.editButtonText}>Edit</Text>
+            </Pressable>
+          )}
+        </View>
+
+        <Text style={styles.cardText}>
+          In: {clockIn ? format(clockIn, 'hh:mm a') : 'N/A'} | Out: {clockOut ? format(clockOut, 'hh:mm a') : 'N/A'}
+        </Text>
+
+        {item.duration ? (
+          <Text style={styles.cardText}>Duration: {(item.duration / 3600).toFixed(2)} hrs</Text>
+        ) : null}
+
+        <Text style={styles.cardText}>Tasks: {item.taskId ?? "no task selected"}</Text>
+
+        {item.description ? (
+          <Text style={styles.cardText}>Description: {item.description}</Text>
+        ) : null}
+
+        <Text style={styles.cardText}>
+          Status:{' '}
+          <Text style={
+            item.approvalStatus === 'approved' ? styles.approved :
+            item.approvalStatus === 'rejected' ? styles.rejected :
+            styles.pending
+          }>
+            {item.approvalStatus}
+          </Text>
+        </Text>
       </View>
     );
   }
@@ -196,6 +277,7 @@ export default function UserReports() {
       </View>
     );
   }
+  };
 
   return (
     <Screen>
@@ -361,16 +443,63 @@ export default function UserReports() {
             </Text>
           }
         />
+    <View style={styles.container}>
+      <Text style={styles.title}>Your Time Reports</Text>
 
-        {/* BACK BUTTON */}
-        <TouchableOpacity
-          onPress={() => router.back()}
-          style={styles.backButton}
-        >
-          <Ionicons name="arrow-back" size={24} color="#fff" />
-        </TouchableOpacity>
-      </View>
-    </Screen>
+            {/* Start Date */}
+            <Text style={styles.label}>Start Date</Text>
+      <TouchableOpacity style={styles.input} onPress={() => setShowStartCalendar(prev => !prev)}>
+        <Text style={styles.inputText}>{formatDate(startDate)}</Text>
+        <FontAwesome5 name="calendar-alt" size={16} color="#374151" />
+      </TouchableOpacity>
+      {showStartCalendar && (
+        <Calendar
+          onDayPress={(day) => {
+            setStartDate(new Date(day.dateString + 'T00:00:00'));
+            setShowStartCalendar(false);
+          }}
+        
+          markedDates={{
+            [toISOStringDate(startDate)]: { selected: true, selectedColor: '#3b82f6' },
+          }}
+        />
+      )}
+
+      {/* End Date */}
+      <Text style={styles.label}>End Date</Text>
+      <TouchableOpacity style={styles.input} onPress={() => setShowEndCalendar(prev => !prev)}>
+        <Text style={styles.inputText}>{formatDate(endDate)}</Text>
+        <FontAwesome5 name="calendar-alt" size={16} color="#374151" />
+      </TouchableOpacity>
+      {showEndCalendar && (
+        <Calendar
+        onDayPress={(day) => {
+          setEndDate(new Date(day.dateString + 'T00:00:00'));
+          setShowEndCalendar(false);
+        }}
+        
+          markedDates={{
+            [toISOStringDate(endDate)]: { selected: true, selectedColor: '#3b82f6' },
+          }}
+        />
+      )}
+
+      <FlatList
+        data={entries}
+        keyExtractor={(item, index) => index.toString()}
+        renderItem={renderItem}
+        ListEmptyComponent={
+          <Text style={styles.emptyText}>No entries found in selected date range.</Text>
+        }
+      />
+
+      <EditEntryModal
+        visible={isEditModalVisible}
+        onClose={handleCloseEditModal}
+        onSave={handleSaveEditModal}
+        entry={entryToEdit}
+      />
+    </View>
   );
 }
 
@@ -385,7 +514,21 @@ const styles = StyleSheet.create({
 
   /* Header */
   header: {
+  container: {
+    flex: 1,
+    backgroundColor: '#eef3f9',
+    paddingHorizontal: 16,
+    paddingVertical: 24,
+  },
+  label: {
+    fontSize: 14,
+    color: '#1f2937',
+    marginBottom: 4,
+    fontWeight: '500',
+  },
+  input: {
     flexDirection: 'row',
+    justifyContent: 'space-between',
     alignItems: 'center',
     marginBottom: 8,
     position: 'absolute', // Make header fixed at top
@@ -401,10 +544,20 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 6,
     borderRadius: 20,
+    padding: 12,
+    backgroundColor: '#ffffff',
+    borderRadius: 8,
+    borderColor: '#e5e7eb',
+    borderWidth: 1,
+    marginBottom: 16,
   },
-  menuText: { color: '#fff', fontSize: 16 },
+  inputText: {
+    fontSize: 14,
+    color: '#111827',
+  },
   title: {
-    flex: 1,
+    fontSize: 20,
+    fontWeight: '600',
     textAlign: 'center',
     fontSize: 20,
     fontWeight: 'bold',
@@ -485,6 +638,8 @@ const styles = StyleSheet.create({
     paddingVertical: 6,
     paddingHorizontal: 12,
     borderRadius: 20,
+    color: '#1f2937',
+    marginBottom: 16,
   },
   piePlaceholder: {
     width: 60,
@@ -499,56 +654,32 @@ const styles = StyleSheet.create({
     height: 200,
     backgroundColor: '#fff7df',
     borderRadius: 20,
+  card: {
+    backgroundColor: '#ffffff',
     padding: 16,
     alignSelf: 'center',
     elevation: 4,
     marginTop: 16,
+    marginBottom: 12,
+    borderRadius: 12,
     shadowColor: '#000',
+    shadowOpacity: 0.05,
     shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.15,
-    shadowRadius: 6,
+    shadowRadius: 4,
+    elevation: 2,
   },
-  summaryTitle: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: '#1F4A72',
-    marginBottom: 8,
-    alignSelf: 'center',
-  },
-  summaryLeft: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    gap: 10,
-  },
-  
-  summaryRight: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  
-  summaryContentRow: {
+  cardHeader: {
     flexDirection: 'row',
-    flex: 1,
     justifyContent: 'space-between',
     height: '100%',
   },
   summaryTop: {
     alignItems: 'center',
-    marginBottom: 16,
+    marginBottom: 8,
   },
-  
-  generateButtonLarge: {
-    backgroundColor: '#cde4b3',
-    paddingVertical: 12,
-    paddingHorizontal: 24,
-    borderRadius: 24,
-    marginBottom: 20,
-  },
-
-  generateButtonText: {
-    fontSize: 14,
+  cardHeaderText: {
+    fontWeight: '600',
+    fontSize: 16,
     color: '#1f2937',
   },
   pieWrapper: {
@@ -562,86 +693,41 @@ const styles = StyleSheet.create({
   },
 
   noData: {
+  cardText: {
     fontSize: 14,
-    color: '#888',
-  },
-  
-  legendContainer: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 10,
-    justifyContent: 'center',
-  },
-  
-  legendItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginRight: 12,
-    marginBottom: 4,
-  },
-  
-  legendDot: {
-    width: 10,
-    height: 10,
-    borderRadius: 5,
-    marginRight: 6,
-  },
-  
-  legendLabel: {
-    fontSize: 12,
     color: '#374151',
+    marginTop: 4,
   },
-  
-  chartContainer: {
-    alignItems: 'center',
+  editButton: {
+    backgroundColor: '#3b82f6',
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 20,
   },
-
-  /* Daily entries */
-  sectionTitle: {
-    fontSize: 18,
+  editButtonText: {
+    color: '#ffffff',
+    fontSize: 12,
+    fontWeight: '500',
+  },
+  approved: {
+    color: '#16a34a',
     fontWeight: '600',
-    marginBottom: 8,
   },
-  dayBlock: {
-    backgroundColor: '#fff5e5',
-    borderRadius: 16,
-    padding: 12,
-    marginBottom: 12,
+  rejected: {
+    color: '#dc2626',
+    fontWeight: '600',
   },
-  dayHeading: { fontWeight: 'bold', marginBottom: 8, fontSize: 16 },
-  entryRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    marginBottom: 12,
+  pending: {
+    color: '#6b7280',
+    fontWeight: '600',
   },
-  entryLeft: { flex: 1, paddingRight: 8 },
-  statusRow: { flexDirection: 'row', alignItems: 'center', marginBottom: 4 },
-  pillApproved: {
-    backgroundColor: '#cde4b3',
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: 12,
-    marginLeft: 6,
+  emptyText: {
+    color: '#9ca3af',
+    textAlign: 'center',
+    marginTop: 40,
+    fontSize: 14,
   },
-  pillText: { fontSize: 12 },
-  taskLabel: { fontStyle: 'italic', fontSize: 12 },
-  taskName: { fontSize: 14, marginTop: 2 },
-  entryRight: { alignItems: 'flex-end' },
-  hoursLabel: { fontWeight: '600', marginBottom: 4 },
-  hoursValue: { fontSize: 16 },
-
-  /* back button */
-  backButton: {
-    position: 'absolute',
-    bottom: 20,
-    left: 16,
-    width: 52,
-    height: 52,
-    borderRadius: 26,
-    backgroundColor: '#1F4A72',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
+});
 
   errorContainer: {
     flex: 1,

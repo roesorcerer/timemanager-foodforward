@@ -18,6 +18,7 @@ import DateTimePicker from '@react-native-community/datetimepicker';
 import { Calendar } from 'react-native-calendars';
 import { TimeEntry } from '../../models/TimeEntry';
 import { API_URL } from '../../config/env';
+import { createManualEntry } from '@/services/employee/timeEntryService';
 import { 
   useTaskList, 
   useCreateTask, 
@@ -180,6 +181,41 @@ const ManualEntryModal: React.FC<ManualEntryModalProps> = ({
         approvalStatus: 'pending',
         taskName: selectedTask?.name || '',
       });
+
+
+    const now = (new Date()).toISOString()
+
+    const payload: TimeEntry = {
+      id: -1,
+      clockIn: inDT.toISOString(),
+      clockOut: outDT.toISOString(),
+      isClockedIn: 0,
+      taskId: selectedTaskId, 
+      description: description.trim(),
+      userId: userId, // From props
+      approvalStatus: 'pending',
+      createdAt: now,
+      updatedAt: now
+    };
+
+    const res = await submitTimeEntry(payload);
+
+    if (!res) throw new Error('manual time entry failed when calling service layer from frontend');
+    const selectedTask = tasks.find(t => t.id === selectedTaskId);
+    onSave({
+      id: parseInt(shiftId),
+      userId,
+      clockIn: inDT.toISOString(),
+      clockOut: outDT.toISOString(),
+      duration: calculateDuration(),
+      isClockedIn: 0,
+      description,
+      taskId: selectedTaskId,
+      createdAt: inDT.toISOString(),
+      updatedAt: new Date().toISOString(),
+      approvalStatus: 'pending',
+      taskName: selectedTask?.name || '',
+    });
       onClose();
     } catch (e: any) {
       console.error('Error in validateAndSave:', e);
@@ -188,6 +224,17 @@ const ManualEntryModal: React.FC<ManualEntryModalProps> = ({
       setIsLoading(false);
     }
   };
+
+  const submitTimeEntry = async (entry: TimeEntry) => {
+    try {
+      const response = await createManualEntry(entry);
+      return response;
+    } catch (error) {
+      console.error('Error submitting time entry:', error);
+      throw error;
+    }
+  };
+
 
   return (
     <Modal visible={visible} transparent animationType="slide">

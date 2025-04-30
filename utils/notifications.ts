@@ -147,3 +147,9 @@ export async function sendShiftNotification(userId: string, title: string, body:
     });
   }
 }
+
+export const cancelAllNotifications = async () => {
+  if (Platform.OS !== 'web') {
+    await Notifications.cancelAllScheduledNotificationsAsync();
+  }
+};

@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { Alert } from 'react-native';
 import { API_URL } from '../config/env';
 import { TimeEntry } from '../models/TimeEntry';
+import {scheduleNotification, cancelAllNotifications} from '../utils/notifications'
 
 export const useClockShift = (userId: string, maxWeeklyHours: number, selectedWeek?: Date) => {
   const [isClockedIn, setIsClockedIn] = useState(false);
@@ -11,10 +12,14 @@ export const useClockShift = (userId: string, maxWeeklyHours: number, selectedWe
   const [weeklyHours, setWeeklyHours] = useState(0);
   const [loading, setLoading] = useState(false);
   const [clockInTime, setClockInTime] = useState<string>('');
+
   const [userEntries, setUserEntries] = useState<TimeEntry[]>([]);
   const [approvedHours, setApprovedHours] = useState(0);
   const [pendingHours, setPendingHours] = useState(0);
   const [elapsedTime, setElapsedTime] = useState(0);
+
+  const closeTimeHour = 11; // 11:00 AM 
+
 
   const clearTimer = () => {
     if (intervalId) clearInterval(intervalId);
@@ -261,9 +266,41 @@ export const useClockShift = (userId: string, maxWeeklyHours: number, selectedWe
       
       // Refresh the state to get updated entries
       await refreshState();
+
     } catch (error) {
       console.error('Error clocking in:', error);
       Alert.alert('Error', 'Failed to clock in. Please try again.');
+
+
+      // Schedule notification 15 minutes before max time is reached
+      const workedSecs = weeklyHours * 3600;
+      const limitSecs = maxWeeklyHours * 3600;
+      const secsUntilLimit = limitSecs - workedSecs;
+      const notifyAt = new Date(Date.now() + (secsUntilLimit - 15 * 60) * 1000);
+      if (notifyAt > new Date()) {
+        await scheduleNotification(
+          'Weekly Limit Approaching',
+          'You will reach your weekly maximum hours in 15 minutes.',
+          notifyAt
+        );
+      }
+
+      // Schedule notification 1 hour after close time to clock out
+      const nowDate = new Date();
+      let closeNotify = new Date(now);
+      closeNotify.setHours(closeTimeHour + 1, 0, 0, 0);
+      if (closeNotify <= nowDate) {
+        closeNotify.setDate(closeNotify.getDate() + 1);
+      }
+      await scheduleNotification(
+        'Still Clock In after Close!',
+        'Close time was an hour ago, and you are still clocked in!',
+        closeNotify
+      );
+
+    } catch (err) {
+      Alert.alert('Error', 'Clock in failed.');
+
     } finally {
       setLoading(false);
     }
@@ -277,6 +314,7 @@ export const useClockShift = (userId: string, maxWeeklyHours: number, selectedWe
 
     setLoading(true);
     try {
+      await cancelAllNotifications();
       const now = new Date().toISOString();
       const clockInTime = new Date(currentShift.clockIn).getTime();
       const clockOutTime = new Date(now).getTime();

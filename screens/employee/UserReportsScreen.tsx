@@ -20,9 +20,6 @@ import EditEntryModal from './UserEditEntryModal';
 import { FontAwesome5 } from '@expo/vector-icons';
 import { Calendar } from 'react-native-calendars';
 
-
-const { width: SCREEN_WIDTH } = Dimensions.get('window');
-
 export default function UserReports() {
   const router = useRouter();
   const userId = auth.currentUser?.uid ?? '';

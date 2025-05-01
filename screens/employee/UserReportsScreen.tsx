@@ -60,17 +60,8 @@ const UserReportsScreen = () => {
 
   // Filter entries based on date range
   const filteredEntries = useMemo(() => {
-    // First, ensure all entries have the required fields
-    const processedEntries = userEntries.map(entry => ({
-      ...entry,
-      isClockedIn: entry.clockOut ? 0 : 1,
-      clockOut: entry.clockOut || null,
-      duration: entry.duration || (entry.clockIn && entry.clockOut ? 
-        Math.floor((new Date(entry.clockOut).getTime() - new Date(entry.clockIn).getTime()) / 1000) : 0)
-    }));
-
-    // Then filter by date range
-    return processedEntries.filter(entry => {
+    if (!userEntries) return [];
+    return userEntries.filter(entry => {
       const entryDate = new Date(entry.clockIn);
       return entryDate >= startDate && entryDate <= endDate;
     });
@@ -86,15 +77,9 @@ const UserReportsScreen = () => {
     }, 0);
   }, [filteredEntries]);
 
-  // Refresh entries when the screen comes into focus
-  useFocusEffect(
-    useCallback(() => {
-      refresh();
-    }, [])
-  );
-
   // Calculate task breakdown for pie chart with task names
   const taskBreakdown = useMemo(() => {
+    if (!filteredEntries.length || !tasks.length) return [];
     return Object.entries(
       filteredEntries.reduce((acc, e) => {
         const task = tasks.find(t => t.id === e.taskId);
@@ -115,6 +100,26 @@ const UserReportsScreen = () => {
     setSelectedWeekStart(startOfWeek(selectedDate, { weekStartsOn: 0 }));
     setSelectedWeekEnd(endOfWeek(selectedDate, { weekStartsOn: 0 }));
   }, [selectedDate]);
+
+  // Fetch tasks only once when component mounts
+  useEffect(() => {
+    const fetchTasks = async () => {
+      try {
+        await refreshTasks();
+      } catch (error) {
+        console.error('Error fetching tasks:', error);
+      }
+    };
+
+    fetchTasks();
+  }, []); // Empty dependency array to run only once on mount
+
+  // Refresh entries when the screen comes into focus
+  useFocusEffect(
+    useCallback(() => {
+      refresh();
+    }, [refresh])
+  );
 
   // WEEK HEADER text
   const weekStart = startOfWeek(selectedDate, { weekStartsOn: 0 }); // Sunday

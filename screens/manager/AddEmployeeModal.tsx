@@ -2,7 +2,7 @@
 import React, { useState } from 'react';
 import { Modal, View, Text, TextInput, StyleSheet, TouchableOpacity, ActivityIndicator } from 'react-native';
 import { FontAwesome5 } from '@expo/vector-icons';
-import { User } from '../../models/Users';
+import { User } from '../../models/User';
 import { v4 as uuidv4 } from 'uuid';
 
 interface AddEmployeeModalProps {

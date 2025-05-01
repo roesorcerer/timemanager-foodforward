@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
-import { User } from '../models/Users';
+import { User } from '../models/User';
 import { API_URL } from '../config/env';
 import { auth, onAuthStateChanged } from '../config/firebase';
 

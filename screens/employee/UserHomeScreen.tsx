@@ -14,16 +14,17 @@ import {
   useUpdateTask, 
   useDeleteTask 
 } from '../../hooks/useTasks';
-import { Tasks } from '@/models/Tasks';
+import { Task } from '../../models/Task';
 import { API_URL } from '@/config/env';
 import { useHeaderUser } from '../../context/HeaderUserContext';// should probable be just user context... 
+import { TimeEntry } from '../../models/TimeEntry';
 
 const UserHomeScreen = () => {
   const currentUser = auth.currentUser;
   const userId = currentUser?.uid || '';
   const userName = currentUser?.displayName || 'User';
-  const maxWeeklyHours = 10;
-  const { user} = useHeaderUser();
+  const { user } = useHeaderUser();
+  const maxWeeklyHours = user?.max_hours ?? 10;
  // 1. Fetch & refresh tasks
  const {
   tasks,
@@ -68,10 +69,13 @@ const {
   const [isClockOutModalVisible, setIsClockOutModalVisible] = useState(false);
   const [isAddModalVisible, setAddModalVisible]      = useState(false);
   const [isEditModalVisible, setEditModalVisible]    = useState(false);
-  const [taskToEdit, setTaskToEdit]                  = useState<Tasks | null>(null);
+  const [taskToEdit, setTaskToEdit]                  = useState<Task | null>(null);
   const [newTaskName, setNewTaskName]                = useState('');
   const [newTaskDesc, setNewTaskDesc]                = useState('');
   const [taskOptions, setTaskOptions] = useState<string[]>([]);
+  const [approvedHours, setApprovedHours] = useState(0);
+  const [pendingHours, setPendingHours] = useState(0);
+
   const formatTime = (seconds: number) => {
     const h = Math.floor(seconds / 3600);
     const m = Math.floor((seconds % 3600) / 60);
@@ -125,6 +129,51 @@ const {
   
     fetchTasks();
   }, []);
+
+  useEffect(() => {
+    const fetchTimeEntries = async () => {
+      try {
+        const response = await fetch(`${API_URL}/api/time/entries/user/${userId}`);
+        const data = await response.json();
+        
+        // Get current week's start and end dates
+        const now = new Date();
+        const startOfWeek = new Date(now);
+        startOfWeek.setDate(now.getDate() - now.getDay() + 1); // Start of week (Monday)
+        startOfWeek.setHours(0, 0, 0, 0);
+        
+        const endOfWeek = new Date(startOfWeek);
+        endOfWeek.setDate(startOfWeek.getDate() + 6);
+        endOfWeek.setHours(23, 59, 59, 999);
+        
+        // Filter entries for current week
+        const weekEntries = data.entries.filter((entry: TimeEntry) => {
+          const entryDate = new Date(entry.clockIn);
+          return entryDate >= startOfWeek && entryDate <= endOfWeek;
+        });
+        
+        // Calculate approved and pending hours
+        const approved = weekEntries
+          .filter((entry: TimeEntry) => entry.approvalStatus === 'approved' && entry.duration)
+          .reduce((total: number, entry: TimeEntry) => total + (entry.duration || 0) / 3600, 0);
+        
+        const pending = weekEntries
+          .filter((entry: TimeEntry) => (entry.approvalStatus === 'pending' || entry.approvalStatus === null) && entry.duration)
+          .reduce((total: number, entry: TimeEntry) => total + (entry.duration || 0) / 3600, 0);
+        
+        setApprovedHours(approved);
+        setPendingHours(pending);
+      } catch (error) {
+        console.error('Error fetching time entries:', error);
+      }
+    };
+
+    fetchTimeEntries();
+  }, [userId]);
+
+  const approvedPercentage = (approvedHours / (user?.max_hours ?? 10)) * 100;
+  const pendingPercentage = (pendingHours / (user?.max_hours ?? 10)) * 100;
+
   return (
     <View style={styles.container}>
       <ScrollView>
@@ -140,10 +189,17 @@ const {
           <Text style={styles.cardSubtext}>{weekRange}</Text>
 
           <View style={styles.progressBar}>
-            <View style={[styles.progressBarFill, { width: `${progressPercentage}%` }]} />
+            <View style={[styles.progressBarFill, { width: `${approvedPercentage}%`, backgroundColor: '#16a34a' }]} />
+            <View style={[styles.progressBarFill, { width: `${pendingPercentage}%`, backgroundColor: '#3b82f6' }]} />
           </View>
 
-          <Text style={styles.progressText}>{weeklyHours.toFixed(1)}/{maxWeeklyHours} hours</Text>
+          <View style={styles.progressTextContainer}>
+            <Text style={styles.progressText}>
+              <Text style={{ color: '#16a34a' }}>{approvedHours.toFixed(1)}</Text>
+              <Text style={{ color: '#3b82f6' }}> + {pendingHours.toFixed(1)}</Text>
+              /{user?.max_hours ?? 10} hours
+            </Text>
+          </View>
         </View>
 
         {/* Clock In/Out Section */}
@@ -278,16 +334,20 @@ const styles = StyleSheet.create({
     backgroundColor: '#e5e7eb',
     borderRadius: 5,
     marginVertical: 12,
+    flexDirection: 'row',
+    overflow: 'hidden',
   },
   progressBarFill: {
     height: '100%',
-    backgroundColor: '#1d3f58',
     borderRadius: 5,
+  },
+  progressTextContainer: {
+    flexDirection: 'row',
+    justifyContent: 'flex-end',
   },
   progressText: {
     fontSize: 14,
     color: '#6b7280',
-    textAlign: 'right',
   },
   activeTracking: {
     marginBottom: 16,

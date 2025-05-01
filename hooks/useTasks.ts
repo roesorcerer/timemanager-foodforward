@@ -1,12 +1,13 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { API_URL } from '../config/env';
-import { Tasks } from '../models/Tasks';
+import { Task } from '../models/Task';
+import TaskService from '../services/taskService';
 
 /**
  * Fetch all tasks.
  */
 export const useTaskList = () => {
-  const [tasks, setTasks] = useState<Tasks[]>([]);
+  const [tasks, setTasks] = useState<Task[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -37,7 +38,7 @@ export const useTaskList = () => {
  * Fetch a single task by id.
  */
 export const useTask = (taskId: string) => {
-  const [task, setTask] = useState<Tasks | null>(null);
+  const [task, setTask] = useState<Task | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -53,7 +54,7 @@ export const useTask = (taskId: string) => {
         return;
       }
       if (!res.ok) throw new Error(res.statusText);
-      const data: Tasks = await res.json();
+      const data: Task = await res.json();
       setTask(data);
     } catch (err: any) {
       console.error('[useTask] Error fetching task:', err.message);
@@ -81,7 +82,7 @@ export const useCreateTask = () => {
     id: string;
     name: string;
     description?: string;
-  }): Promise<Tasks | null> => {
+  }): Promise<Task | null> => {
     setLoading(true);
     setError(null);
     try {
@@ -95,7 +96,7 @@ export const useCreateTask = () => {
         throw new Error(txt || res.statusText);
       }
       const data = await res.json();
-      return data.task as Tasks;
+      return data.task as Task;
     } catch (err: any) {
       console.error('[useCreateTask] Error creating task:', err.message);
       setError('Failed to create task.');
@@ -118,7 +119,7 @@ export const useUpdateTask = () => {
   const updateTask = async (
     taskId: string,
     updates: { name: string; description?: string }
-  ): Promise<Tasks | null> => {
+  ): Promise<Task | null> => {
     setLoading(true);
     setError(null);
     try {
@@ -132,7 +133,7 @@ export const useUpdateTask = () => {
         throw new Error(txt || res.statusText);
       }
       const data = await res.json();
-      return data.task as Tasks;
+      return data.task as Task;
     } catch (err: any) {
       console.error('[useUpdateTask] Error updating task:', err.message);
       setError('Failed to update task.');
@@ -171,4 +172,79 @@ export const useDeleteTask = () => {
   };
 
   return { deleteTask, loading, error };
+};
+
+export const useTasks = () => {
+  const [tasks, setTasks] = useState<Task[]>([]);
+  const [loading, setLoading] = useState<boolean>(true);
+  const [error, setError] = useState<string | null>(null);
+
+  const fetchTasks = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const data = await TaskService.getTasks();
+      setTasks(data);
+    } catch (err: any) {
+      console.error('[useTasks] Error fetching tasks:', err.message);
+      setError('Failed to load tasks.');
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  const createTask = useCallback(async (task: Omit<Task, 'id'>) => {
+    try {
+      setLoading(true);
+      const newTask = await TaskService.createTask(task);
+      setTasks(prev => [...prev, newTask]);
+      return newTask;
+    } catch (err: any) {
+      setError(err.message);
+      throw err;
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  const updateTask = useCallback(async (id: string, task: Partial<Task>) => {
+    try {
+      setLoading(true);
+      const updatedTask = await TaskService.updateTask(id, task);
+      setTasks(prev => prev.map(t => t.id === id ? updatedTask : t));
+      return updatedTask;
+    } catch (err: any) {
+      setError(err.message);
+      throw err;
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  const deleteTask = useCallback(async (id: string) => {
+    try {
+      setLoading(true);
+      await TaskService.deleteTask(id);
+      setTasks(prev => prev.filter(t => t.id !== id));
+    } catch (err: any) {
+      setError(err.message);
+      throw err;
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    fetchTasks();
+  }, [fetchTasks]);
+
+  return {
+    tasks,
+    loading,
+    error,
+    refreshTasks: fetchTasks,
+    createTask,
+    updateTask,
+    deleteTask
+  };
 };

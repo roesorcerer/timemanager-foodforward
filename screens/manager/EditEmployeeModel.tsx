@@ -2,7 +2,7 @@
 import React, { useState } from 'react';
 import { Modal, View, Text, TextInput, StyleSheet, TouchableOpacity, ActivityIndicator } from 'react-native';
 import { FontAwesome5 } from '@expo/vector-icons';
-import { User } from '../../models/Users';
+import { User } from '../../models/User';
 import { useEmployeeManagement } from '../../hooks/useEmployeeManagement';
 
 interface EditEmployeeModalProps {
@@ -21,26 +21,34 @@ const EditEmployeeModal: React.FC<EditEmployeeModalProps> = ({
   const [name, setName] = useState(employee.name);
   const [email, setEmail] = useState(employee.email);
   const [role, setRole] = useState<'admin' | 'user'>(employee.role as 'admin' | 'user');
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
-  const { updateEmployee, loading, error } = useEmployeeManagement();
+  const { updateEmployee } = useEmployeeManagement();
 
   const handleSave = async () => {
     if (!name || !email) {
+      setError('Please fill in all required fields');
       return;
     }
 
-    const updatedEmployee = {
-      ...employee,
-      name,
-      email,
-      role,
-    };
-
-    const success = await updateEmployee(employee.id as string, updatedEmployee);
-    
-    if (success) {
-      onSave(updatedEmployee);
+    setLoading(true);
+    try {
+      const updatedUser: User = {
+        ...employee,
+        name,
+        email,
+        role: role as 'admin' | 'user',
+        updatedAt: new Date().toISOString()
+      };
+      await updateEmployee(employee.id as string, updatedUser);
+      await onSave(updatedUser);
+      setError(null);
       onClose();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to update employee');
+    } finally {
+      setLoading(false);
     }
   };
 

@@ -17,18 +17,14 @@ import DateTimePicker from '@react-native-community/datetimepicker';
 import { Calendar } from 'react-native-calendars';
 import { FontAwesome5 } from '@expo/vector-icons';
 import { TimeEntry } from '@/models/TimeEntry';
-import axios from 'axios';
-import { updateEntry } from '@/services/employee/timeEntryService';
-import { Task } from '@/models/Task';
-import { getTasks } from '@/services/employee/timeEntryService';
+import timeService from '@/services/timeService';
+import { useTaskList } from '@/hooks/useTasks';
 import { Picker } from '@react-native-picker/picker';
-
-
 
 interface EditEntryModalProps {
   visible: boolean;
   onClose: () => void;
-  onSave: (entry: TimeEntry) => void;
+  onSave: () => void;
   entry: TimeEntry
 }
 
@@ -39,79 +35,43 @@ const EditEntryModal: React.FC<EditEntryModalProps> = ({
   entry
 }) => {
   // Form state
-  const [selectedDate, setSelectedDate] = useState<Date>(new Date());
-  const [clockInTime, setClockInTime] = useState<Date>(new Date());
-  const [clockOutTime, setClockOutTime] = useState<Date>(new Date());
-  const [description, setDescription] = useState<string>('');
+  const [selectedDate, setSelectedDate] = useState<Date>(new Date(entry.clockIn));
+  const [clockInTime, setClockInTime] = useState<Date>(new Date(entry.clockIn));
+  const [clockOutTime, setClockOutTime] = useState<Date>(entry.clockOut ? new Date(entry.clockOut) : new Date());
+  const [selectedTaskId, setSelectedTaskId] = useState<string>(entry.taskId || '');
+  const [description, setDescription] = useState<string>(entry.description || '');
   const [error, setError] = useState<string>('');
   const [isLoading, setIsLoading] = useState<boolean>(false);
-  const [selectedTask, setSelectedTask] = useState<Task | null>(null);
-  
 
   // UI state for date & time pickers
   const [showCalendar, setShowCalendar] = useState<boolean>(false);
   const [showClockInPicker, setShowClockInPicker] = useState<boolean>(false);
   const [showClockOutPicker, setShowClockOutPicker] = useState<boolean>(false);
-  const [showTaskDropdown, setShowTaskDropdown] = useState<boolean>(false);
-  const [tasks, setTasks] = useState<Task[]>([]);
-  
+
+  const { tasks, loading: tasksLoading, error: tasksError } = useTaskList();
   
   // Reset form when modal is opened
   useEffect(() => {
-
-    const loadData = async () => {
-      resetForm();
-      loadTasks();
-    }
-
     if (visible) {
-      loadData();
+      setSelectedDate(new Date(entry.clockIn));
+      setClockInTime(new Date(entry.clockIn));
+      setClockOutTime(entry.clockOut ? new Date(entry.clockOut) : new Date());
+      setSelectedTaskId(entry.taskId || '');
+      setDescription(entry.description || '');
     }
-  }, [visible]);
+  }, [visible, entry]);
 
-  const loadTasks = async () => {
-    try {
-      const fetchedTasks = await getTasks(); 
-      setTasks(fetchedTasks);
-    } catch (err) {
-      console.error("Failed to load tasks:", err);
-    }
-  };
-
-  // Reset form to defaults
-  const resetForm = () => {
-    const now = new Date();
-    // Set clock out 8 hours after clock in by default
-    const defaultClockOut = new Date(now);
-    defaultClockOut.setHours(now.getHours() + 8);
-
-    console.log(`entry taskid ${entry.taskId}`)
-    
-    setSelectedDate(entry.clockIn ? new Date(entry.clockIn) : new Date());
-    setClockInTime(entry.clockIn ? new Date(entry.clockIn) : new Date());
-    setClockOutTime(entry.clockOut ? new Date(entry.clockOut) : new Date());
-    setDescription(entry.description ?? '');
-    setError('');
-    setShowCalendar(false);
-    setShowClockInPicker(false);
-    setShowClockOutPicker(false);
-    setShowTaskDropdown(false);
-    setSelectedTask({id: -1, name: `${entry.taskId}`});
-  };
-  
   // Create time + date combinations
   const combineDateTime = (date: Date, time: Date): Date => {
     const combined = new Date(date);
-    combined.setHours(time.getHours());
-    combined.setMinutes(time.getMinutes());
+    combined.setHours(time.getHours(), time.getMinutes());
     return combined;
   };
 
   // Format date for display
   const formatDate = (date: Date): string => {
     return date.toLocaleDateString([], { 
-      weekday: 'short',
-      month: 'short', 
+      month: 'short',
       day: 'numeric',
       year: 'numeric'
     });
@@ -158,7 +118,7 @@ const EditEntryModal: React.FC<EditEntryModalProps> = ({
   const calculateDuration = (): number => {
     const fullClockIn = combineDateTime(selectedDate, clockInTime);
     const fullClockOut = combineDateTime(selectedDate, clockOutTime);
-    return Math.round((fullClockOut.getTime() - fullClockIn.getTime()) / (1000 * 60));
+    return Math.max(0, Math.floor((fullClockOut.getTime() - fullClockIn.getTime()) / 1000));
   };
 
   // Format duration for display
@@ -170,67 +130,49 @@ const EditEntryModal: React.FC<EditEntryModalProps> = ({
 
   // Validate form and save entry
   const validateAndSave = async () => {
+    setError('');
+    const inDT = combineDateTime(selectedDate, clockInTime);
+    const outDT = combineDateTime(selectedDate, clockOutTime);
+    
+    // Validate required fields
+    if (outDT <= inDT) return setError('Clock-out must be after clock-in.');
+    if (!selectedTaskId) return setError('Please select a task.');
+    if (!description) return setError('Please enter a description.');
+    
+    setIsLoading(true);
     try {
-      setError('');
-      
-      // Create combined date/time objects for submission
-      const fullClockIn = combineDateTime(selectedDate, clockInTime);
-      const fullClockOut = combineDateTime(selectedDate, clockOutTime);
-      
-      // Validation checks
-      if (fullClockOut <= fullClockIn) {
-        setError('Clock out time must be after clock in time');
-        return;
-      }
+      // Calculate duration first
+      const duration = calculateDuration();
+      const hoursWorked = Number((duration / 3600).toFixed(2)); // Convert seconds to hours, rounded to 2 decimal places
 
-      if (!selectedTask) {
-        setError('Please select a task');
-        return;
-      }
-
-      // Calculate duration in seconds
-      const durationMs = fullClockOut.getTime() - fullClockIn.getTime();
-      const durationSeconds = Math.floor(durationMs / 1000);
-      
-      // Check if shift is unreasonably long
-      if (durationSeconds > 24 * 60 * 60) {
-        setError('Shift duration exceeds 24 hours. Please verify times.');
-        return;
-      }
-
-      const now = (new Date()).toISOString();
-
-      const timeEntry: TimeEntry = {
-        id: entry.id,
-        clockIn: fullClockIn.toISOString(),
-        clockOut: fullClockOut.toISOString(),
+      // Create the complete time entry in one go
+      const updatedEntry = {
+        ...entry,
+        clockIn: inDT.toISOString(),
+        clockOut: outDT.toISOString(),
         isClockedIn: 0,
-        taskId: selectedTask ? selectedTask.name : entry.taskId, 
-        description: description.trim(),
-        userId: entry.userId, // From props
-        duration: durationSeconds,
-        approvalStatus: 'pending',
-        createdAt: now,
-        updatedAt: now
+        duration: duration,
+        hours_worked: hoursWorked,
+        taskId: selectedTaskId,
+        description: description,
+        approvalStatus: 'pending' as const,
+        updatedAt: new Date().toISOString()
       };
 
-      // Show loading indicator
-      setIsLoading(true);
+      console.log('Updating time entry:', updatedEntry);
 
-      // Send to backend
-      await updateEntry(timeEntry);
+      const savedEntry = await timeService.updateEntry(entry.id, updatedEntry);
+      console.log('Updated entry:', savedEntry);
+
+      // Call onSave to refresh the parent component
+      onSave();
       
-      // Save entry locally via callback
-      onSave(timeEntry);
-      
-      // Close modal
+      // Close the modal
       onClose();
-    } catch (err) {
-      if (err instanceof Error) {
-        setError(`Failed to save entry: ${err.message}`);
-      } else {
-        setError('Failed to save entry: Unknown error');
-      }
+      
+    } catch (e: any) {
+      console.error('Error in validateAndSave:', e);
+      setError(e.message || 'Failed to update time entry');
     } finally {
       setIsLoading(false);
     }
@@ -242,7 +184,7 @@ const EditEntryModal: React.FC<EditEntryModalProps> = ({
       <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <View style={styles.modal}>
           <View style={styles.header}>
-            <Text style={styles.title}>Clock Out & Task</Text>
+            <Text style={styles.title}>Edit Time Entry</Text>
             <TouchableOpacity onPress={onClose}><FontAwesome5 name="times" size={20} /></TouchableOpacity>
           </View>
           <ScrollView contentContainerStyle={styles.body}>
@@ -266,12 +208,12 @@ const EditEntryModal: React.FC<EditEntryModalProps> = ({
             {showClockOutPicker && <DateTimePicker value={clockOutTime} mode="time" display="default" onChange={handleClockOutChange} />}
             {/* Task Picker */}
             <View style={styles.input}>
-           
-                <Picker selectedValue={selectedTask} onValueChange={setSelectedTask} style={styles.picker}>
+              {tasksLoading ? <ActivityIndicator size={48}/> : tasksError ? <Text style={styles.error}>{tasksError}</Text> : (
+                <Picker selectedValue={selectedTaskId} onValueChange={setSelectedTaskId} style={styles.picker}>
                   <Picker.Item label="Select Task…" value="" />
                   {tasks.map(t => <Picker.Item key={t.id} label={t.name} value={t.id} />)}
                 </Picker>
-            
+              )}
             </View>
             {/* Description */}
             <TextInput style={[styles.input, styles.textArea]} placeholder="Description…" value={description} onChangeText={setDescription} multiline numberOfLines={3} />

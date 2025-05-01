@@ -6,7 +6,7 @@ import EditTaskModal from '../manager/EditTaskModal';
 import AddTaskModal from '../manager/AddTaskModal';
 import RemoveTaskModal from '../manager/RemoveTaskModal';
 import { useTaskList, useCreateTask, useUpdateTask, useDeleteTask } from '../../hooks/useTasks';
-import { Tasks } from '../../models/Tasks';
+import { Task } from '../../models/Task';
 
 const TaskManagerScreen = () => {
   // Fetch tasks from database
@@ -16,7 +16,7 @@ const TaskManagerScreen = () => {
   const { deleteTask, loading: deletingTask, error: deleteError } = useDeleteTask();
 
   // Keeps track of which task is currently selected for editing
-  const [selectedTask, setSelectedTask] = useState<Tasks | null>(null);
+  const [selectedTask, setSelectedTask] = useState<Task | null>(null);
 
   // Controls EditTaskModal visibility
   const [isEditModalVisible, setEditModalVisible] = useState(false);
@@ -28,7 +28,7 @@ const TaskManagerScreen = () => {
   const [isRemoveModalVisible, setRemoveModalVisible] = useState(false);
 
   // Opens the edit modal with the selected task
-  const openEditModal = (task: Tasks) => {
+  const openEditModal = (task: Task) => {
     setSelectedTask(task);
     setEditModalVisible(true);
   };
@@ -61,7 +61,7 @@ const TaskManagerScreen = () => {
   };
 
   // Saves changes made to an existing task
-  const handleSaveEditedTask = async (updatedTask: Tasks) => {
+  const handleSaveEditedTask = async (updatedTask: Task) => {
     const success = await updateTask(updatedTask.id.toString(), {
       name: updatedTask.name,
       description: updatedTask.description || '',

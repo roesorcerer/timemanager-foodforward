@@ -17,15 +17,8 @@ import Button from '../../components/Button';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { Calendar } from 'react-native-calendars';
 import { TimeEntry } from '../../models/TimeEntry';
-import { API_URL } from '../../config/env';
-import { createManualEntry } from '@/services/employee/timeEntryService';
-import { 
-  useTaskList, 
-  useCreateTask, 
-  useUpdateTask, 
-  useDeleteTask 
-} from '../../hooks/useTasks';
-import { useClockShift } from '@/hooks/useClockShift';
+import timeService from '../../services/timeService';
+import { useTaskList } from '../../hooks/useTasks';
 
 interface ManualEntryModalProps {
   visible: boolean;
@@ -72,12 +65,21 @@ const ManualEntryModal: React.FC<ManualEntryModalProps> = ({
   }, [visible]);
 
   const resetForm = () => {
+    // Set date to today
     setSelectedDate(new Date());
+    
+    // Set default clock-in time to 9:00 AM
     const now = new Date();
-    setClockInTime(now);
-    const defaultOut = new Date(now);
-    defaultOut.setHours(now.getHours() + 8);
+    const defaultIn = new Date(now);
+    defaultIn.setHours(9, 0, 0, 0);
+    setClockInTime(defaultIn);
+    
+    // Set default clock-out time to 5:00 PM (8 hours later)
+    const defaultOut = new Date(defaultIn);
+    defaultOut.setHours(14, 0, 0, 0);
     setClockOutTime(defaultOut);
+    
+    // Clear other fields
     setSelectedTaskId('');
     setDescription('');
     setError('');
@@ -114,127 +116,51 @@ const ManualEntryModal: React.FC<ManualEntryModalProps> = ({
     setError('');
     const inDT = combineDateTime(selectedDate, clockInTime);
     const outDT = combineDateTime(selectedDate, clockOutTime);
+    
+    // Validate required fields
     if (outDT <= inDT) return setError('Clock-out must be after clock-in.');
     if (!selectedTaskId) return setError('Please select a task.');
+    if (!description) return setError('Please enter a description.');
+    
     setIsLoading(true);
     try {
-      // First create the time entry with clock in
-      const createRes = await fetch(`${API_URL}/api/time/createtime`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          userId,
-          clockIn: inDT.toISOString(),
-          isClockedIn: 0,
-          createdAt: inDT.toISOString(),
-          updatedAt: inDT.toISOString()
-        })
-      });
-
-      if (!createRes.ok) {
-        const errorData = await createRes.json();
-        console.error('Error response:', errorData);
-        throw new Error(errorData.error || 'Failed to create time entry');
-      }
-      
-      const { timeEntryId } = await createRes.json();
-      if (!timeEntryId) {
-        throw new Error('No time entry ID returned from server');
-      }
-
-      // Calculate hours worked (duration in hours)
+      // Calculate duration first
       const duration = calculateDuration();
-      const hoursWorked = duration / 3600; // Convert seconds to hours
+      const hoursWorked = Number((duration / 3600).toFixed(2)); // Convert seconds to hours, rounded to 2 decimal places
 
-      // Then update it with clock out and task details
-      const updateRes = await fetch(`${API_URL}/api/time/updatetime/${timeEntryId}`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          clockOut: outDT.toISOString(),
-          duration: duration,
-          hours_worked: hoursWorked,
-          taskId: selectedTaskId,
-          description
-        })
-      });
-
-      if (!updateRes.ok) {
-        const errorData = await updateRes.json();
-        console.error('Error response:', errorData);
-        throw new Error(errorData.error || 'Failed to update time entry');
-      }
-
-      const selectedTask = tasks.find(t => t.id === selectedTaskId);
-      onSave({
-        id: timeEntryId,
+      // Create the complete time entry in one go
+      const timeEntry = {
         userId,
         clockIn: inDT.toISOString(),
         clockOut: outDT.toISOString(),
+        isClockedIn: 0,
         duration: duration,
         hours_worked: hoursWorked,
-        isClockedIn: 0,
-        description,
         taskId: selectedTaskId,
-        createdAt: inDT.toISOString(),
-        updatedAt: new Date().toISOString(),
-        approvalStatus: 'pending',
-        taskName: selectedTask?.name || '',
-      });
+        description: description,
+        approvalStatus: 'pending' as const,
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString()
+      };
 
+      console.log('Sending time entry:', timeEntry);
 
-    const now = (new Date()).toISOString()
+      const savedEntry = await timeService.createManualEntry(timeEntry);
+      console.log('Saved entry:', savedEntry);
 
-    const payload: TimeEntry = {
-      id: -1,
-      clockIn: inDT.toISOString(),
-      clockOut: outDT.toISOString(),
-      isClockedIn: 0,
-      taskId: selectedTaskId, 
-      description: description.trim(),
-      userId: userId, // From props
-      approvalStatus: 'pending',
-      createdAt: now,
-      updatedAt: now
-    };
-
-    const res = await submitTimeEntry(payload);
-
-    if (!res) throw new Error('manual time entry failed when calling service layer from frontend');
-    const selectedTask = tasks.find(t => t.id === selectedTaskId);
-    onSave({
-      id: parseInt(shiftId),
-      userId,
-      clockIn: inDT.toISOString(),
-      clockOut: outDT.toISOString(),
-      duration: calculateDuration(),
-      isClockedIn: 0,
-      description,
-      taskId: selectedTaskId,
-      createdAt: inDT.toISOString(),
-      updatedAt: new Date().toISOString(),
-      approvalStatus: 'pending',
-      taskName: selectedTask?.name || '',
-    });
+      // Call onSave with the saved entry
+      onSave(savedEntry);
+      
+      // Close the modal
       onClose();
+      
     } catch (e: any) {
       console.error('Error in validateAndSave:', e);
-      setError(e.message || 'Failed to update shift.');
+      setError(e.message || 'Failed to create time entry');
     } finally {
       setIsLoading(false);
     }
   };
-
-  const submitTimeEntry = async (entry: TimeEntry) => {
-    try {
-      const response = await createManualEntry(entry);
-      return response;
-    } catch (error) {
-      console.error('Error submitting time entry:', error);
-      throw error;
-    }
-  };
-
 
   return (
     <Modal visible={visible} transparent animationType="slide">

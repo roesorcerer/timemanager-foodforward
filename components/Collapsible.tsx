@@ -1,10 +1,10 @@
-import { PropsWithChildren, useState } from 'react';
-import { StyleSheet, TouchableOpacity } from 'react-native';
+import React, { useState, PropsWithChildren } from 'react';
+import { View, TouchableOpacity, StyleSheet, Animated } from 'react-native';
 
 import { ThemedText } from '@/components/ThemedText';
 import { ThemedView } from '@/components/ThemedView';
 
-import { Colors } from '@/constants/Colors';
+import { Colors } from '@/constants/Theme';
 import { useColorScheme } from '@/hooks/useColorScheme';
 
 export function Collapsible({ children, title }: PropsWithChildren & { title: string }) {

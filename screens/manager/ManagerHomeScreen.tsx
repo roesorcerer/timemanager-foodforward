@@ -12,7 +12,7 @@ import { useRouter } from 'expo-router';
 import Screen from '../../components/Screen';
 import Button from '../../components/Button';
 import { TimeEntry } from '../../models/TimeEntry';
-import { User } from '../../models/Users';
+import { User } from '../../models/User';
 import { useAdminDashboard } from '../../hooks/useAdminDashboard';
 import { useHeaderUser } from '../../context/HeaderUserContext';
 import { useTaskList } from '../../hooks/useTasks';

@@ -2,14 +2,14 @@
 import React, { useState, useEffect } from 'react';
 import { Modal, View, Text, TextInput, StyleSheet, TouchableOpacity, ActivityIndicator } from 'react-native';
 import { FontAwesome5 } from '@expo/vector-icons';
-import { Tasks } from '../../models/Tasks';
+import { Task } from '../../models/Task';
 
 // Props that are passed to the modal
 interface EditTaskModalProps {
   visible: boolean;
   onClose: () => void;
-  task: Tasks;
-  onSave: (updatedTask: Tasks) => void;
+  task: Task;
+  onSave: (updatedTask: Task) => void;
 }
 
 const EditTaskModal: React.FC<EditTaskModalProps> = ({ visible, onClose, task, onSave }) => {
@@ -24,22 +24,16 @@ const EditTaskModal: React.FC<EditTaskModalProps> = ({ visible, onClose, task, o
     setDescription(task.description);
   }, [task]);
 
-  const handleSave = async () => {
-    if (!name) {
-      setError('Please fill in the task name');
-      return;
-    }
-
-    setLoading(true);
-    try {
-      await onSave({ id: task.id, name, description });
-      setError(null);
-      onClose();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to update task');
-    } finally {
-      setLoading(false);
-    }
+  const handleSave = () => {
+    const updatedTask: Task = {
+      ...task,
+      name: name,
+      description: description,
+      status: task.status || 'active',
+      createdAt: task.createdAt,
+      updatedAt: new Date().toISOString()
+    };
+    onSave(updatedTask);
   };
 
   return (

@@ -1,84 +1,183 @@
+import api from './api';
 import { API_URL } from '../config/env';
-import { TimeEntry, Shift } from '../types/time';
+import { TimeEntry } from '../models/TimeEntry';
+import { AxiosError } from 'axios';
 
 export class TimeService {
-  static async fetchUserEntries(userId: string): Promise<TimeEntry[]> {
+  /**
+   * Fetches all time entries for a specific user
+   */
+  async fetchUserEntries(userId: string): Promise<TimeEntry[]> {
     try {
-      const response = await fetch(`${API_URL}/api/time/entries/user/${userId}`);
-      if (!response.ok) {
-        throw new Error(`Failed to fetch entries: ${response.status}`);
-      }
-      const data = await response.json();
-      return (data.entries || []).filter((entry: TimeEntry) => 
-        entry.clockIn && entry.approvalStatus && entry.duration !== undefined
-      );
+      console.log(`[TimeService] Fetching entries for user ${userId}`);
+      console.log(`[TimeService] API URL: ${API_URL}/api/time/entries/user/${userId}`);
+      
+      const response = await api.get(`/api/time/entries/user/${userId}`);
+      console.log('[TimeService] Response:', response.data);
+      
+      const entries = response.data.entries || [];
+      console.log(`[TimeService] Found ${entries.length} entries`);
+      
+      return entries.map((entry: any) => ({
+        id: entry.id || 0,
+        userId: entry.userId || '',
+        userName: entry.userName || '',
+        clockIn: entry.clockIn || '',
+        clockOut: entry.clockOut || null,
+        isClockedIn: entry.clockOut ? 0 : 1,
+        taskId: entry.taskId || '',
+        taskName: entry.taskName || '',
+        description: entry.description || '',
+        approvalStatus: entry.approvalStatus || 'pending',
+        duration: entry.duration || (entry.clockIn && entry.clockOut ? 
+          Math.floor((new Date(entry.clockOut).getTime() - new Date(entry.clockIn).getTime()) / 1000) : 0),
+        hours_worked: entry.hours_worked || 0,
+        createdAt: entry.createdAt || new Date().toISOString(),
+        updatedAt: entry.updatedAt || new Date().toISOString()
+      }));
     } catch (error) {
-      console.error('Error fetching entries:', error);
-      return [];
+      console.error('[TimeService] Error fetching user entries:', error);
+      if (error instanceof AxiosError && error.response) {
+        console.error('[TimeService] Response status:', error.response.status);
+        console.error('[TimeService] Response data:', error.response.data);
+      }
+      throw new Error('Failed to fetch user time entries');
     }
   }
 
-  static async fetchShifts(): Promise<{ pending: Shift[]; approved: Shift[] }> {
+  /**
+   * Fetches pending and approved shifts
+   */
+  async fetchShifts(): Promise<{ pending: TimeEntry[]; approved: TimeEntry[] }> {
     try {
       const [pendingResponse, approvedResponse] = await Promise.all([
-        fetch(`${API_URL}/api/time/pending-shifts`),
-        fetch(`${API_URL}/api/time/recent-processed`)
-      ]);
-
-      if (!pendingResponse.ok || !approvedResponse.ok) {
-        throw new Error('Failed to fetch shifts');
-      }
-
-      const [pendingData, approvedData] = await Promise.all([
-        pendingResponse.json(),
-        approvedResponse.json()
+        api.get('/api/time/pending-shifts'),
+        api.get('/api/time/recent-processed')
       ]);
 
       return {
-        pending: pendingData.shifts || [],
-        approved: approvedData.shifts || []
+        pending: pendingResponse.data.entries || [],
+        approved: approvedResponse.data.entries || []
       };
     } catch (error) {
       console.error('Error fetching shifts:', error);
-      return { pending: [], approved: [] };
+      throw new Error('Failed to fetch shifts');
     }
   }
 
-  static async clockIn(userId: string): Promise<TimeEntry | null> {
+  /**
+   * Creates a new clock-in entry
+   */
+  async clockIn(userId: string): Promise<TimeEntry> {
     try {
-      const response = await fetch(`${API_URL}/api/time/clock-in`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ userId })
-      });
-
-      if (!response.ok) {
-        throw new Error('Failed to clock in');
-      }
-
-      return await response.json();
+      const response = await api.post('/api/time/clockin', { userId });
+      return response.data;
     } catch (error) {
       console.error('Error clocking in:', error);
-      return null;
+      throw new Error('Failed to clock in');
     }
   }
 
-  static async clockOut(userId: string, taskId?: string, description?: string): Promise<TimeEntry | null> {
+  /**
+   * Creates a new clock-out entry
+   */
+  async clockOut(userId: string, taskId?: string, description?: string): Promise<TimeEntry> {
     try {
-      const response = await fetch(`${API_URL}/api/time/clock-out`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ userId, taskId, description })
-      });
-
-      if (!response.ok) {
-        throw new Error('Failed to clock out');
-      }
-
-      return await response.json();
+      const response = await api.post('/api/time/clockout', { userId, taskId, description });
+      return response.data;
     } catch (error) {
       console.error('Error clocking out:', error);
-      return null;
+      throw new Error('Failed to clock out');
     }
   }
-} 
+
+  /**
+   * Creates a manual time entry
+   */
+  async createManualEntry(entry: Partial<TimeEntry>): Promise<TimeEntry> {
+    try {
+      const response = await api.post('/api/time/createtime', entry);
+      return response.data;
+    } catch (error) {
+      console.error('Error creating manual entry:', error);
+      throw new Error('Failed to create manual time entry');
+    }
+  }
+
+  /**
+   * Updates an existing time entry
+   */
+  async updateEntry(entryId: number, updates: Partial<TimeEntry>): Promise<TimeEntry> {
+    try {
+      console.log(`[TimeService] Updating entry ${entryId} with:`, updates);
+      
+      // Format the update data to match what the backend expects
+      const formattedUpdates = {
+        clockOut: updates.clockOut,
+        duration: updates.duration,
+        hours_worked: updates.hours_worked,
+        taskId: updates.taskId,
+        description: updates.description
+      };
+
+      const response = await api.put(`/api/time/updatetime/${entryId}`, formattedUpdates);
+      console.log('[TimeService] Update response:', response.data);
+      return response.data;
+    } catch (error) {
+      console.error('[TimeService] Error updating entry:', error);
+      if (error instanceof AxiosError && error.response) {
+        console.error('[TimeService] Response status:', error.response.status);
+        console.error('[TimeService] Response data:', error.response.data);
+      }
+      throw new Error('Failed to update time entry');
+    }
+  }
+
+  /**
+   * Deletes a time entry
+   */
+  async deleteEntry(entryId: number): Promise<void> {
+    try {
+      await api.delete(`/api/time/entries/${entryId}`);
+    } catch (error) {
+      console.error('Error deleting entry:', error);
+      throw new Error('Failed to delete time entry');
+    }
+  }
+
+  /**
+   * Approves a time entry
+   */
+  async approveEntry(entryId: number): Promise<TimeEntry> {
+    try {
+      const response = await api.post(`/api/time/approve-shift`, {
+        shiftId: entryId,
+        approvalStatus: 'approved'
+      });
+      return response.data;
+    } catch (error) {
+      console.error('Error approving entry:', error);
+      throw new Error('Failed to approve time entry');
+    }
+  }
+
+  /**
+   * Rejects a time entry
+   */
+  async rejectEntry(entryId: number, reason?: string): Promise<TimeEntry> {
+    try {
+      const response = await api.post(`/api/time/approve-shift`, {
+        shiftId: entryId,
+        approvalStatus: 'rejected',
+        reason
+      });
+      return response.data;
+    } catch (error) {
+      console.error('Error rejecting entry:', error);
+      throw new Error('Failed to reject time entry');
+    }
+  }
+}
+
+// Export a singleton instance
+export default new TimeService(); 

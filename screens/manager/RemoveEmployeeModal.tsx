@@ -2,7 +2,7 @@
 import React, { useState } from 'react';
 import { View, Text, Pressable, FlatList, Modal, StyleSheet, TouchableOpacity, ActivityIndicator } from 'react-native';
 import { FontAwesome5 } from '@expo/vector-icons';
-import { User } from '../../models/Users';
+import { User } from '../../models/User';
 
 interface RemoveEmployeeModalProps {
   visible: boolean;

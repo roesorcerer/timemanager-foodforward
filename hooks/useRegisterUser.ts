@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Alert } from 'react-native';
 import { API_URL } from '../config/env';
-import { User } from '../models/Users';
+import { User } from '../models/User';
 
 type RegisterInput = Omit<User, 'id'>;
 

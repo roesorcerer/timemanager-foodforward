@@ -1,195 +1,271 @@
-import React from 'react';
+// app/(tabs)/userReports.tsx
+import React, { useState, useEffect, useCallback } from 'react';
 import {
   View,
   Text,
+  FlatList,
+  Pressable,
   StyleSheet,
-  Image,
-  TextInput,
-  TouchableOpacity,
-  SafeAreaView
+  Dimensions,
+  TouchableOpacity
 } from 'react-native';
-import { Picker } from '@react-native-picker/picker';
+import { useRouter, useFocusEffect } from 'expo-router';
+import { auth } from '../../config/firebase';
+import { useUserInfo } from '@/hooks/useUserInfo';
+import { format } from 'date-fns';
+import DateInput from '@/components/DateInput';
+import { TimeEntry } from '@/models/TimeEntry';
+import EditEntryModal from './UserEditEntryModal';
+import { FontAwesome5 } from '@expo/vector-icons';
+import { Calendar } from 'react-native-calendars';
+import { useTimeManagement } from '../../hooks/useTimeManagement';
 
+export default function UserReports() {
+  const router = useRouter();
+  const userId = auth.currentUser?.uid ?? '';
+  const { userInfo } = useUserInfo(userId);
+  const { userEntries, loading: entriesLoading, refresh } = useTimeManagement(userId);
 
-interface EmployeeBreakdownProps {
-  employeeId: string;
-}
+  const [startDate, setStartDate] = useState(() => {
+    const d = new Date();
+    d.setDate(d.getDate() - 14);
+    return d;
+  });
+  const [endDate, setEndDate] = useState(new Date());
+  const [entries, setEntries] = useState<TimeEntry[]>([]);
+  const [isEditModalVisible, setIsEditModalVisible] = useState(false);
+  const [entryToEdit, setEntryToEdit] = useState<TimeEntry>({
+    id: 123,
+    isClockedIn: 0,
+    approvalStatus: 'pending',
+    clockIn: new Date().toISOString(),
+    clockOut: new Date().toISOString(),
+    description: '',
+    userId: '',
+    duration: 0,
+    taskId: 'bad_task_name',
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
+  });
+  const [showStartCalendar, setShowStartCalendar] = useState(false);
+  const [showEndCalendar, setShowEndCalendar] = useState(false);
 
-interface EmployeeData {
-  id: string;
-  name: string;
-  email: string;
-  maxHours: number;
-  photoUrl: string;
-  lastTimesheet: string;
-  lastTask: string;
-  hoursWorked: number;
-  hoursTotal: number;
-}
+  const formatDate = (date: Date) => format(date, 'PPP'); // e.g., Apr 30, 2025
+  const toISOStringDate = (date: Date) => date.toISOString().split('T')[0];
 
-const fetchEmployeeDetails = (id: string): EmployeeData => ({
-  id,
-  name: 'Sarah Smith',
-  email: 'sarah@sarah.com',
-  maxHours: 10,
-  photoUrl: 'https://randomuser.me/api/portraits/women/65.jpg',
-  lastTimesheet: 'Monday 03/10/2025 08:00am to 01:00pm',
-  lastTask: 'Food Prep',
-  hoursWorked: 5,
-  hoursTotal: 10
-});
+  useFocusEffect(
+    useCallback(() => {
+      refresh();
+    }, [refresh])
+  );
 
+  useEffect(() => {
+    setEntries(userEntries);
+  }, [userEntries]);
 
-const EmployeeBreakdownScreen: React.FC<EmployeeBreakdownProps> = ({ employeeId }) => {
-  const emp = fetchEmployeeDetails(employeeId);
+  const handleCloseEditModal = () => setIsEditModalVisible(false);
+  const handleSaveEditModal = () => setIsEditModalVisible(false);
 
-  // local editable state
-  const [name, setName] = React.useState(emp.name);
-  const [maxHours, setMaxHours] = React.useState(String(emp.maxHours));
-  const [email, setEmail] = React.useState(emp.email);
-  const [dateRange, setDateRange] = React.useState<string | undefined>(undefined);
+  const handleEditModalVisible = (item: TimeEntry) => {
+    setEntryToEdit(item);
+    setIsEditModalVisible(true);
+  };
 
-  // Empty Delete event when database is setup
-  const handleDelete = () => {
-    // Empty
+  const renderItem = ({ item }: { item: TimeEntry }) => {
+    const clockIn = item.clockIn ? new Date(item.clockIn) : null;
+    const clockOut = item.clockOut ? new Date(item.clockOut) : null;
+
+    return (
+      <View style={styles.card}>
+        <View style={styles.cardHeader}>
+          <Text style={styles.cardHeaderText}>
+            {clockOut ? format(clockOut, 'eeee, MMM d') : 'Ongoing Shift'}
+          </Text>
+          {item.approvalStatus !== 'approved' && (
+            <Pressable style={styles.editButton} onPress={() => handleEditModalVisible(item)}>
+              <Text style={styles.editButtonText}>Edit</Text>
+            </Pressable>
+          )}
+        </View>
+
+        <Text style={styles.cardText}>
+          In: {clockIn ? format(clockIn, 'hh:mm a') : 'N/A'} | Out: {clockOut ? format(clockOut, 'hh:mm a') : 'N/A'}
+        </Text>
+
+        {item.duration ? (
+          <Text style={styles.cardText}>Duration: {(item.duration / 3600).toFixed(2)} hrs</Text>
+        ) : null}
+
+        <Text style={styles.cardText}>Tasks: {item.taskId ?? "no task selected"}</Text>
+
+        {item.description ? (
+          <Text style={styles.cardText}>Description: {item.description}</Text>
+        ) : null}
+
+        <Text style={styles.cardText}>
+          Status:{' '}
+          <Text style={
+            item.approvalStatus === 'approved' ? styles.approved :
+            item.approvalStatus === 'rejected' ? styles.rejected :
+            styles.pending
+          }>
+            {item.approvalStatus}
+          </Text>
+        </Text>
+      </View>
+    );
   };
 
   return (
-    <SafeAreaView style={styles.container}>
-      {/* Profile */}
-      <Image source={{ uri: emp.photoUrl }} style={styles.avatar} />
-      <Text style={styles.title}>Employee Breakdown</Text>
-      <Text style={styles.subTitle}>{emp.name}</Text>
+    <View style={styles.container}>
+      <Text style={styles.title}>Your Time Reports</Text>
 
-      {/* Employee Information */}
-      <Text style={styles.sectionHeader}>Employee Information</Text>
-      <View style={styles.card}>
-        <Text style={styles.label}>Last Time Sheet Submitted:</Text>
-        <Text style={styles.value}>{emp.lastTimesheet}</Text>
-
-        <Text style={[styles.label, { marginTop: 12 }]}>Last Task Performed:</Text>
-        <Text style={styles.value}>{emp.lastTask}</Text>
-      </View>
-
-      {/* Total Hours Worked */}
-      <View style={styles.card}>
-        <Text style={styles.label}>Total Hours Worked</Text>
-
-        {/* Time Range dropdown */}
-        <View style={styles.dropdownWrapper}>
-          <Picker
-            selectedValue={dateRange}
-            onValueChange={(v) => setDateRange(v)}
-            style={{ flex: 1 }}
-          >
-            <Picker.Item label="Select Date Range" value={undefined} />
-            <Picker.Item label="Week" value="week" />
-            <Picker.Item label="Month" value="month" />
-            <Picker.Item label="Year" value="year" />
-          </Picker>
-        </View>
-
-        {/* Progress Bar */}
-        <View style={styles.progressRow}>
-          <View
-            style={[
-              styles.progressBar,
-              { width: `${(emp.hoursWorked / emp.hoursTotal) * 100}%` }
-            ]}
-          />
-        </View>
-        <Text style={styles.progressText}>
-          {emp.hoursWorked}/{emp.hoursTotal}
-        </Text>
-      </View>
-
-      {/* Editable Details */}
-      <View style={styles.card}>
-        <Text style={styles.label}>Employee Details:</Text>
-
-        <TextInput
-          style={styles.input}
-          value={name}
-          onChangeText={setName}
-          placeholder="Employee Name"
-        />
-        <TextInput
-          style={styles.input}
-          value={maxHours}
-          onChangeText={setMaxHours}
-          placeholder="Max Hours"
-          keyboardType="number-pad"
-        />
-        <TextInput
-          style={styles.input}
-          value={email}
-          onChangeText={setEmail}
-          placeholder="Email"
-          keyboardType="email-address"
-        />
-      </View>
-
-      {/* Delete button */}
-      <TouchableOpacity style={styles.deleteBtn} onPress={handleDelete}>
-        <Text style={styles.deleteText}>Delete Employee</Text>
+            {/* Start Date */}
+            <Text style={styles.label}>Start Date</Text>
+      <TouchableOpacity style={styles.input} onPress={() => setShowStartCalendar(prev => !prev)}>
+        <Text style={styles.inputText}>{formatDate(startDate)}</Text>
+        <FontAwesome5 name="calendar-alt" size={16} color="#374151" />
       </TouchableOpacity>
-    </SafeAreaView>
+        {showStartCalendar && (
+          <Calendar
+          onDayPress={(day:any ) => {
+            setStartDate(new Date(day.dateString + 'T00:00:00'));
+            setShowStartCalendar(false);
+          }}
+        
+          markedDates={{
+            [toISOStringDate(startDate)]: { selected: true, selectedColor: '#3b82f6' },
+          }}
+        />
+      )}
+
+      {/* End Date */}
+      <Text style={styles.label}>End Date</Text>
+      <TouchableOpacity style={styles.input} onPress={() => setShowEndCalendar(prev => !prev)}>
+        <Text style={styles.inputText}>{formatDate(endDate)}</Text>
+        <FontAwesome5 name="calendar-alt" size={16} color="#374151" />
+      </TouchableOpacity>
+      {showEndCalendar && (
+        <Calendar
+        onDayPress={(day: any) => {
+          setEndDate(new Date(day.dateString + 'T00:00:00'));
+          setShowEndCalendar(false);
+        }}
+        
+          markedDates={{
+            [toISOStringDate(endDate)]: { selected: true, selectedColor: '#3b82f6' },
+          }}
+        />
+      )}
+
+      <FlatList
+        data={entries}
+        keyExtractor={(item, index) => index.toString()}
+        renderItem={renderItem}
+        ListEmptyComponent={
+          <Text style={styles.emptyText}>No entries found in selected date range.</Text>
+        }
+      />
+
+      <EditEntryModal
+        visible={isEditModalVisible}
+        onClose={handleCloseEditModal}
+        onSave={handleSaveEditModal}
+        entry={entryToEdit}
+      />
+    </View>
   );
-};
-
-export default EmployeeBreakdownScreen;
-
-
-const BG = '#ECF1F6';
-const CARD_BG = '#FAFBEA';
+}
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: BG, padding: 16 },
-  avatar: { width: 70, height: 70, borderRadius: 35, alignSelf: 'center', marginBottom: 8 },
-  title: { fontSize: 22, fontWeight: 'bold', textAlign: 'center' },
-  subTitle: { fontSize: 16, color: '#666', textAlign: 'center', marginBottom: 16 },
-
-  sectionHeader: { fontSize: 16, fontWeight: '700', marginBottom: 8 },
-
-  card: { backgroundColor: CARD_BG, borderRadius: 12, padding: 16, marginBottom: 16 },
-
-  label: { fontSize: 14, fontWeight: '600' },
-  value: { fontSize: 14, marginTop: 4 },
-
-  dropdownWrapper: {
-    marginTop: 12,
-    borderWidth: 1,
-    borderColor: '#ccc',
-    borderRadius: 8,
-    overflow: 'hidden'
+  container: {
+    flex: 1,
+    backgroundColor: '#eef3f9',
+    paddingHorizontal: 16,
+    paddingVertical: 24,
   },
-
-  progressRow: {
-    height: 6,
-    backgroundColor: '#ccc',
-    borderRadius: 3,
-    marginTop: 12,
-    overflow: 'hidden'
+  label: {
+    fontSize: 14,
+    color: '#1f2937',
+    marginBottom: 4,
+    fontWeight: '500',
   },
-  progressBar: { height: '100%', backgroundColor: '#E76F23' },
-  progressText: { fontSize: 12, textAlign: 'right', marginTop: 4 },
-
   input: {
-    borderWidth: 1,
-    borderColor: '#ccc',
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    padding: 12,
+    backgroundColor: '#ffffff',
     borderRadius: 8,
-    paddingHorizontal: 8,
+    borderColor: '#e5e7eb',
+    borderWidth: 1,
+    marginBottom: 16,
+  },
+  inputText: {
+    fontSize: 14,
+    color: '#111827',
+  },
+  title: {
+    fontSize: 20,
+    fontWeight: '600',
+    textAlign: 'center',
+    color: '#1f2937',
+    marginBottom: 16,
+  },
+  card: {
+    backgroundColor: '#ffffff',
+    padding: 16,
+    marginBottom: 12,
+    borderRadius: 12,
+    shadowColor: '#000',
+    shadowOpacity: 0.05,
+    shadowOffset: { width: 0, height: 2 },
+    shadowRadius: 4,
+    elevation: 2,
+  },
+  cardHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 8,
+  },
+  cardHeaderText: {
+    fontWeight: '600',
+    fontSize: 16,
+    color: '#1f2937',
+  },
+  cardText: {
+    fontSize: 14,
+    color: '#374151',
+    marginTop: 4,
+  },
+  editButton: {
+    backgroundColor: '#3b82f6',
+    paddingHorizontal: 12,
     paddingVertical: 6,
-    marginTop: 8
+    borderRadius: 20,
   },
-
-  deleteBtn: {
-    alignSelf: 'center',
-    backgroundColor: '#8B4D55',
-    paddingHorizontal: 40,
-    paddingVertical: 12,
-    borderRadius: 24,
-    marginTop: 8
+  editButtonText: {
+    color: '#ffffff',
+    fontSize: 12,
+    fontWeight: '500',
   },
-  deleteText: { color: '#fff', fontWeight: '600' }
+  approved: {
+    color: '#16a34a',
+    fontWeight: '600',
+  },
+  rejected: {
+    color: '#dc2626',
+    fontWeight: '600',
+  },
+  pending: {
+    color: '#6b7280',
+    fontWeight: '600',
+  },
+  emptyText: {
+    color: '#9ca3af',
+    textAlign: 'center',
+    marginTop: 40,
+    fontSize: 14,
+  },
 });

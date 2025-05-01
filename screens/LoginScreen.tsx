@@ -6,7 +6,7 @@ import Screen from '../components/Screen';
 import Button from '../components/Button';
 import { Colors } from '../constants/Theme';
 import { API_URL } from '../config/env';
-import { User } from '../models/Users';
+import { User } from '../models/User';
 import { useGoogleAuth } from '../hooks/useGoogleAuth';
 import { auth, storeUserData, getUserRole, logOut, onAuthStateChanged } from '../config/firebase';
 

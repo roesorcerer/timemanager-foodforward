@@ -2,11 +2,11 @@
 import React, { useState } from 'react';
 import { View, Text, Pressable, FlatList, Modal, StyleSheet, TouchableOpacity, ActivityIndicator } from 'react-native';
 import { FontAwesome5 } from '@expo/vector-icons';
-import { Tasks } from '../../models/Tasks';
+import { Task } from '../../models/Task';
 
 interface RemoveTaskModalProps {
   visible: boolean;
-  tasks: Tasks[];
+  tasks: Task[];
   onClose: () => void;
   onConfirm: (taskId: string | number) => void;
 }

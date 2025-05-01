@@ -25,8 +25,6 @@ const calculateShiftHours = (clockIn: string | Date | null, clockOut: string | D
 };
 
 const PendingShiftsScreen = () => {
-  const [pendingShifts, setPendingShifts] = useState<TimeEntry[]>([]);
-  const [recentShifts, setRecentShifts] = useState<TimeEntry[]>([]);
   const [selectedShift, setSelectedShift] = useState<TimeEntry | null>(null);
   const [isAcceptModalVisible, setIsAcceptModalVisible] = useState(false);
   const [isRejectModalVisible, setIsRejectModalVisible] = useState(false);
@@ -35,11 +33,12 @@ const PendingShiftsScreen = () => {
   const {
     loading,
     error,
+    pendingShifts,
+    approvedShifts,
     approveShift,
     rejectShift,
-    getPendingShifts,
-    getRecentlyProcessedShifts
-  } = useTimeManagement();
+    fetchShifts
+  } = useTimeManagement('');
 
   // Initialize notifications only once when component mounts
   useEffect(() => {
@@ -56,36 +55,16 @@ const PendingShiftsScreen = () => {
   const loadAllData = useCallback(async () => {
     try {
       console.log('Loading all shift data...');
-      const [pending, recent] = await Promise.all([
-        getPendingShifts().catch(error => {
-          console.error('Error fetching pending shifts:', error);
-          return [];
-        }),
-        getRecentlyProcessedShifts().catch(error => {
-          console.error('Error fetching recent shifts:', error);
-          return [];
-        })
-      ]);
-      
-      console.log('Pending shifts loaded:', pending);
-      console.log('Recent shifts loaded:', recent);
-      
-      setPendingShifts(Array.isArray(pending) ? pending : []);
-      setRecentShifts(Array.isArray(recent) ? recent : []);
+      await fetchShifts();
     } catch (error) {
       console.error('Error loading shifts:', error);
     }
-  }, [getPendingShifts, getRecentlyProcessedShifts]);
+  }, [fetchShifts]);
 
   // Initial load
   useEffect(() => {
     loadAllData();
   }, [loadAllData]);
-
-  // Add useEffect to monitor state changes
-  useEffect(() => {
-    console.log('Current pending shifts:', pendingShifts);
-  }, [pendingShifts]);
 
   // Handle refresh
   const onRefresh = useCallback(async () => {
@@ -102,11 +81,7 @@ const PendingShiftsScreen = () => {
     if (!selectedShift) return;
 
     try {
-      const success = await approveShift(
-        selectedShift.id.toString(),
-        selectedShift.userId,
-        selectedShift.userName as string
-      );
+      const success = await approveShift(selectedShift.id);
 
       if (success) {
         await loadAllData();
@@ -123,12 +98,7 @@ const PendingShiftsScreen = () => {
     if (!selectedShift) return;
 
     try {
-      const success = await rejectShift(
-        selectedShift.id.toString(),
-        selectedShift.userId,
-        selectedShift.userName as string,
-        reason
-      );
+      const success = await rejectShift(selectedShift.id, reason);
 
       if (success) {
         await loadAllData();
@@ -154,10 +124,9 @@ const PendingShiftsScreen = () => {
   if (loading && pendingShifts.length === 0) {
     return (
       <View style={styles.container}>
-
-                <ActivityIndicator
-                    size={48} 
-                    color="#4CAF50"
+        <ActivityIndicator
+          size={48} 
+          color="#4CAF50"
         />
       </View>
     );
@@ -252,149 +221,154 @@ const PendingShiftsScreen = () => {
           )}
         </View>
 
-        {/* Recent Processed Shifts Section */}
-        <View style={styles.cardContainer}>
-          <Text style={styles.cardTitle}>Recently Processed Shifts</Text>
-          
-          {recentShifts.map((shift) => (
-            <View key={shift.id} style={[styles.card, styles.recentCard]}>
-              <View style={styles.topRow}>
-                <View style={styles.profileRow}>
-                  <FontAwesome5 name='user-circle' size={30} color='#515151' />
-                  <View>
-                    <Text style={styles.employeeName}>{shift.userName}</Text>
-                    <Text style={[
-                      styles.statusText,
-                      { color: (shift.approvalStatus || 'pending') === 'approved' ? '#4CAF50' : '#f44336' }
-                    ]}>
-                      {(shift.approvalStatus || 'pending').toUpperCase()}
-                    </Text>
-                  </View>
-                </View>
-              </View>
+        <ApproveShiftModal
+          visible={isAcceptModalVisible}
+          onClose={handleCloseAcceptModal}
+          employeeName={selectedShift?.userName || ''}
+          shiftDetails={{
+            clockOutDate: selectedShift?.clockOut ? new Date(selectedShift.clockOut).toLocaleDateString('en-US', {
+              month: 'long',
+              day: 'numeric',
+              year: 'numeric'
+            }) : '',
+            clockInTime: selectedShift?.clockIn ? new Date(selectedShift.clockIn).toLocaleTimeString([], {
+              hour: '2-digit',
+              minute: '2-digit'
+            }) : '',
+            clockOutTime: selectedShift?.clockOut ? new Date(selectedShift.clockOut).toLocaleTimeString([], {
+              hour: '2-digit',
+              minute: '2-digit'
+            }) : '',
+            tasks: selectedShift?.taskId || '',
+            description: selectedShift?.description || ''
+          }}
+          onAccept={handleApprove}
+        />
 
-              <View style={styles.detailGrid}>
-                <View style={styles.detailItem}>
-                  <FontAwesome5 name='calendar' size={20} color='#030303' />
-                  <Text style={styles.detailText}>
-                    {new Date(shift.clockOut as string).toLocaleDateString()}
-                  </Text>
-                </View>
-                <View style={styles.detailItem}>
-                  <FontAwesome5 name='clock' size={20} color='#030303' />
-                  <Text style={styles.detailText}>
-                    {new Date(shift.clockIn).toLocaleTimeString([], {
-                      hour: '2-digit',
-                      minute: '2-digit'
-                    })} - {new Date(shift.clockOut as string).toLocaleTimeString([], {
-                      hour: '2-digit',
-                      minute: '2-digit'
-                    })}
-                  </Text>
-                </View>
-              </View>
-            </View>
-          ))}
-        </View>
+        <RejectShiftModal
+          visible={isRejectModalVisible}
+          onClose={handleCloseRejectModal}
+          employeeName={selectedShift?.userName || ''}
+          shiftDetails={{
+            clockOutDate: selectedShift?.clockOut ? new Date(selectedShift.clockOut).toLocaleDateString('en-US', {
+              month: 'long',
+              day: 'numeric',
+              year: 'numeric'
+            }) : '',
+            clockInTime: selectedShift?.clockIn ? new Date(selectedShift.clockIn).toLocaleTimeString([], {
+              hour: '2-digit',
+              minute: '2-digit'
+            }) : '',
+            clockOutTime: selectedShift?.clockOut ? new Date(selectedShift.clockOut).toLocaleTimeString([], {
+              hour: '2-digit',
+              minute: '2-digit'
+            }) : '',
+            tasks: selectedShift?.taskId || '',
+            description: selectedShift?.description || ''
+          }}
+          onReject={handleReject}
+        />
       </ScrollView>
-
-      {selectedShift && (
-        <>
-          <ApproveShiftModal
-            visible={isAcceptModalVisible}
-            onClose={handleCloseAcceptModal}
-            employeeName={selectedShift.userName as string}
-            shiftDetails={{
-              clockInTime: new Date(selectedShift.clockIn).toLocaleTimeString([], {
-                hour: '2-digit',
-                minute: '2-digit'
-              }),
-              clockOutTime: new Date(selectedShift.clockOut as string).toLocaleTimeString([], {
-                hour: '2-digit',
-                minute: '2-digit'
-              }),
-              clockOutDate: new Date(selectedShift.clockOut as string).toLocaleDateString('en-US', {
-                month: 'long',
-                day: 'numeric',
-                year: 'numeric'
-              }),
-              tasks: selectedShift.taskId || '',
-              description: selectedShift.description || ''
-            }}
-            onAccept={handleApprove}
-          />
-
-          <RejectShiftModal
-            visible={isRejectModalVisible}
-            onClose={handleCloseRejectModal}
-            employeeName={selectedShift.userName as string}
-            shiftDetails={{
-              clockInTime: new Date(selectedShift.clockIn).toLocaleTimeString([], {
-                hour: '2-digit',
-                minute: '2-digit'
-              }),
-              clockOutTime: new Date(selectedShift.clockOut as string).toLocaleTimeString([], {
-                hour: '2-digit',
-                minute: '2-digit'
-              }),
-              clockOutDate: new Date(selectedShift.clockOut as string).toLocaleDateString('en-US', {
-                month: 'long',
-                day: 'numeric',
-                year: 'numeric'
-              }),
-              tasks: selectedShift.taskId || '',
-              description: selectedShift.description || ''
-            }}
-            onReject={handleReject}
-          />
-        </>
-      )}
     </View>
   );
 };
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#eef3f9', paddingHorizontal: 16, paddingVertical: 24 },
-  headerContainer: { marginBottom: 24 },
-  header: { fontSize: 24, fontWeight: '600', textAlign: 'center', color: '#1f2937' },
-  cardContainer: { backgroundColor: '#fff', borderRadius: 12, padding: 20, marginBottom: 16, shadowColor: '#000', shadowOpacity: 0.05, shadowOffset: { width: 0, height: 2 }, shadowRadius: 6, elevation: 2 },
-  cardTitle: { fontSize: 18, fontWeight: '600', color: '#1f2937', marginBottom: 12 },
-  card: { backgroundColor: '#f9f4ee', borderRadius: 12, borderColor: '#e2e8f0', borderWidth: 1, padding: 16, marginBottom: 12, shadowColor: '#000', shadowOpacity: 0.05, shadowOffset: { width: 0, height: 2 }, shadowRadius: 4 },
-  topRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 },
-  profileRow: { flexDirection: 'row', alignItems: 'center' },
-  employeeName: { fontSize: 16, fontWeight: '600', color: '#333', marginLeft: 8 },
-  buttonRow: { flexDirection: 'row' },
-  approveButton: { backgroundColor: '#cde4b3', borderRadius: 20, paddingHorizontal: 12, paddingVertical: 6, marginRight: 8 },
-  rejectButton: { backgroundColor: '#f4a3a3', borderRadius: 20, paddingHorizontal: 12, paddingVertical: 6 },
-  buttonText: { fontSize: 14, fontWeight: '600', color: '#000' },
-  detailGrid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between' },
-  detailItem: { width: '48%', flexDirection: 'row', alignItems: 'center', marginBottom: 8 },
-  detailText: { marginLeft: 8, fontSize: 13, color: '#030303' },
+  container: {
+    flex: 1,
+    backgroundColor: '#f5f5f5',
+    padding: 16,
+  },
+  headerContainer: {
+    marginBottom: 20,
+  },
+  header: {
+    fontSize: 24,
+    fontWeight: 'bold',
+    color: '#333',
+  },
   errorContainer: {
-    backgroundColor: '#fee2e2',
-    padding: 12,
-    marginHorizontal: 16,
-    borderRadius: 8,
-    marginBottom: 16,
+    backgroundColor: '#ffebee',
+    padding: 10,
+    borderRadius: 5,
+    marginBottom: 10,
   },
   errorText: {
-    color: '#dc2626',
-    fontSize: 14,
+    color: '#c62828',
+  },
+  cardContainer: {
+    marginBottom: 20,
+  },
+  cardTitle: {
+    fontSize: 18,
+    fontWeight: 'bold',
+    marginBottom: 10,
+    color: '#333',
   },
   noShiftsText: {
     textAlign: 'center',
-    color: '#6b7280',
-    fontSize: 16,
+    color: '#666',
     marginTop: 20,
   },
-  recentCard: {
-    backgroundColor: '#f8f9fa',
-    borderColor: '#e9ecef',
+  card: {
+    backgroundColor: 'white',
+    borderRadius: 10,
+    padding: 16,
+    marginBottom: 12,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+    elevation: 3,
   },
-  statusText: {
-    fontSize: 12,
-    fontWeight: '600',
+  topRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 12,
+  },
+  profileRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  employeeName: {
     marginLeft: 8,
+    fontSize: 16,
+    fontWeight: 'bold',
+    color: '#333',
+  },
+  buttonRow: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  approveButton: {
+    backgroundColor: '#4CAF50',
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 4,
+  },
+  rejectButton: {
+    backgroundColor: '#f44336',
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 4,
+  },
+  buttonText: {
+    color: 'white',
+    fontWeight: 'bold',
+  },
+  detailGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 12,
+  },
+  detailItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  detailText: {
+    color: '#666',
   },
 });
 

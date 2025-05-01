@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { API_URL } from '../config/env';
-import { User } from '../models/Users';
+import { User } from '../models/User';
 
 export const useEmployeeManagement = () => {
   const [loading, setLoading] = useState(false);
@@ -58,27 +58,27 @@ export const useEmployeeManagement = () => {
     }
   };
 
-  const updateEmployee = async (id: string, employeeData: Partial<User>): Promise<boolean> => {
+  const updateEmployee = async (employeeId: string, updates: Partial<User>) => {
     setLoading(true);
     setError(null);
     try {
-      const response = await fetch(`${API_URL}/manager/employees/${id}`, {
+      const response = await fetch(`${API_URL}/api/users/${employeeId}`, {
         method: 'PUT',
         headers: {
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify(employeeData),
+        body: JSON.stringify(updates),
       });
 
       if (!response.ok) {
-        const data = await response.json();
-        throw new Error(data.error || 'Failed to update employee');
+        throw new Error('Failed to update employee');
       }
 
-      return true;
+      const data = await response.json();
+      return data;
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to update employee');
-      return false;
+      throw err;
     } finally {
       setLoading(false);
     }

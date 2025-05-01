@@ -2,7 +2,7 @@
 import React, { useState } from 'react';
 import { Modal, View, Text, TextInput, StyleSheet, TouchableOpacity, ActivityIndicator } from 'react-native';
 import { FontAwesome5 } from '@expo/vector-icons';
-import { Tasks } from '../../models/Tasks';
+import { Task } from '../../models/Task';
 
 //TO DO: Add and remove tasks from sqlite 
 

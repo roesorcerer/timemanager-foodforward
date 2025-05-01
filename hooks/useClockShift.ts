@@ -239,14 +239,22 @@ export const useClockShift = (userId: string, maxWeeklyHours: number, selectedWe
         body: JSON.stringify({
           userId: userId,
           clockIn: now,
+          clockOut: null,
           isClockedIn: 1,
+          duration: 0,  // Set initial duration to 0 for clock-in
+          hours_worked: 0,  // Set initial hours worked to 0 for clock-in
+          taskId: 'default',
+          description: 'Clocked in',
+          approvalStatus: 'pending',
           createdAt: now,
           updatedAt: now
         }),
       });
 
       if (!response.ok) {
-        throw new Error(`Clock in failed: ${response.status}`);
+        const errorData = await response.json();
+        console.error('Clock in error response:', errorData);
+        throw new Error(`Clock in failed: ${response.status} - ${errorData.error || 'Unknown error'}`);
       }
 
       const newEntry = await response.json();
@@ -267,40 +275,38 @@ export const useClockShift = (userId: string, maxWeeklyHours: number, selectedWe
       // Refresh the state to get updated entries
       await refreshState();
 
-    } catch (error) {
-      console.error('Error clocking in:', error);
-      Alert.alert('Error', 'Failed to clock in. Please try again.');
-
-
       // Schedule notification 15 minutes before max time is reached
       const workedSecs = weeklyHours * 3600;
       const limitSecs = maxWeeklyHours * 3600;
       const secsUntilLimit = limitSecs - workedSecs;
       const notifyAt = new Date(Date.now() + (secsUntilLimit - 15 * 60) * 1000);
-      if (notifyAt > new Date()) {
+      try {
+        if (notifyAt > new Date()) {
+          await scheduleNotification(
+            'Weekly Limit Approaching',
+            'You will reach your weekly maximum hours in 15 minutes.',
+            notifyAt
+          );
+        }
+
+        // Schedule notification 1 hour after close time to clock out
+        const nowDate = new Date();
+        let closeNotify = new Date(now);
+        closeNotify.setHours(closeTimeHour + 1, 0, 0, 0);
+        if (closeNotify <= nowDate) {
+          closeNotify.setDate(closeNotify.getDate() + 1);
+        }
         await scheduleNotification(
-          'Weekly Limit Approaching',
-          'You will reach your weekly maximum hours in 15 minutes.',
-          notifyAt
+          'Still Clock In after Close!',
+          'Close time was an hour ago, and you are still clocked in!',
+          closeNotify
         );
+      } catch (err) {
+        console.error('Error scheduling notifications:', err);
       }
-
-      // Schedule notification 1 hour after close time to clock out
-      const nowDate = new Date();
-      let closeNotify = new Date(now);
-      closeNotify.setHours(closeTimeHour + 1, 0, 0, 0);
-      if (closeNotify <= nowDate) {
-        closeNotify.setDate(closeNotify.getDate() + 1);
-      }
-      await scheduleNotification(
-        'Still Clock In after Close!',
-        'Close time was an hour ago, and you are still clocked in!',
-        closeNotify
-      );
-
-    } catch (err) {
-      Alert.alert('Error', 'Clock in failed.');
-
+    } catch (error) {
+      console.error('Error clocking in:', error);
+      Alert.alert('Error', 'Failed to clock in. Please try again.');
     } finally {
       setLoading(false);
     }

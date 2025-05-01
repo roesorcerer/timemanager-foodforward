@@ -1,6 +1,6 @@
 import { useState, useCallback } from 'react';
 import { API_URL } from '../config/env';
-import { User } from '../models/Users';
+import { User } from '../models/User';
 
 export const useUserList = () => {
   const [users, setUsers] = useState<User[]>([]);

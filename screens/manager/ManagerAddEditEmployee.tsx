@@ -8,9 +8,19 @@ import MapButton from '../../components/MapButton';
 import AddEmployeeModal from './AddEmployeeModal';
 import EditEmployeeModal from './EditEmployeeModel';
 import RemoveEmployeeModal from './RemoveEmployeeModal';
-import { User } from '../../models/Users';
+import { User } from '../../models/User';
 import { useUserList } from '../../hooks/useUsersList';
 import { useEmployeeManagement } from '../../hooks/useEmployeeManagement';
+
+interface NewEmployee {
+  id: string;
+  name: string;
+  email: string;
+  password: string;
+  role: 'admin' | 'manager' | 'employee';
+  createdAt: string;
+  updatedAt: string;
+}
 
 const EmployeeManagerScreen = () => {
   const [selectedEmployee, setSelectedEmployee] = useState<User | null>(null);

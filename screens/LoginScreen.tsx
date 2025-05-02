@@ -124,10 +124,28 @@ const LoginScreen = (): JSX.Element => {
         
         // Store user data and role in AsyncStorage
         try {
+          // Validate user data before storing
+          if (!userData.id || !userData.email || !userData.name || !userData.role) {
+            throw new Error('Invalid user data format');
+          }
+          
+          console.log('Storing user data in AsyncStorage:', userData);
           await Promise.all([
             AsyncStorage.setItem('user_data', JSON.stringify(userData)),
             AsyncStorage.setItem('user_role', verification.role)
           ]);
+          
+          // Verify the data was stored correctly
+          const [storedData, storedRole] = await Promise.all([
+            AsyncStorage.getItem('user_data'),
+            AsyncStorage.getItem('user_role')
+          ]);
+          
+          if (!storedData || !storedRole) {
+            throw new Error('Failed to verify stored data');
+          }
+          
+          console.log('Successfully stored and verified user data');
           
           // Wait for AsyncStorage to complete and state to update
           await new Promise(resolve => setTimeout(resolve, 500));

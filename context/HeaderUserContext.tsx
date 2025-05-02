@@ -29,10 +29,27 @@ const HeaderUserProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         AsyncStorage.getItem('user_role')
       ]);
       
+      console.log('[HeaderUser] Retrieved stored data:', {
+        hasData: !!storedData,
+        hasRole: !!storedRole,
+        data: storedData,
+        role: storedRole
+      });
+      
       if (storedData && storedRole) {
         const userData = JSON.parse(storedData);
+        console.log('[HeaderUser] Loaded user data:', userData);
+        
+        // Validate user data
+        if (!userData.id || !userData.email || !userData.name || !userData.role) {
+          console.error('[HeaderUser] Invalid user data format:', userData);
+          setUser(null);
+          return;
+        }
+        
         setUser(userData);
       } else {
+        console.log('[HeaderUser] No stored data found');
         setUser(null);
       }
     } catch (err) {

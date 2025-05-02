@@ -12,8 +12,8 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { FontAwesome5 } from '@expo/vector-icons';
 import ApproveShiftModal from './ApproveShiftModal';
 import RejectShiftModal from './RejectShiftModal';
-import { useTimeManagement } from '../../hooks/useTimeManagement';
-import { initializeNotifications } from '../../utils/notifications';
+import { useAdminDashboard } from '../../hooks/useAdminDashboard';
+import { useHeaderUser } from '../../context/HeaderUserContext';
 import { TimeEntry } from '../../models/TimeEntry';
 
 const calculateShiftHours = (clockIn: string | Date | null, clockOut: string | Date | null) => {
@@ -29,6 +29,7 @@ const PendingShiftsScreen = () => {
   const [isAcceptModalVisible, setIsAcceptModalVisible] = useState(false);
   const [isRejectModalVisible, setIsRejectModalVisible] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
+  const { user } = useHeaderUser();
 
   const {
     loading,
@@ -37,78 +38,51 @@ const PendingShiftsScreen = () => {
     approvedShifts,
     approveShift,
     rejectShift,
-    fetchShifts
-  } = useTimeManagement('');
-
-  // Initialize notifications only once when component mounts
-  useEffect(() => {
-    const initNotifications = async () => {
-      try {
-        await initializeNotifications();
-      } catch (error) {
-        console.warn('Failed to initialize notifications:', error);
-      }
-    };
-    initNotifications();
-  }, []); // Empty dependency array means this runs once on mount
-
-  const loadAllData = useCallback(async () => {
-    try {
-      console.log('Loading all shift data...');
-      await fetchShifts();
-    } catch (error) {
-      console.error('Error loading shifts:', error);
-    }
-  }, [fetchShifts]);
+    refresh
+  } = useAdminDashboard(user?.id || '');
 
   // Initial load
   useEffect(() => {
-    loadAllData();
-  }, [loadAllData]);
+    refresh();
+  }, [refresh]);
 
   // Handle refresh
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
     try {
-      await loadAllData();
+      await refresh();
     } finally {
       setRefreshing(false);
     }
-  }, [loadAllData]);
+  }, [refresh]);
 
   // Handle approve action
   const handleApprove = useCallback(async () => {
     if (!selectedShift) return;
 
     try {
-      const success = await approveShift(selectedShift.id);
-
-      if (success) {
-        await loadAllData();
-        setIsAcceptModalVisible(false);
-        setSelectedShift(null);
-      }
+      await approveShift(selectedShift.id.toString());
+      await refresh();
+      setIsAcceptModalVisible(false);
+      setSelectedShift(null);
     } catch (error) {
       console.error('Error approving shift:', error);
     }
-  }, [selectedShift, approveShift, loadAllData]);
+  }, [selectedShift, approveShift, refresh]);
 
   // Handle reject action
   const handleReject = useCallback(async (reason: string) => {
     if (!selectedShift) return;
 
     try {
-      const success = await rejectShift(selectedShift.id, reason);
-
-      if (success) {
-        await loadAllData();
-        setIsRejectModalVisible(false);
-        setSelectedShift(null);
-      }
+      await rejectShift(selectedShift.id.toString(), reason);
+      await refresh();
+      setIsRejectModalVisible(false);
+      setSelectedShift(null);
     } catch (error) {
       console.error('Error rejecting shift:', error);
     }
-  }, [selectedShift, rejectShift, loadAllData]);
+  }, [selectedShift, rejectShift, refresh]);
 
   // Reset selected shift when modals close
   const handleCloseAcceptModal = useCallback(() => {
@@ -221,6 +195,65 @@ const PendingShiftsScreen = () => {
           )}
         </View>
 
+        {/* Activity Section */}
+        <View style={styles.cardContainer}>
+          <Text style={styles.cardTitle}>Recent Activity</Text>
+          <Text style={styles.cardSubtitle}>Last 3 approved/denied shifts</Text>
+          
+          {approvedShifts.length === 0 ? (
+            <Text style={styles.noShiftsText}>No recent activity</Text>
+          ) : (
+            approvedShifts
+              .sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime())
+              .slice(0, 3)
+              .map((shift) => (
+                <View key={shift.id} style={styles.activityCard}>
+                  <View style={styles.activityHeader}>
+                    <FontAwesome5 name='user-circle' size={24} color='#515151' />
+                    <Text style={styles.employeeName}>{shift.userName}</Text>
+                    <View style={[
+                      styles.statusBadge,
+                      { backgroundColor: shift.approvalStatus === 'approved' ? '#4CAF50' : '#f44336' }
+                    ]}>
+                      <Text style={styles.statusText}>{shift.approvalStatus}</Text>
+                    </View>
+                  </View>
+                  
+                  <View style={styles.activityDetails}>
+                    <View style={styles.detailItem}>
+                      <FontAwesome5 name='calendar' size={16} color='#030303' />
+                      <Text style={styles.detailText}>
+                        {new Date(shift.clockOut as string).toLocaleDateString('en-US', {
+                          month: 'long',
+                          day: 'numeric',
+                          year: 'numeric'
+                        })}
+                      </Text>
+                    </View>
+                    <View style={styles.detailItem}>
+                      <FontAwesome5 name='clock' size={16} color='#030303' />
+                      <Text style={styles.detailText}>
+                        {new Date(shift.clockIn).toLocaleTimeString([], {
+                          hour: '2-digit',
+                          minute: '2-digit'
+                        })} - {new Date(shift.clockOut as string).toLocaleTimeString([], {
+                          hour: '2-digit',
+                          minute: '2-digit'
+                        })}
+                      </Text>
+                    </View>
+                    <View style={styles.detailItem}>
+                      <FontAwesome5 name='tasks' size={16} color='#030303' />
+                      <Text style={styles.detailText}>
+                        Task: {shift.taskName || shift.taskId || '—'}
+                      </Text>
+                    </View>
+                  </View>
+                </View>
+              ))
+          )}
+        </View>
+
         <ApproveShiftModal
           visible={isAcceptModalVisible}
           onClose={handleCloseAcceptModal}
@@ -305,6 +338,11 @@ const styles = StyleSheet.create({
     marginBottom: 10,
     color: '#333',
   },
+  cardSubtitle: {
+    fontSize: 14,
+    color: '#666',
+    marginBottom: 12,
+  },
   noShiftsText: {
     textAlign: 'center',
     color: '#666',
@@ -369,6 +407,38 @@ const styles = StyleSheet.create({
   },
   detailText: {
     color: '#666',
+  },
+  activityCard: {
+    backgroundColor: 'white',
+    borderRadius: 10,
+    padding: 12,
+    marginBottom: 8,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.1,
+    shadowRadius: 2,
+    elevation: 2,
+  },
+  activityHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 8,
+  },
+  statusBadge: {
+    marginLeft: 'auto',
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 12,
+  },
+  statusText: {
+    color: 'white',
+    fontSize: 12,
+    fontWeight: 'bold',
+  },
+  activityDetails: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
   },
 });
 

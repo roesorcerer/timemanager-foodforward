@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
-import { Modal, View, Text, StyleSheet, Pressable, TextInput } from 'react-native';
+import { Modal, View, Text, StyleSheet, Pressable, TextInput, ActivityIndicator } from 'react-native';
 import { Picker } from '@react-native-picker/picker';
+import { Task } from '../../models/Task';
 
 interface ClockOutModalProps {
   visible: boolean;
@@ -10,7 +11,8 @@ interface ClockOutModalProps {
   setTaskId: (taskId: string) => void;
   description: string;
   setDescription: (desc: string) => void;
-  availableTasks: string[]; 
+  availableTasks: Task[];
+  loading?: boolean;
 }
 
 const ClockOutModal: React.FC<ClockOutModalProps> = ({
@@ -21,7 +23,8 @@ const ClockOutModal: React.FC<ClockOutModalProps> = ({
   setTaskId,
   description,
   setDescription,
-  availableTasks
+  availableTasks,
+  loading = false
 }) => {
   return (
     <Modal
@@ -36,17 +39,21 @@ const ClockOutModal: React.FC<ClockOutModalProps> = ({
 
           <Text style={styles.label}>Select Task</Text>
           <View style={styles.pickerWrapper}>
-  <Picker
-    selectedValue={taskId}
-    onValueChange={(itemValue) => setTaskId(itemValue)}
-    style={styles.picker}
-  >
-    <Picker.Item label="Select a task" value="" />
-    {availableTasks.map((taskName) => (
-      <Picker.Item key={taskName} label={taskName} value={taskName} />
-    ))}
-  </Picker>
-</View>
+            {loading ? (
+              <ActivityIndicator size="large" color="#3b82f6" />
+            ) : (
+              <Picker
+                selectedValue={taskId}
+                onValueChange={(itemValue) => setTaskId(itemValue)}
+                style={styles.picker}
+              >
+                <Picker.Item label="Select a task" value="" />
+                {availableTasks.map((task) => (
+                  <Picker.Item key={task.id} label={task.name} value={task.id} />
+                ))}
+              </Picker>
+            )}
+          </View>
 
           <Text style={styles.label}>Description</Text>
           <TextInput
@@ -62,7 +69,11 @@ const ClockOutModal: React.FC<ClockOutModalProps> = ({
               <Text style={styles.buttonText}>Cancel</Text>
             </Pressable>
 
-            <Pressable style={[styles.button, styles.confirmButton]} onPress={onConfirm}>
+            <Pressable 
+              style={[styles.button, styles.confirmButton]} 
+              onPress={onConfirm}
+              disabled={loading || !taskId}
+            >
               <Text style={styles.buttonText}>Yes, Clock Out</Text>
             </Pressable>
           </View>

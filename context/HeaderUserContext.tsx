@@ -1,7 +1,5 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import { User } from '../models/User';
-import { API_URL } from '../config/env';
-import { auth, onAuthStateChanged } from '../config/firebase';
 
 interface HeaderUserContextType {
   user: User | null;
@@ -21,57 +19,42 @@ const HeaderUserProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
 
-  const fetchUserData = async (uid: string) => {
-    console.log('[HeaderUser] Fetching data for user:', uid);
-    try {
-      const res = await fetch(`${API_URL}/api/users/${uid}`);
-      if (!res.ok) {
-        console.error(`Failed to fetch user data: ${res.status} ${res.statusText}`);
-        return;
-      }
-      const data = await res.json();
-      console.log('[HeaderUser] Loaded user data:', data);
-      setUser(data);
-    } catch (err) {
-      console.error('Failed to load header user:', err);
-    }
-  };
-
   const refreshUser = async () => {
     console.log('[HeaderUser] Refreshing user data');
-    const currentUser = auth.currentUser;
-    if (currentUser) {
-      await fetchUserData(currentUser.uid);
+    setLoading(true);
+    try {
+      const storedData = localStorage.getItem('user_data');
+      const storedRole = localStorage.getItem('user_role');
+      
+      if (storedData && storedRole) {
+        const userData = JSON.parse(storedData);
+        console.log('[HeaderUser] Loaded user data:', userData);
+        setUser(userData);
+      } else {
+        console.log('[HeaderUser] No stored user data found');
+        setUser(null);
+      }
+    } catch (err) {
+      console.error('Failed to load header user:', err);
+      setUser(null);
+    } finally {
+      setLoading(false);
     }
   };
 
+  // Initial load of user data
   useEffect(() => {
-    console.log('[HeaderUser] Setting up auth state listener');
-    const unsubscribe = onAuthStateChanged(auth, async (firebaseUser) => {
-      console.log('[HeaderUser] Auth state changed:', firebaseUser?.uid);
-      
-      if (!firebaseUser) {
-        console.log('[HeaderUser] No user logged in');
-        setUser(null);
-        setLoading(false);
-        return;
-      }
-
-      setLoading(true);
-      try {
-        await fetchUserData(firebaseUser.uid);
-      } catch (err) {
-        console.error('[HeaderUser] Error in auth state change:', err);
-      } finally {
-        setLoading(false);
-      }
-    });
-
-    return () => {
-      console.log('[HeaderUser] Cleaning up auth state listener');
-      unsubscribe();
+    const initializeUser = async () => {
+      console.log('[HeaderUser] Initializing user data');
+      await refreshUser();
     };
+    initializeUser();
   }, []);
+
+  // Debug logging for state changes
+  useEffect(() => {
+    console.log('[HeaderUser] State updated:', { user, loading });
+  }, [user, loading]);
 
   return (
     <HeaderUserContext.Provider value={{ user, loading, refreshUser }}>

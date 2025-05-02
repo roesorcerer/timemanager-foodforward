@@ -193,6 +193,7 @@ router.post('/verify', async (req, res) => {
     console.log('Received verification request for email:', email);
 
     if (!email) {
+      console.log('Email is required');
       return res.status(400).json({ 
         allowed: false, 
         message: 'Email is required' 
@@ -201,47 +202,20 @@ router.post('/verify', async (req, res) => {
 
     // Normalize email
     const normalizedEmail = email.toLowerCase().trim();
+    console.log('Normalized email:', normalizedEmail);
 
     // Try SQLite first
     const sql = 'SELECT * FROM users WHERE LOWER(email) = LOWER(?)';
+    console.log('Executing SQL query:', sql, 'with email:', normalizedEmail);
+    
     db.get(sql, [normalizedEmail], async (err, row) => {
       if (err) {
         console.error('SQLite error verifying user:', err);
-        // If SQLite fails, try Firestore
-        try {
-          const user = await admin.firestore().collection('users')
-            .where('email', '==', normalizedEmail)
-            .get();
-
-          if (user.empty) {
-            console.log('User not found in Firestore:', normalizedEmail);
-            return res.status(404).json({ 
-              allowed: false, 
-              message: 'User not found' 
-            });
-          }
-
-          const userData = user.docs[0].data();
-          console.log('User found in Firestore:', userData);
-          return res.json({
-            allowed: true,
-            role: userData.role,
-            user: {
-              id: user.docs[0].id,
-              name: userData.name,
-              email: userData.email,
-              role: userData.role,
-              profilePic: userData.profilePic
-            }
-          });
-        } catch (firestoreError) {
-          console.error('Firestore error verifying user:', firestoreError);
-          return res.status(500).json({ 
-            allowed: false, 
-            message: 'Internal server error',
-            error: firestoreError.message 
-          });
-        }
+        return res.status(500).json({ 
+          allowed: false, 
+          message: 'Database error',
+          error: err.message 
+        });
       }
       
       if (!row) {
@@ -253,21 +227,21 @@ router.post('/verify', async (req, res) => {
       }
 
       console.log('User found in SQLite:', row);
-      res.json({
+      return res.json({
         allowed: true,
-        role: row.role,
+        role: row.role || 'user',
         user: {
           id: row.id,
           name: row.name,
           email: row.email,
-          role: row.role,
+          role: row.role || 'user',
           profilePic: row.profilePic
         }
       });
     });
   } catch (error) {
     console.error('Error verifying user:', error);
-    res.status(500).json({ 
+    return res.status(500).json({ 
       allowed: false, 
       message: 'Internal server error',
       error: error.message 

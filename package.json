@@ -10,8 +10,7 @@
     "web": "expo start --web",
     "test": "jest --watchAll",
     "lint": "expo lint",
-    "set-api-url": "node scripts/set-api-url.js",
-    "update-ip": "node scripts/update-ip.js"
+    "set-api-url": "node scripts/set-api-url.js"
   },
   "jest": {
     "preset": "jest-expo"
@@ -69,7 +68,8 @@
     "react-native-uuid": "^2.0.3",
     "react-native-web": "~0.19.13",
     "react-native-webview": "13.12.5",
-    "typescript": "~5.3.3"
+    "typescript": "~5.3.3",
+    "expo-sqlite": "~15.1.4"
   },
   "devDependencies": {
     "@babel/core": "^7.24.3",

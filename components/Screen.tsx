@@ -1,20 +1,12 @@
 // components/Screen.tsx
-import React, { ReactNode } from 'react';
-import { View, StyleSheet, StyleProp, ViewStyle } from 'react-native';
+import React from 'react';
+import { View, StyleSheet, ViewStyle } from 'react-native';
+import { Colors } from '../constants/Colors';
 
-type ScreenProps = {
-  children: ReactNode;
-  style?: StyleProp<ViewStyle>;
-};
-
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    width: '100%',
-    height: '100%',
-    backgroundColor: '#eef3f9',
-  },
-});
+interface ScreenProps {
+  children: React.ReactNode;
+  style?: ViewStyle;
+}
 
 const Screen: React.FC<ScreenProps> = ({ children, style }) => {
   return (
@@ -23,5 +15,12 @@ const Screen: React.FC<ScreenProps> = ({ children, style }) => {
     </View>
   );
 };
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+    backgroundColor: Colors.light.background,
+  },
+});
 
 export default Screen;

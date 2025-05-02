@@ -38,7 +38,7 @@ if (fs.existsSync(envPath)) {
   envContent = fs.readFileSync(envPath, 'utf8');
 }
 
-// Update or add API_URL
+// Update or add API_URL in .env
 if (envContent.includes('API_URL=')) {
   envContent = envContent.replace(/API_URL=.*/, `API_URL=${apiUrl}`);
 } else {
@@ -46,6 +46,18 @@ if (envContent.includes('API_URL=')) {
 }
 
 fs.writeFileSync(envPath, envContent.trim() + '\n');
+
+// Update config/env.ts
+const envTsPath = path.join(__dirname, '..', 'config', 'env.ts');
+let envTsContent = fs.readFileSync(envTsPath, 'utf8');
+
+// Update the LOCAL_IP constant
+envTsContent = envTsContent.replace(
+  /const LOCAL_IP = ['"].*['"];/,
+  `const LOCAL_IP = '${ipAddress}';`
+);
+
+fs.writeFileSync(envTsPath, envTsContent);
 
 console.log(`Updated API_URL to: ${apiUrl}`);
 console.log('\nTo use this in your mobile app:');

@@ -4,18 +4,28 @@ import { API_URL } from '../config/env';
 import { TimeEntry } from '../models/TimeEntry';
 import {scheduleNotification, cancelAllNotifications} from '../utils/notifications'
 
-export const useClockShift = (userId: string, maxWeeklyHours: number, selectedWeek?: Date) => {
-  const [isClockedIn, setIsClockedIn] = useState(false);
+export const useClockShift = (
+  userId: string, 
+  maxWeeklyHours: number, 
+  selectedWeek?: Date,
+  externalIsClockedIn?: boolean,
+  setExternalIsClockedIn?: (value: boolean) => void
+) => {
   const [currentShift, setCurrentShift] = useState<TimeEntry | null>(null);
   const [timer, setTimer] = useState(0);
-  const [intervalId, setIntervalId] = useState<NodeJS.Timeout | null>(null);
   const [weeklyHours, setWeeklyHours] = useState(0);
-  const [loading, setLoading] = useState(false);
-  const [clockInTime, setClockInTime] = useState<string>('');
-
-  const [userEntries, setUserEntries] = useState<TimeEntry[]>([]);
   const [approvedHours, setApprovedHours] = useState(0);
   const [pendingHours, setPendingHours] = useState(0);
+  const [loading, setLoading] = useState(false);
+  const [clockInTime, setClockInTime] = useState<string | null>(null);
+  const [intervalId, setIntervalId] = useState<NodeJS.Timeout | null>(null);
+  const [userEntries, setUserEntries] = useState<TimeEntry[]>([]);
+
+  // Use external isClockedIn state if provided, otherwise use internal state
+  const [internalIsClockedIn, setInternalIsClockedIn] = useState(false);
+  const isClockedIn = externalIsClockedIn ?? internalIsClockedIn;
+  const setIsClockedIn = setExternalIsClockedIn ?? setInternalIsClockedIn;
+
   const [elapsedTime, setElapsedTime] = useState(0);
 
   const closeTimeHour = 11; // 11:00 AM 
@@ -326,6 +336,13 @@ export const useClockShift = (userId: string, maxWeeklyHours: number, selectedWe
       const clockOutTime = new Date(now).getTime();
       const duration = Math.floor((clockOutTime - clockInTime) / 1000);
 
+      console.log('Attempting to clock out:', {
+        shiftId: currentShift.id,
+        clockOut: now,
+        duration,
+        isClockedIn: 0
+      });
+
       const res = await fetch(`${API_URL}/api/time/updatetime/${currentShift.id}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
@@ -339,6 +356,89 @@ export const useClockShift = (userId: string, maxWeeklyHours: number, selectedWe
 
       if (!res.ok) {
         const errorData = await res.json();
+        console.error('Clock out API error response:', errorData);
+        throw new Error(errorData.error || 'Clock-out failed');
+      }
+
+      const updatedEntry = await res.json();
+      console.log('Clock out successful - Updated entry:', updatedEntry);
+      
+      // Clear the timer first
+      if (intervalId) {
+        clearInterval(intervalId);
+        setIntervalId(null);
+      }
+      
+      // Update all state atomically
+      setCurrentShift(null);
+      setIsClockedIn(false);
+      setElapsedTime(0);
+      
+      // Update user entries
+      setUserEntries(prevEntries => 
+        prevEntries.map(entry => 
+          entry.id === currentShift.id ? updatedEntry : entry
+        )
+      );
+      
+      // Refresh state to ensure everything is in sync
+      await refreshState();
+      
+      console.log('Clock out state updated:', {
+        currentShift: null,
+        isClockedIn: false,
+        elapsedTime: 0
+      });
+      
+    } catch (err: any) {
+      console.error('Clock out error:', err);
+      Alert.alert('Error', err.message || 'Clock-out failed.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const clockOutWithDetails = async (taskId: string, description: string) => {
+    if (!currentShift) {
+      Alert.alert('Error', 'No active shift found');
+      return;
+    }
+
+    setLoading(true);
+    try {
+      // Cancel any pending notifications
+      await cancelAllNotifications();
+      
+      const now = new Date().toISOString();
+      const clockInTime = new Date(currentShift.clockIn).getTime();
+      const clockOutTime = new Date(now).getTime();
+      const duration = Math.floor((clockOutTime - clockInTime) / 1000);
+
+      console.log('Clocking out with:', {
+        currentShift,
+        taskId,
+        description,
+        duration,
+        now
+      });
+
+      const res = await fetch(`${API_URL}/api/time/updatetime/${currentShift.id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          clockOut: now,
+          duration,
+          hours_worked: duration / 3600,
+          taskId,
+          description,
+          isClockedIn: 0,
+          updatedAt: now
+        }),
+      });
+
+      if (!res.ok) {
+        const errorData = await res.json();
+        console.error('Clock out API error:', errorData);
         throw new Error(errorData.error || 'Clock-out failed');
       }
 
@@ -371,46 +471,11 @@ export const useClockShift = (userId: string, maxWeeklyHours: number, selectedWe
       // Refresh the state to ensure everything is in sync
       await refreshState();
       
+      return updatedEntry;
     } catch (err: any) {
       console.error('Clock out error:', err);
       Alert.alert('Error', err.message || 'Clock-out failed.');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const clockOutWithDetails = async (taskId: string, description: string) => {
-    if (!currentShift) {
-      Alert.alert('Error', 'No active shift found');
-      return;
-    }
-
-    setLoading(true);
-    try {
-      const now = new Date().toISOString();
-      const clockInTime = new Date(currentShift.clockIn).getTime();
-      const clockOutTime = new Date(now).getTime();
-      const duration = Math.floor((clockOutTime - clockInTime) / 1000);
-
-      const res = await fetch(`${API_URL}/api/time/updatetime/${currentShift.id}`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          clockOut: now,
-          duration,
-          hours_worked: duration / 3600,
-          taskId,
-          description,
-        }),
-      });
-
-      if (!res.ok) throw new Error('Clock-out failed');
-      await refreshState();
-      setCurrentShift(null);
-      setIsClockedIn(false);
-      setElapsedTime(0);
-    } catch (err) {
-      Alert.alert('Error', 'Clock-out failed.');
+      throw err;
     } finally {
       setLoading(false);
     }

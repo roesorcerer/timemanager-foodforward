@@ -1,13 +1,7 @@
 import { useState, useCallback, useEffect } from 'react';
-import timeService from '../services/timeService';
 import { TimeEntry } from '../models/TimeEntry';
 import { API_URL } from '../config/env';
-
-export interface Shift extends TimeEntry {
-  userName: string;
-  approvalStatus: 'pending' | 'approved' | 'rejected';
-  isClockedIn: number;
-}
+import { Shift } from '../models/Shift';
 
 export const useTimeManagement = (userId: string) => {
   const [userEntries, setUserEntries] = useState<TimeEntry[]>([]);
@@ -19,20 +13,90 @@ export const useTimeManagement = (userId: string) => {
   const [approvedShifts, setApprovedShifts] = useState<Shift[]>([]);
 
   const fetchUserData = useCallback(async () => {
-    if (!userId) return;
+    if (!userId) {
+      console.warn('No user ID provided to fetchUserData');
+      return;
+    }
     
     try {
       setLoading(true);
       setError(null);
+      console.log('Fetching data for user:', userId);
       
-      const entries = await timeService.fetchUserEntries(userId);
+      // Fetch only user entries
+      const entriesResponse = await fetch(`${API_URL}/api/time/entries/user/${userId}`);
+
+      if (!entriesResponse.ok) throw new Error('Failed to fetch user entries');
+
+      const entriesData = await entriesResponse.json();
+
+      console.log('Entries data:', {
+        count: Array.isArray(entriesData) ? entriesData.length : (entriesData.entries || []).length,
+        sample: Array.isArray(entriesData) ? entriesData[0] : entriesData.entries?.[0],
+        raw: entriesData,
+        userId: userId
+      });
+
+      // Process entries
+      const entries = Array.isArray(entriesData) ? entriesData : (entriesData.entries || []);
+      
+      // Find active shift - check both isClockedIn and clockOut fields
+      const activeShift = entries.find((entry: TimeEntry) => {
+        const isActive = entry.isClockedIn === 1 && (!entry.clockOut || entry.clockOut === '');
+        console.log('Checking entry for active status:', {
+          id: entry.id,
+          isClockedIn: entry.isClockedIn,
+          clockOut: entry.clockOut,
+          isActive,
+          clockIn: entry.clockIn,
+          userId: entry.userId
+        });
+        return isActive;
+      });
+      
+      console.log('Active shift found:', activeShift);
+      
+      const isCurrentlyClocked = Boolean(activeShift);
+      console.log('Setting isClockedIn state to:', isCurrentlyClocked);
+      
+      // Update states atomically
       setUserEntries(entries);
-      
-      const activeShift = entries.find((entry: TimeEntry) => !entry.clockOut);
-      setIsClockedIn(!!activeShift);
       setCurrentShift(activeShift || null);
+      setIsClockedIn(isCurrentlyClocked);
+
+      // Fetch shifts separately for admin functionality
+      const shiftsResponse = await fetch(`${API_URL}/api/time/entries`);
+      if (!shiftsResponse.ok) throw new Error('Failed to fetch shifts');
+      const shiftsData = await shiftsResponse.json();
+
+      // Process shifts
+      const shifts = Array.isArray(shiftsData) ? shiftsData : (shiftsData.entries || []);
+      console.log('Total shifts fetched:', {
+        count: shifts.length,
+        sample: shifts[0],
+        raw: shiftsData
+      });
+
+      // Process pending and approved shifts
+      const processedPending = shifts
+        .filter((shift: any) => shift.approvalStatus === 'pending')
+        .map((shift: any) => ({
+          ...shift,
+          userName: shift.userName || 'Unknown'
+        }));
+      
+      const processedApproved = shifts
+        .filter((shift: any) => shift.approvalStatus === 'approved')
+        .map((shift: any) => ({
+          ...shift,
+          userName: shift.userName || 'Unknown'
+        }));
+
+      setPendingShifts(processedPending);
+      setApprovedShifts(processedApproved);
+      
     } catch (err) {
-      console.error('Error in fetchUserData:', err);
+      console.error('Error fetching user data:', err);
       setError(err instanceof Error ? err.message : 'Failed to fetch user data');
     } finally {
       setLoading(false);
@@ -40,117 +104,78 @@ export const useTimeManagement = (userId: string) => {
   }, [userId]);
 
   useEffect(() => {
-    fetchUserData();
+    if (userId) {
+      console.log('Initializing data fetch for user:', userId);
+      fetchUserData();
+    }
+  }, [userId, fetchUserData]);
+
+  const refresh = useCallback(() => {
+    if (userId) {
+      fetchUserData();
+    }
+  }, [userId, fetchUserData]);
+
+  const approveShift = useCallback(async (shiftId: string) => {
+    try {
+      const response = await fetch(`${API_URL}/api/time/approve-shift`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          shiftId,
+          approvalStatus: 'approved'
+        })
+      });
+
+      if (!response.ok) {
+        throw new Error(`Failed to approve shift: ${response.status}`);
+      }
+
+      await fetchUserData();
+    } catch (err) {
+      console.error('Error approving shift:', err);
+      setError(err instanceof Error ? err.message : 'Failed to approve shift');
+    }
   }, [fetchUserData]);
 
-  const fetchShifts = useCallback(async () => {
+  const rejectShift = useCallback(async (shiftId: string) => {
     try {
-      setLoading(true);
-      setError(null);
+      const response = await fetch(`${API_URL}/api/time/approve-shift`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          shiftId,
+          approvalStatus: 'rejected'
+        })
+      });
 
-      const { pending, approved } = await timeService.fetchShifts();
-      // Ensure the data is properly typed as Shift[]
-      const typedPending = pending.map(entry => ({
-        ...entry,
-        userName: entry.userName || '',
-        approvalStatus: entry.approvalStatus || 'pending',
-        isClockedIn: entry.isClockedIn || 0
-      })) as Shift[];
-      
-      const typedApproved = approved.map(entry => ({
-        ...entry,
-        userName: entry.userName || '',
-        approvalStatus: entry.approvalStatus || 'approved',
-        isClockedIn: entry.isClockedIn || 0
-      })) as Shift[];
+      if (!response.ok) {
+        throw new Error(`Failed to reject shift: ${response.status}`);
+      }
 
-      setPendingShifts(typedPending);
-      setApprovedShifts(typedApproved);
+      await fetchUserData();
     } catch (err) {
-      console.error('Error in fetchShifts:', err);
-      setError(err instanceof Error ? err.message : 'Failed to fetch shifts');
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  const approveShift = useCallback(async (shiftId: number) => {
-    try {
-      await timeService.approveEntry(shiftId);
-      setPendingShifts(prev => prev.filter(shift => shift.id !== shiftId));
-      await fetchShifts();
-      return true;
-    } catch (err) {
-      console.error('Error in approveShift:', err);
-      setError(err instanceof Error ? err.message : 'Failed to approve shift');
-      return false;
-    }
-  }, [fetchShifts]);
-
-  const rejectShift = useCallback(async (shiftId: number, reason: string) => {
-    try {
-      await timeService.rejectEntry(shiftId, reason);
-      setPendingShifts(prev => prev.filter(shift => shift.id !== shiftId));
-      await fetchShifts();
-      return true;
-    } catch (err) {
-      console.error('Error in rejectShift:', err);
+      console.error('Error rejecting shift:', err);
       setError(err instanceof Error ? err.message : 'Failed to reject shift');
-      return false;
     }
-  }, [fetchShifts]);
-
-  const clockIn = useCallback(async () => {
-    try {
-      setError(null);
-      
-      const newEntry = await timeService.clockIn(userId);
-      if (newEntry) {
-        setCurrentShift(newEntry);
-        setIsClockedIn(true);
-        await fetchUserData();
-      }
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to clock in');
-    }
-  }, [userId, fetchUserData]);
-
-  const clockOut = useCallback(async (taskId?: string, description?: string) => {
-    try {
-      setError(null);
-      
-      const updatedEntry = await timeService.clockOut(userId, taskId, description);
-      if (updatedEntry) {
-        setCurrentShift(null);
-        setIsClockedIn(false);
-        await fetchUserData();
-      }
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to clock out');
-    }
-  }, [userId, fetchUserData]);
-
-  const calculateHours = useCallback((clockIn: string, clockOut: string) => {
-    const start = new Date(clockIn);
-    const end = new Date(clockOut);
-    return Math.round((end.getTime() - start.getTime()) / 3600000);
-  }, []);
+  }, [fetchUserData]);
 
   return {
     userEntries,
     currentShift,
     isClockedIn,
+    setIsClockedIn,
     loading,
     error,
     pendingShifts,
     approvedShifts,
     fetchUserData,
-    fetchShifts,
-    clockIn,
-    clockOut,
     approveShift,
     rejectShift,
-    calculateHours,
-    refresh: fetchUserData
+    refresh
   };
 }; 

@@ -146,8 +146,8 @@ router.post('/createtime', (req, res) => {
 // Update a time entry
 router.put('/updatetime/:id', (req, res) => {
     const { id } = req.params;
-    const { clockOut, duration, hours_worked, taskId, description } = req.body;
-    console.log(`Updating time entry ${id} with clock out time, task, and description`);
+    const { clockOut, duration, hours_worked, taskId, description, isClockedIn } = req.body;
+    console.log(`Updating time entry ${id} with:`, req.body);
 
     const sql = `
         UPDATE time_entries 
@@ -156,11 +156,12 @@ router.put('/updatetime/:id', (req, res) => {
             hours_worked = ?,
             taskId = ?,
             description = ?,
+            isClockedIn = ?,
             updatedAt = datetime('now')
         WHERE id = ?
     `;
 
-    db.run(sql, [clockOut, duration, hours_worked, taskId, description, id], function(err) {
+    db.run(sql, [clockOut, duration, hours_worked, taskId, description, isClockedIn || 0, id], function(err) {
         if (err) {
             console.error('Error updating time entry:', err);
             return res.status(500).json({ error: 'Server error updating time entry' });
@@ -388,7 +389,7 @@ router.get('/pending-shifts', (req, res) => {
             return res.status(500).json({ error: 'Server error retrieving pending shifts' });
         }
         console.log(`Found ${rows.length} pending shifts`);
-        return res.json(rows);
+        return res.json({ entries: rows });
     });
 });
 
@@ -423,7 +424,7 @@ router.get('/recent-processed', (req, res) => {
             return res.status(500).json({ error: 'Server error retrieving recent entries' });
         }
         console.log(`Found ${rows.length} processed entries`);
-        return res.json(rows);
+        return res.json({ entries: rows });
     });
 });
 

@@ -1,5 +1,6 @@
 import { Stack } from 'expo-router';
 import { StyleSheet } from 'react-native';
+import { Colors } from '../../constants/Theme';
 
 export default function AppLayout() {
   return (
@@ -8,7 +9,7 @@ export default function AppLayout() {
         headerShown: false,
         contentStyle: {
           flex: 1,
-          backgroundColor: '#eef3f9'
+          backgroundColor: Colors.light.background
         }
       }} 
     />

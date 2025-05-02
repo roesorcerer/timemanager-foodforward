@@ -1,108 +1,116 @@
-import { GoogleAuthProvider, signInWithCredential, signInWithPopup } from 'firebase/auth';
-import { Platform } from 'react-native';
+import { useState } from 'react';
+import { GoogleAuthProvider, signInWithCredential, signOut, Auth, signInWithPopup, UserCredential } from 'firebase/auth';
+import * as WebBrowser from 'expo-web-browser';
 import * as Google from 'expo-auth-session/providers/google';
-import { auth, GOOGLE_CLIENT_IDS } from '../config/firebase';
+import { auth } from '../config/firebase';
+import { GOOGLE_CLIENT_IDS } from '../config/firebase';
+import { router } from 'expo-router';
+import { Platform } from 'react-native';
 
 export const useGoogleAuth = () => {
-  // Configure Google auth request for native platforms
-  const [request, response, nativePromptAsync] = Google.useAuthRequest({
-    expoClientId: GOOGLE_CLIENT_IDS.webClientId,
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  console.log('Initializing useGoogleAuth hook');
+  console.log('Platform:', Platform.OS);
+
+  // Only log the web client ID since we're focusing on web for now
+  console.log('Web Client ID:', GOOGLE_CLIENT_IDS.webClientId);
+
+  const [request, response, promptAsync] = Google.useAuthRequest({
     clientId: GOOGLE_CLIENT_IDS.webClientId,
     iosClientId: GOOGLE_CLIENT_IDS.iosClientId,
-    androidClientId: GOOGLE_CLIENT_IDS.androidClientId, 
+    androidClientId: GOOGLE_CLIENT_IDS.androidClientId,
+    webClientId: GOOGLE_CLIENT_IDS.webClientId,
     scopes: ['profile', 'email'],
-    redirectUri: Platform.select({
-      web: 'https://auth.expo.io/@roesorcerer/myapp1',
-      default: 'com.googleusercontent.apps.683097027536-ntsbi26rl9729lbvah7g1krhk11977b9:/oauth2redirect/google'
-    }),
-    usePKCE: true,
-    responseType: Platform.select({
-      web: 'token',
-      default: 'id_token'
-    }),
-    prompt: 'select_account' as const
+    responseType: 'id_token'
   });
 
-  // Create a Google provider for direct Firebase auth on web
-  const googleProvider = new GoogleAuthProvider();
-  googleProvider.addScope('profile');
-  googleProvider.addScope('email');
-  googleProvider.setCustomParameters({
-    prompt: 'select_account'
-  });
-
-  const handleGoogleSignIn = async () => {
+  const handleGoogleSignIn = async (): Promise<UserCredential | undefined> => {
     try {
-      console.log("Starting Google Sign-In process...");
+      console.log('Starting handleGoogleSignIn');
       
-      // First, ensure user is signed out
-      try {
-        await signOut(auth);
-        console.log("Previous user signed out");
-      } catch (signOutError) {
-        console.log("No user to sign out or error:", signOutError);
-      }
-      
-      // Use different auth flow based on platform
+      setLoading(true);
+      setError(null);
+
+      // For web, use Firebase's built-in Google sign-in
       if (Platform.OS === 'web') {
-        console.log("Using web authentication flow with Firebase popup");
+        console.log('Using web authentication flow');
+        
+        // Initialize the provider
+        const provider = new GoogleAuthProvider();
+        provider.addScope('profile');
+        provider.addScope('email');
+        
+        // Set custom parameters
+        provider.setCustomParameters({
+          prompt: 'select_account',
+          login_hint: ''
+        });
+
         try {
-          // On web, use direct Firebase popup for better cross-origin handling
-          const result = await signInWithPopup(auth, googleProvider);
-          console.log("Firebase web sign-in successful");
+          console.log('Attempting Firebase popup sign-in');
+          const result = await signInWithPopup(auth, provider);
+          console.log('Firebase web sign-in successful:', result.user.email);
+          return result;
+        } catch (error: any) {
+          console.error('Firebase popup sign-in error:', {
+            code: error.code,
+            message: error.message,
+            details: error
+          });
           
-          // Return a userCredential-like object to match the mobile flow
-          return { 
-            user: result.user 
-          };
-        } catch (error) {
-          console.error("Firebase web sign-in error:", error);
+          if (error.code === 'auth/popup-closed-by-user') {
+            console.log('User closed the popup');
+            return undefined;
+          }
+          
+          // Check for specific error types
+          if (error.code === 'auth/unauthorized-domain') {
+            throw new Error('This domain is not authorized for Google Sign-In. Please check Firebase Console settings.');
+          }
+          
+          if (error.code === 'auth/internal-error') {
+            console.error('Internal auth error details:', error);
+          }
+          
           throw error;
         }
       } else {
-        // For native platforms, use Expo Auth Session
-        console.log("Using native authentication flow");
-        const result = await nativePromptAsync({ showInRecents: true });
-        console.log("Google OAuth result type:", result.type);
+        // For native platforms
+        if (!request) {
+          throw new Error('Google sign-in request not ready');
+        }
+
+        console.log('Using native authentication flow');
+        const result = await promptAsync();
+        console.log('Expo auth session result:', result.type);
         
-        if (result?.type === 'success') {
-          const { authentication } = result;
-          
-          if (!authentication?.accessToken) {
-            throw new Error('No access token received from Google');
+        if (result.type === 'success') {
+          const { id_token } = result.params;
+          if (!id_token) {
+            throw new Error('No ID token received from Google');
           }
-
-          console.log("Got Google authentication token, signing in to Firebase...");
           
-          // Create the appropriate credential based on platform
-          const credential = GoogleAuthProvider.credential(authentication.idToken, authentication.accessToken);
-
-          // Sign in to Firebase
-          const userCredential = await signInWithCredential(auth, credential);
-          
-          if (!userCredential?.user) {
-            throw new Error('Failed to get user credentials from Firebase');
-          }
-
-          console.log("Firebase sign-in successful for:", userCredential.user.email);
-          return userCredential;
-        } else if (result?.type === 'error') {
-          console.error("Google Sign-In error:", result.error);
-          throw new Error(result.error?.message || 'Google Sign-In was canceled or failed');
-        } else {
-          console.log("Sign-in was canceled");
-          return null;
+          const credential = GoogleAuthProvider.credential(id_token);
+          return await signInWithCredential(auth, credential);
+        } else if (result.type === 'error') {
+          throw new Error(result.error?.message || 'Google sign-in failed');
         }
       }
-    } catch (error) {
-      console.error('Google Sign-In Error:', error);
-      throw error;
+    } catch (err) {
+      console.error('Google sign-in error:', err);
+      setError(err instanceof Error ? err.message : 'Failed to sign in with Google');
+      throw err;
+    } finally {
+      setLoading(false);
     }
   };
 
   return {
-    request,
-    response, 
-    handleGoogleSignIn
+    handleGoogleSignIn,
+    loading,
+    error,
+    request
   };
 }; 

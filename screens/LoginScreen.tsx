@@ -1,5 +1,5 @@
-import { View, Text, Image, ScrollView, Alert, StyleSheet, TouchableOpacity, Platform } from 'react-native';
-import { useState, useRef, useEffect } from 'react';
+import { View, Text, Image, ScrollView, Alert, StyleSheet, TouchableOpacity, Platform, TextInput } from 'react-native';
+import { useState, useRef } from 'react';
 import * as WebBrowser from 'expo-web-browser';
 import { router } from 'expo-router';
 import Screen from '../components/Screen';
@@ -7,10 +7,12 @@ import Button from '../components/Button';
 import { Colors } from '../constants/Theme';
 import { API_URL } from '../config/env';
 import { User } from '../models/User';
-import { useGoogleAuth } from '../hooks/useGoogleAuth';
-import { auth, storeUserData, getUserRole, logOut, onAuthStateChanged } from '../config/firebase';
+import Constants from 'expo-constants';
 
 WebBrowser.maybeCompleteAuthSession();
+
+// Check if we're running in Expo Go
+const isExpoGo = __DEV__ && Constants.executionEnvironment === 'storeClient';
 
 // Define interface for verification response
 interface VerificationResponse {
@@ -23,13 +25,15 @@ interface VerificationResponse {
 const LoginScreen = (): JSX.Element => {
   const [error, setError] = useState<string>('');
   const [loading, setLoading] = useState<boolean>(false);
+  const [email, setEmail] = useState<string>('');
+  const [password, setPassword] = useState<string>('');
   const authInProgressRef = useRef<boolean>(false);
-  const { handleGoogleSignIn } = useGoogleAuth();
   
   // Function to verify user against the database
-  const verifyUser = async (email: string): Promise<VerificationResponse> => {
+  const verifyUser = async (email: string, password: string): Promise<VerificationResponse> => {
     try {
       console.log(`Verifying user with email: ${email}`);
+      console.log(`API URL: ${API_URL}`);
       
       // Normalize the email (trim and lowercase)
       const normalizedEmail = email.trim().toLowerCase();
@@ -41,7 +45,13 @@ const LoginScreen = (): JSX.Element => {
           'Accept': 'application/json',
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify({ email: normalizedEmail })
+        body: JSON.stringify({ 
+          email: normalizedEmail,
+          password: password
+        })
+      }).catch(error => {
+        console.error('Network error:', error);
+        throw new Error('Unable to connect to the server. Please make sure the backend server is running and accessible.');
       });
       
       console.log('Verification response status:', response.status);
@@ -54,28 +64,24 @@ const LoginScreen = (): JSX.Element => {
       
       const data = await response.json() as VerificationResponse;
       console.log('Verification successful with role:', data.role);
+      
+      if (!data.role) {
+        console.error('No role returned from verification');
+        throw new Error('No role assigned to user');
+      }
+      
       return data;
     } catch (error) {
       console.error('Error verifying user:', error);
-      // Don't throw the error, return a default user instead
-      return {
-        allowed: true,
-        role: 'user',
-        user: {
-          id: 'temp-id',
-          email: email,
-          name: 'User',
-          profilePic: '',
-          role: 'user',
-          password: '',
-          weeklyLimit: 0
-        }
-      };
+      if (error instanceof Error && error.message.includes('Unable to connect')) {
+        throw new Error('Server connection error: ' + error.message);
+      }
+      throw error;
     }
   };
 
-  // Handle Google login
-  const handleGoogleLogin = async (): Promise<void> => {
+  // Handle login
+  const handleLogin = async (): Promise<void> => {
     if (authInProgressRef.current) {
       console.log('Auth already in progress, ignoring request');
       return;
@@ -86,68 +92,50 @@ const LoginScreen = (): JSX.Element => {
       setLoading(true);
       setError('');
       
-      console.log('Starting Google login process');
-      
-      const result = await handleGoogleSignIn();
-      
-      if (!result?.user) {
-        console.log('Google sign-in was canceled');
-        return;
+      if (!email || !password) {
+        throw new Error('Please enter both email and password');
       }
       
-      const { user } = result;
-      console.log('Firebase auth successful for user:', user.email);
+      console.log('Attempting to verify user:', email);
+      const verification = await verifyUser(email, password);
+      console.log('Verification response:', verification);
       
-      if (user?.email) {
-        try {
-          // Verify this user has access in our system
-          const verification = await verifyUser(user.email);
-          
-          if (verification.allowed) {
-            console.log(`User ${user.email} is allowed access with role: ${verification.role}`);
-            
-            // Create a proper User object
-            const userData: User = {
-              id: user.uid,
-              email: user.email,
-              name: user.displayName || 'User',
-              profilePic: user.photoURL || '',
-              role: verification.role as 'user' | 'admin',
-              password: '', // Required by User interface but not used
-              weeklyLimit: 0 // Required by User interface but not used
-            };
-            
-            // Store user data and role
-            await storeUserData(userData, verification.role as 'user' | 'admin');
-            
-            // Redirect based on role
-            if (verification.role === 'admin') {
-              console.log('Redirecting to admin dashboard');
-              router.replace('/(admin)/manager');
-            } else {
-              console.log('Redirecting to user dashboard');
-              router.replace('/(tabs)/home');
-            }
-          } else {
-            console.log(`User ${user.email} is not allowed access`);
-            await logOut();
-            Alert.alert(
-              'Access Denied',
-              'Your email is not authorized to access this application.'
-            );
-          }
-        } catch (error: any) {
-          console.error('Verification error:', error);
-          await logOut();
-          Alert.alert('Access Error', error.message || 'Failed to verify access. Please try again.');
+      if (verification.allowed) {
+        // Create a proper User object
+        const userData: User = {
+          id: verification.user.id,
+          email: verification.user.email,
+          name: verification.user.name,
+          role: verification.role as 'user' | 'admin',
+          password: '', // Not storing password
+          weeklyLimit: verification.user.weeklyLimit || 0,
+          createdAt: verification.user.createdAt || new Date().toISOString(),
+          updatedAt: verification.user.updatedAt || new Date().toISOString()
+        };
+        
+        console.log('Storing user data:', userData);
+        
+        // Store user data and role in localStorage
+        localStorage.setItem('user_data', JSON.stringify(userData));
+        localStorage.setItem('user_role', verification.role);
+        
+        // Force a refresh of the user context and wait for it
+        await new Promise(resolve => setTimeout(resolve, 500));
+        
+        // Redirect based on role
+        if (verification.role === 'admin') {
+          console.log('Redirecting to admin dashboard');
+          window.location.href = '/manager';
+        } else {
+          console.log('Redirecting to user dashboard');
+          window.location.href = '/home';
         }
       } else {
-        throw new Error('No email found in user credentials');
+        throw new Error('Access denied');
       }
-    } catch (error: any) {
-      console.error('Google Sign-In Error:', error);
-      setError(error.message || 'Failed to sign in with Google');
-      Alert.alert('Sign-In Error', error.message || 'Failed to sign in with Google');
+    } catch (error) {
+      console.error('Login error:', error);
+      setError(error instanceof Error ? error.message : 'Login failed');
     } finally {
       setLoading(false);
       authInProgressRef.current = false;
@@ -163,88 +151,6 @@ const LoginScreen = (): JSX.Element => {
       ]
     );
   };
-
-  // Check for existing authenticated user
-  useEffect(() => {
-    let mounted = true;
-    console.log('Setting up auth state listener');
-
-    const unsubscribe = onAuthStateChanged(auth, async (user) => {
-      if (!mounted || authInProgressRef.current) {
-        return;
-      }
-      
-      if (user && user.email) {
-        console.log(`Auth state changed - user detected: ${user.email}`);
-        
-        try {
-          // Check if we have stored role for this user
-          const role = await getUserRole();
-          
-          // If we have a role stored, use it for routing
-          if (role) {
-            console.log(`Stored role found: ${role}`);
-            
-            if (role === 'admin') {
-              console.log('Redirecting to admin dashboard from auth state');
-              router.replace('/(admin)/manager');
-            } else {
-              console.log('Redirecting to user dashboard from auth state');
-              router.replace('/(tabs)/home');
-            }
-          } else {
-            // No stored role, verify against API
-            console.log('No stored role, verifying with API');
-            try {
-              const verification = await verifyUser(user.email);
-              
-              if (verification.allowed) {
-                // Create a proper User object
-                const userData: User = {
-                  id: user.uid,
-                  email: user.email,
-                  name: user.displayName || 'User',
-                  profilePic: user.photoURL || '',
-                  role: verification.role as 'user' | 'admin',
-                  password: '', // Required by User interface but not used
-                  weeklyLimit: 0 // Required by User interface but not used
-                };
-                
-                // Store user data and role
-                await storeUserData(userData, verification.role as 'user' | 'admin');
-                
-                // Route based on role from verification
-                if (verification.role === 'admin') {
-                  router.replace('/(admin)/manager');
-                } else {
-                  router.replace('/(tabs)/home');
-                }
-              } else {
-                console.log('User not allowed, logging out');
-                await logOut();
-              }
-            } catch (error) {
-              console.error('Verification error:', error);
-              // Don't automatically log out on verification error
-              // Instead, show an error message
-              setError('Failed to verify user access. Please try again.');
-            }
-          }
-        } catch (error) {
-          console.error('Auth state handling error:', error);
-          // Don't automatically log out on error
-          // Instead, show an error message
-          setError('An error occurred while checking your access. Please try again.');
-        }
-      }
-    });
-
-    return () => {
-      console.log('Cleaning up auth state listener');
-      mounted = false;
-      unsubscribe();
-    };
-  }, []);
 
   return (
     <Screen style={styles.screen}>
@@ -272,12 +178,30 @@ const LoginScreen = (): JSX.Element => {
             ) : null}
 
             <View style={styles.buttonContainer}>
+              <TextInput
+                style={styles.input}
+                placeholder="Email"
+                value={email}
+                onChangeText={setEmail}
+                autoCapitalize="none"
+                keyboardType="email-address"
+                autoComplete="email"
+              />
+              <TextInput
+                style={styles.input}
+                placeholder="Password"
+                value={password}
+                onChangeText={setPassword}
+                secureTextEntry
+                autoComplete="password"
+              />
               <Button
-                title={loading ? "Signing in..." : "Log in with Google"}
+                title={loading ? "Signing in..." : "Log in"}
                 color={Colors.light.buttonPrimary}
                 width="100%"
                 style={styles.button}
-                onPress={handleGoogleLogin}
+                onPress={handleLogin}
+                disabled={loading}
               />
 
               <Button
@@ -312,14 +236,20 @@ const styles = StyleSheet.create({
     borderRadius: 25,
     padding: 30,
     alignItems: 'center',
-    shadowColor: '#000',
-    shadowOffset: {
-      width: 0,
-      height: 2,
-    },
-    shadowOpacity: 0.25,
-    shadowRadius: 3.84,
-    elevation: 5,
+    ...Platform.select({
+      web: {
+        boxShadow: '0 2px 4px rgba(0,0,0,0.1)'
+      },
+      ios: {
+        shadowColor: '#000',
+        shadowOffset: { width: 0, height: 2 },
+        shadowOpacity: 0.25,
+        shadowRadius: 3.84,
+      },
+      android: {
+        elevation: 5
+      }
+    })
   },
   logoContainer: {
     width: 200,
@@ -355,6 +285,16 @@ const styles = StyleSheet.create({
   button: {
     borderRadius: 25,
     paddingVertical: 15,
+  },
+  input: {
+    width: '100%',
+    height: 50,
+    borderWidth: 1,
+    borderColor: '#ddd',
+    borderRadius: 25,
+    paddingHorizontal: 20,
+    marginBottom: 15,
+    backgroundColor: '#fff',
   },
   errorText: {
     color: 'red',

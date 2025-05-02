@@ -18,10 +18,7 @@ import { useUserInfo } from '../../hooks/useUserInfo';
 import { API_URL } from '../../config/env';
 import Screen from '../../components/Screen';
 import { useHeaderUser } from '../../context/HeaderUserContext';
-import { logOut, auth } from '../../config/firebase';
 import * as ImagePicker from 'expo-image-picker';
-import { getStorage, ref, uploadBytes, getDownloadURL } from 'firebase/storage';
-import { signOut } from 'firebase/auth';
 
 type ModalKey = 'limit' | 'name' | 'profilePic' | 'support';
 
@@ -77,8 +74,11 @@ const UserProfile = () => {
   const handleLogout = async () => {
     try {
       console.log("Starting logout process...");
-      await signOut(auth);
-      console.log("Firebase sign out successful");
+      // Clear any stored user data
+      localStorage.removeItem('user_data');
+      localStorage.removeItem('user_role');
+      // Force refresh user context
+      await refreshUser();
       router.replace('/(auth)');
     } catch (error) {
       console.error('Error during logout:', error);

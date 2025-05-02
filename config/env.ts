@@ -1,14 +1,14 @@
 import { Platform } from 'react-native';
 import Constants from 'expo-constants';
 
-// 👇 Update this when you switch Wi‑Fi networks
-const LOCAL_IP = '172.29.192.1';
+// Use your computer's local IP address for development
+const LOCAL_IP = '10.41.25.179'; // This matches the IP detected by set-api-url script
 
 const isDev = __DEV__;
 const isWeb = Platform.OS === 'web';
 
 // the URL of your Fly deployment:
-const PROD_URL = 'https://your-production-url.com'; //wil handle later
+const PROD_URL = 'https://your-production-url.com'; //will handle later
 
 export const API_URL = isDev
   ? isWeb

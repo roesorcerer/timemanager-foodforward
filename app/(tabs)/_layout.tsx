@@ -1,38 +1,17 @@
 import { Stack } from 'expo-router';
 import { StyleSheet } from 'react-native';
+import { Colors } from '../../constants/Theme';
 
-export default function TabLayout() {
+export default function AppLayout() {
   return (
-    <Stack
-      screenOptions={{
+    <Stack 
+      screenOptions={{ 
         headerShown: false,
-      }}
-    >
-      <Stack.Screen
-        name="index"
-        options={{
-          title: 'Home',
-        }}
-      />
-      <Stack.Screen
-        name="search"
-        options={{
-          title: 'Search',
-        }}
-      />
-      <Stack.Screen
-        name="profile"
-        options={{
-          title: 'Profile',
-        }}
-      />
-    </Stack>
+        contentStyle: {
+          flex: 1,
+          backgroundColor: Colors.light.background
+        }
+      }} 
+    />
   );
-}
-
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#fff',
-  },
-});
+} 

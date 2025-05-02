@@ -8,20 +8,30 @@ interface ButtonProps {
   width?: DimensionValue;
   style?: ViewStyle;
   textStyle?: TextStyle;
+  disabled?: boolean;
 }
 
-const Button = ({ onPress, title, color = '#007AFF', width, style, textStyle }: ButtonProps) => {
+const Button = ({ onPress, title, color = '#007AFF', width, style, textStyle, disabled = false }: ButtonProps) => {
+  const handlePress = () => {
+    console.log('Button pressed:', title);
+    if (!disabled) {
+      onPress();
+    }
+  };
+
   return (
     <TouchableOpacity
-      onPress={onPress}
+      onPress={handlePress}
+      disabled={disabled}
       style={[
         styles.button,
         { backgroundColor: color },
         width ? { width } : undefined,
-        style
+        style,
+        disabled && styles.disabled
       ]}
     >
-      <Text style={[styles.text, textStyle]}>{title}</Text>
+      <Text style={[styles.text, textStyle, disabled && styles.disabledText]}>{title}</Text>
     </TouchableOpacity>
   );
 };
@@ -46,6 +56,14 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
     fontSize: 16,
     fontWeight: '600',
+  },
+  disabled: {
+    backgroundColor: '#CCCCCC',
+    elevation: 0,
+    shadowOpacity: 0,
+  },
+  disabledText: {
+    color: '#666666',
   },
 });
 

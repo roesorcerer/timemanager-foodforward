@@ -6,7 +6,7 @@ export default function Index() {
   
   // If user is authenticated, redirect to home
   if (user) {
-    return <Redirect href="/(tabs)/home" />;
+    return <Redirect href="/home" />;
   }
   
   // Otherwise, redirect to auth

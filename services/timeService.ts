@@ -8,6 +8,11 @@ export class TimeService {
    * Fetches all time entries for a specific user
    */
   async fetchUserEntries(userId: string): Promise<TimeEntry[]> {
+    if (!userId) {
+      console.warn('No user ID provided to fetchUserEntries');
+      throw new Error('No user ID available');
+    }
+
     try {
       console.log(`[TimeService] Fetching entries for user ${userId}`);
       console.log(`[TimeService] API URL: ${API_URL}/api/time/entries/user/${userId}`);
@@ -50,18 +55,71 @@ export class TimeService {
    */
   async fetchShifts(): Promise<{ pending: TimeEntry[]; approved: TimeEntry[] }> {
     try {
+      console.log('[TimeService] Fetching shifts...');
       const [pendingResponse, approvedResponse] = await Promise.all([
         api.get('/api/time/pending-shifts'),
         api.get('/api/time/recent-processed')
       ]);
 
+      console.log('[TimeService] Pending response:', pendingResponse.data);
+      console.log('[TimeService] Approved response:', approvedResponse.data);
+
+      // Ensure we always return arrays, even if the response is empty
+      const pending = Array.isArray(pendingResponse.data.entries) ? pendingResponse.data.entries : [];
+      const approved = Array.isArray(approvedResponse.data.entries) ? approvedResponse.data.entries : [];
+
+      // Map the entries to ensure they have all required fields
+      const mappedPending = pending.map((entry: any) => ({
+        id: entry.id || 0,
+        userId: entry.userId || '',
+        userName: entry.userName || '',
+        clockIn: entry.clockIn || '',
+        clockOut: entry.clockOut || null,
+        isClockedIn: entry.clockOut ? 0 : 1,
+        taskId: entry.taskId || '',
+        taskName: entry.taskName || '',
+        description: entry.description || '',
+        approvalStatus: entry.approvalStatus || 'pending',
+        duration: entry.duration || (entry.clockIn && entry.clockOut ? 
+          Math.floor((new Date(entry.clockOut).getTime() - new Date(entry.clockIn).getTime()) / 1000) : 0),
+        hours_worked: entry.hours_worked || 0,
+        createdAt: entry.createdAt || new Date().toISOString(),
+        updatedAt: entry.updatedAt || new Date().toISOString()
+      }));
+
+      const mappedApproved = approved.map((entry: any) => ({
+        id: entry.id || 0,
+        userId: entry.userId || '',
+        userName: entry.userName || '',
+        clockIn: entry.clockIn || '',
+        clockOut: entry.clockOut || null,
+        isClockedIn: entry.clockOut ? 0 : 1,
+        taskId: entry.taskId || '',
+        taskName: entry.taskName || '',
+        description: entry.description || '',
+        approvalStatus: entry.approvalStatus || 'approved',
+        duration: entry.duration || (entry.clockIn && entry.clockOut ? 
+          Math.floor((new Date(entry.clockOut).getTime() - new Date(entry.clockIn).getTime()) / 1000) : 0),
+        hours_worked: entry.hours_worked || 0,
+        createdAt: entry.createdAt || new Date().toISOString(),
+        updatedAt: entry.updatedAt || new Date().toISOString()
+      }));
+
       return {
-        pending: pendingResponse.data.entries || [],
-        approved: approvedResponse.data.entries || []
+        pending: mappedPending,
+        approved: mappedApproved
       };
     } catch (error) {
-      console.error('Error fetching shifts:', error);
-      throw new Error('Failed to fetch shifts');
+      console.error('[TimeService] Error fetching shifts:', error);
+      if (error instanceof AxiosError && error.response) {
+        console.error('[TimeService] Response status:', error.response.status);
+        console.error('[TimeService] Response data:', error.response.data);
+      }
+      // Return empty arrays on error
+      return {
+        pending: [],
+        approved: []
+      };
     }
   }
 

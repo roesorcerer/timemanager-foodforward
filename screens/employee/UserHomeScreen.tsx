@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { View, Text, Pressable, StyleSheet, ScrollView, Alert } from 'react-native';
+import { View, Text, Pressable, StyleSheet, ScrollView, Alert, TouchableOpacity } from 'react-native';
 import { FontAwesome5 } from '@expo/vector-icons';
 import Button from '../../components/Button';
 import ManualEntryModal from '@/screens/employee/ManualEntryModal';
@@ -8,96 +8,108 @@ import { useClockShift } from '../../hooks/useClockShift';
 import { auth } from '../../config/firebase';
 import ClockOutModal from './ClockOutModal';
 import { router } from 'expo-router';
-import { 
-  useTaskList, 
-  useCreateTask, 
-  useUpdateTask, 
-  useDeleteTask 
-} from '../../hooks/useTasks';
+import { useTimeManagement } from '../../hooks/useTimeManagement';
+import { useHeaderUser } from '../../context/HeaderUserContext';
+import { API_URL } from '../../config/env';
 import { Task } from '../../models/Task';
-import { API_URL } from '@/config/env';
-import { useHeaderUser } from '../../context/HeaderUserContext';// should probable be just user context... 
-import { TimeEntry } from '../../models/TimeEntry';
 
 const UserHomeScreen = () => {
-  const currentUser = auth.currentUser;
-  const userId = currentUser?.uid || '';
-  const userName = currentUser?.displayName || 'User';
   const { user } = useHeaderUser();
+  const userId = user?.id || '';
   const maxWeeklyHours = user?.max_hours ?? 10;
- // 1. Fetch & refresh tasks
- const {
-  tasks,
-  loading: tasksLoading,
-  error: tasksError,
-  refreshTasks
-} = useTaskList();
 
-// 2. Create  might need to remove 
-const {
-  createTask,
-  loading: creatingTask,
-  error: createError
-} = useCreateTask();
-
-// 3. Update  might need to remove 
-const {
-  updateTask,
-  loading: updatingTask,
-  error: updateError
-} = useUpdateTask();
-
-// 4. Delete
-const {
-  deleteTask,
-  loading: deletingTask,
-  error: deleteError
-} = useDeleteTask();
   const {
-    isClockedIn,
+    userEntries,
     currentShift,
+    isClockedIn,
+    setIsClockedIn,
+    loading: timeManagementLoading,
+    error,
+    pendingShifts,
+    approvedShifts,
+    fetchUserData,
+    refresh
+  } = useTimeManagement(userId);
+
+  const {
     timer,
     weeklyHours,
-    loading,
     clockIn,
     clockOut,
     clockOutWithDetails,
-  } = useClockShift(userId, maxWeeklyHours);
+    loading: clockShiftLoading
+  } = useClockShift(userId, maxWeeklyHours, undefined, isClockedIn, setIsClockedIn);
+
+  const loading = timeManagementLoading || clockShiftLoading;
+
   const [description, setDescription] = useState('');
   const [selectedTask, setSelectedTask] = useState('');
   const [isModalVisible, setIsModalVisible] = useState(false);
   const [isClockOutModalVisible, setIsClockOutModalVisible] = useState(false);
-  const [isAddModalVisible, setAddModalVisible]      = useState(false);
-  const [isEditModalVisible, setEditModalVisible]    = useState(false);
-  const [taskToEdit, setTaskToEdit]                  = useState<Task | null>(null);
-  const [newTaskName, setNewTaskName]                = useState('');
-  const [newTaskDesc, setNewTaskDesc]                = useState('');
-  const [taskOptions, setTaskOptions] = useState<string[]>([]);
-  const [approvedHours, setApprovedHours] = useState(0);
-  const [pendingHours, setPendingHours] = useState(0);
+  const [taskOptions, setTaskOptions] = useState<Task[]>([]);
+  const [loadingTasks, setLoadingTasks] = useState(false);
 
-  const formatTime = (seconds: number) => {
-    const h = Math.floor(seconds / 3600);
-    const m = Math.floor((seconds % 3600) / 60);
-    const s = seconds % 60;
-    return `${h.toString().padStart(2, '0')}:${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
+  useEffect(() => {
+    if (userId) {
+      fetchUserData();
+      fetchTasks();
+    }
+  }, [userId, fetchUserData]);
+
+  const fetchTasks = async () => {
+    try {
+      setLoadingTasks(true);
+      const response = await fetch(`${API_URL}/api/tasks`);
+      if (!response.ok) {
+        throw new Error('Failed to fetch tasks');
+      }
+      const data = await response.json();
+      setTaskOptions(data.tasks || []);
+    } catch (error) {
+      console.error('Error fetching tasks:', error);
+      Alert.alert('Error', 'Failed to load tasks. Please try again.');
+    } finally {
+      setLoadingTasks(false);
+    }
   };
 
   const handleSaveEntry = () => {
     setIsModalVisible(false);
   };
 
-
-  const handleClockButtonPress = () => {
+  const handleClockButtonPress = async () => {
     if (isClockedIn) {
       setIsClockOutModalVisible(true);
     } else {
-      clockIn();
+      try {
+        await clockIn();
+        // Refresh data after clock in
+        await fetchUserData();
+      } catch (error) {
+        console.error('Error handling clock in:', error);
+        Alert.alert('Error', 'Failed to clock in. Please try again.');
+      }
     }
   };
-  const handleConfirmClockOut = () => {
-    clockOutWithDetails(selectedTask, description); // from useClockShift
-    setIsClockOutModalVisible(false);
+
+  const handleConfirmClockOut = async () => {
+    if (!selectedTask) {
+      Alert.alert('Error', 'Please select a task');
+      return;
+    }
+    
+    try {
+      console.log('Clocking out with task:', selectedTask, 'and description:', description);
+      await clockOutWithDetails(selectedTask, description);
+      setIsClockOutModalVisible(false);
+      setSelectedTask('');
+      setDescription('');
+      // Refresh the data after successful clock out
+      await fetchUserData();
+    } catch (error) {
+      console.error('Error clocking out:', error);
+      Alert.alert('Error', 'Failed to clock out. Please try again.');
+    }
   };
 
   const getWeekRangeString = () => {
@@ -112,67 +124,44 @@ const {
   const clockInTime = currentShift?.clockIn ? new Date(currentShift.clockIn).toLocaleString('en-US', {
     month: '2-digit', day: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: true
   }) : '';
+
   const weekRange = getWeekRangeString();
   const progressPercentage = Math.min((weeklyHours / maxWeeklyHours) * 100, 100);
 
-  useEffect(() => {
-    const fetchTasks = async () => {
-      try {
-        const res = await fetch(`${API_URL}/api/tasks`);
-        const data = await res.json();
-        const taskNames = data.tasks.map((t: any) => t.name); 
-        setTaskOptions(taskNames);
-      } catch (err) {
-        console.error('Failed to load tasks:', err);
-      }
-    };
-  
-    fetchTasks();
-  }, []);
+  // Calculate approved and pending hours from the time management data
+  const approvedHours = approvedShifts.reduce((total, shift) => total + (shift.duration || 0) / 3600, 0);
+  const pendingHours = pendingShifts.reduce((total, shift) => total + (shift.duration || 0) / 3600, 0);
 
-  useEffect(() => {
-    const fetchTimeEntries = async () => {
-      try {
-        const response = await fetch(`${API_URL}/api/time/entries/user/${userId}`);
-        const data = await response.json();
-        
-        // Get current week's start and end dates
-        const now = new Date();
-        const startOfWeek = new Date(now);
-        startOfWeek.setDate(now.getDate() - now.getDay() + 1); // Start of week (Monday)
-        startOfWeek.setHours(0, 0, 0, 0);
-        
-        const endOfWeek = new Date(startOfWeek);
-        endOfWeek.setDate(startOfWeek.getDate() + 6);
-        endOfWeek.setHours(23, 59, 59, 999);
-        
-        // Filter entries for current week
-        const weekEntries = data.entries.filter((entry: TimeEntry) => {
-          const entryDate = new Date(entry.clockIn);
-          return entryDate >= startOfWeek && entryDate <= endOfWeek;
-        });
-        
-        // Calculate approved and pending hours
-        const approved = weekEntries
-          .filter((entry: TimeEntry) => entry.approvalStatus === 'approved' && entry.duration)
-          .reduce((total: number, entry: TimeEntry) => total + (entry.duration || 0) / 3600, 0);
-        
-        const pending = weekEntries
-          .filter((entry: TimeEntry) => (entry.approvalStatus === 'pending' || entry.approvalStatus === null) && entry.duration)
-          .reduce((total: number, entry: TimeEntry) => total + (entry.duration || 0) / 3600, 0);
-        
-        setApprovedHours(approved);
-        setPendingHours(pending);
-      } catch (error) {
-        console.error('Error fetching time entries:', error);
-      }
-    };
+  const approvedPercentage = (approvedHours / maxWeeklyHours) * 100;
+  const pendingPercentage = (pendingHours / maxWeeklyHours) * 100;
 
-    fetchTimeEntries();
-  }, [userId]);
+  const formatTime = (seconds: number) => {
+    const h = Math.floor(seconds / 3600);
+    const m = Math.floor((seconds % 3600) / 60);
+    const s = seconds % 60;
+    return `${h.toString().padStart(2, '0')}:${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
+  };
 
-  const approvedPercentage = (approvedHours / (user?.max_hours ?? 10)) * 100;
-  const pendingPercentage = (pendingHours / (user?.max_hours ?? 10)) * 100;
+  if (loading) {
+    return (
+      <View style={styles.loadingContainer}>
+        <Text>Loading...</Text>
+      </View>
+    );
+  }
+
+  if (error) {
+    return (
+      <View style={styles.errorContainer}>
+        <Text style={styles.errorText}>Error: {error}</Text>
+        <Button
+          onPress={refresh}
+          title="Retry"
+          color={Colors.light.buttonPrimary}
+        />
+      </View>
+    );
+  }
 
   return (
     <View style={styles.container}>
@@ -197,7 +186,7 @@ const {
             <Text style={styles.progressText}>
               <Text style={{ color: '#16a34a' }}>{approvedHours.toFixed(1)}</Text>
               <Text style={{ color: '#3b82f6' }}> + {pendingHours.toFixed(1)}</Text>
-              /{user?.max_hours ?? 10} hours
+              /{maxWeeklyHours} hours
             </Text>
           </View>
         </View>
@@ -220,67 +209,63 @@ const {
               onPress={handleClockButtonPress}
             >
               <Text style={styles.clockButtonText}>
-                {loading ? 'Processing...' : (isClockedIn ? 'Clock Out' : 'Clock In')}
+                {isClockedIn ? 'Clock Out' : 'Clock In'}
               </Text>
             </Pressable>
           </View>
+        </View>
 
-          <View style={styles.actionButtonsRow}>
-            {/* Generate Report Button */}
-            <View style={styles.actionCard}>
-              <FontAwesome5 name="file-alt" size={18} color="#4b5563" style={styles.actionIcon} />
-              <Text style={styles.actionTitle} numberOfLines={1}>View Reports</Text>
-              <Text style={styles.actionDescription} numberOfLines={2}>Generate time reports</Text>
-              <Button
-                 onPress={() => router.push('/(tabs)/userReports')}
-                title='View'
-                color={Colors.light.buttonPrimary}
-                width="100%"
-              />
-            </View>
+        {/* Manual Entry and Reports Buttons */}
+        <View style={styles.actionButtonsContainer}>
+          <Pressable
+            style={styles.actionButton}
+            onPress={() => router.push('/userReports')}
+          >
+            <FontAwesome5 name="chart-bar" size={24} color="#4b5563" />
+            <Text style={styles.actionButtonTitle}>Reports</Text>
+            <Text style={styles.actionButtonSubtext}>View time reports</Text>
+          </Pressable>
 
-            {/* Manual Entry Button */}
-            <View style={styles.actionCard}>
-              <FontAwesome5 name="calendar-alt" size={18} color="#4b5563" style={styles.actionIcon} />
-              <Text style={styles.actionTitle} numberOfLines={1}>Manual Entry</Text>
-              <Text style={styles.actionDescription} numberOfLines={2}>Add time manually</Text>
-              <Button
-                onPress={() => setIsModalVisible(true)}
-                title='Enter Time'
-                color={Colors.light.buttonSecondary}
-                width="100%"
-              />
-            </View>
-          </View>
+          <Pressable
+            style={styles.actionButton}
+            onPress={() => setIsModalVisible(true)}
+          >
+            <FontAwesome5 name="calendar-plus" size={24} color="#4b5563" />
+            <Text style={styles.actionButtonTitle}>Manual Entry</Text>
+            <Text style={styles.actionButtonSubtext}>Add time manually</Text>
+          </Pressable>
         </View>
       </ScrollView>
 
-      {/* Manual Entry Modal */}
+      {/* Modals */}
       <ManualEntryModal
         visible={isModalVisible}
         onClose={() => setIsModalVisible(false)}
         onSave={handleSaveEntry}
-        userId={userId} shiftId={''}
         onConfirm={handleSaveEntry}
+        userId={userId}
+        shiftId=""
         taskId={selectedTask}
-        setTaskId={setSelectedTask} 
+        setTaskId={setSelectedTask}
         description={description}
         setDescription={setDescription}
-        availableTasks={taskOptions}
+        availableTasks={taskOptions.map(task => task.name)}
+      />
 
-        
-        />
-      
       <ClockOutModal
         visible={isClockOutModalVisible}
-        onClose={() => setIsClockOutModalVisible(false)}
+        onClose={() => {
+          setIsClockOutModalVisible(false);
+          setSelectedTask('');
+          setDescription('');
+        }}
         onConfirm={handleConfirmClockOut}
         taskId={selectedTask}
         setTaskId={setSelectedTask}
         description={description}
         setDescription={setDescription}
-        availableTasks={taskOptions} 
-        
+        availableTasks={taskOptions}
+        loading={loadingTasks}
       />
     </View>
   );
@@ -291,6 +276,21 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: '#eef3f9',
     padding: 24,
+  },
+  loadingContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  errorContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 20,
+  },
+  errorText: {
+    color: 'red',
+    marginBottom: 20,
   },
   header: {
     marginBottom: 24,
@@ -385,12 +385,12 @@ const styles = StyleSheet.create({
     fontSize: 20,
     fontWeight: 'bold',
   },
-  actionButtonsRow: {
+  actionButtonsContainer: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     marginBottom: 24,
   },
-  actionCard: {
+  actionButton: {
     flex: 1,
     backgroundColor: 'white',
     borderRadius: 12,
@@ -402,18 +402,26 @@ const styles = StyleSheet.create({
     shadowRadius: 3,
     elevation: 2,
   },
-  actionIcon: {
-    marginBottom: 6,
-  },
-  actionTitle: {
+  actionButtonTitle: {
     fontWeight: 'bold',
     color: '#1f2937',
     marginBottom: 4,
   },
-  actionDescription: {
+  actionButtonSubtext: {
     fontSize: 12,
     color: '#6b7280',
     marginBottom: 8,
+  },
+  button: {
+    backgroundColor: '#3b82f6',
+    padding: 12,
+    borderRadius: 12,
+    alignItems: 'center',
+  },
+  buttonText: {
+    color: 'white',
+    fontSize: 16,
+    fontWeight: 'bold',
   },
 });
 

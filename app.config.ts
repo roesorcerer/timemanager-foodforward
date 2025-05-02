@@ -35,7 +35,8 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     port: 8081
   },
   plugins: [
-    'expo-router'
+    'expo-router',
+    'expo-sqlite'
   ],
   scheme: 'myapp1',
   experiments: {

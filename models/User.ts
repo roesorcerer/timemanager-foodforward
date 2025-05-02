@@ -11,4 +11,5 @@ export interface User {
   password?: string;
   isActive?: boolean;
   lastLogin?: string;
+  profilePic?: string;
 } 

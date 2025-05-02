@@ -2,7 +2,7 @@ import { Platform } from 'react-native';
 import Constants from 'expo-constants';
 
 // Use your computer's local IP address for development
-const LOCAL_IP = '10.41.25.179'; // This matches the IP detected by set-api-url script
+const LOCAL_IP = '172.20.10.3'; // Updated by set-api-url.js // Updated to match the IP address being used
 
 const isDev = __DEV__;
 const isWeb = Platform.OS === 'web';

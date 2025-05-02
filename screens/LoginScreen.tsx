@@ -1,18 +1,13 @@
 import { View, Text, Image, ScrollView, Alert, StyleSheet, TouchableOpacity, Platform, TextInput } from 'react-native';
 import { useState, useRef } from 'react';
-import * as WebBrowser from 'expo-web-browser';
 import { router } from 'expo-router';
 import Screen from '../components/Screen';
 import Button from '../components/Button';
 import { Colors } from '../constants/Theme';
 import { API_URL } from '../config/env';
 import { User } from '../models/User';
-import Constants from 'expo-constants';
-
-WebBrowser.maybeCompleteAuthSession();
-
-// Check if we're running in Expo Go
-const isExpoGo = __DEV__ && Constants.executionEnvironment === 'storeClient';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { useHeaderUser } from '../context/HeaderUserContext';
 
 // Define interface for verification response
 interface VerificationResponse {
@@ -28,56 +23,68 @@ const LoginScreen = (): JSX.Element => {
   const [email, setEmail] = useState<string>('');
   const [password, setPassword] = useState<string>('');
   const authInProgressRef = useRef<boolean>(false);
+  const { refreshUser } = useHeaderUser();
   
-  // Function to verify user against the database
+  // Function to verify user against the SQLite database
   const verifyUser = async (email: string, password: string): Promise<VerificationResponse> => {
-    try {
-      console.log(`Verifying user with email: ${email}`);
-      console.log(`API URL: ${API_URL}`);
-      
-      // Normalize the email (trim and lowercase)
-      const normalizedEmail = email.trim().toLowerCase();
-      console.log(`Normalized email for verification: ${normalizedEmail}`);
-      
-      const response = await fetch(`${API_URL}/api/users/verify`, {
-        method: 'POST',
-        headers: {
-          'Accept': 'application/json',
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({ 
-          email: normalizedEmail,
-          password: password
-        })
-      }).catch(error => {
-        console.error('Network error:', error);
-        throw new Error('Unable to connect to the server. Please make sure the backend server is running and accessible.');
-      });
-      
-      console.log('Verification response status:', response.status);
-      
-      if (!response.ok) {
-        const errorData = await response.json();
-        console.error('Verification failed:', errorData);
-        throw new Error(errorData.message || 'User verification failed');
+    const maxRetries = 3;
+    let retryCount = 0;
+    
+    while (retryCount < maxRetries) {
+      try {
+        console.log(`Verifying user with email: ${email} (Attempt ${retryCount + 1}/${maxRetries})`);
+        console.log(`API URL: ${API_URL}`);
+        
+        // Normalize the email (trim and lowercase)
+        const normalizedEmail = email.trim().toLowerCase();
+        console.log(`Normalized email for verification: ${normalizedEmail}`);
+        
+        const response = await fetch(`${API_URL}/api/users/verify`, {
+          method: 'POST',
+          headers: {
+            'Accept': 'application/json',
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({ 
+            email: normalizedEmail,
+            password: password
+          })
+        });
+        
+        console.log('Verification response status:', response.status);
+        
+        if (!response.ok) {
+          const errorData = await response.json();
+          console.error('Verification failed:', errorData);
+          throw new Error(errorData.message || 'Invalid email or password');
+        }
+        
+        const data = await response.json() as VerificationResponse;
+        console.log('Verification successful with role:', data.role);
+        
+        if (!data.role) {
+          console.error('No role returned from verification');
+          throw new Error('No role assigned to user');
+        }
+        
+        return data;
+      } catch (error) {
+        console.error(`Error verifying user (Attempt ${retryCount + 1}/${maxRetries}):`, error);
+        
+        if (error instanceof Error && error.message.includes('Unable to connect')) {
+          if (retryCount < maxRetries - 1) {
+            retryCount++;
+            console.log(`Retrying in 1 second... (${retryCount}/${maxRetries})`);
+            await new Promise(resolve => setTimeout(resolve, 1000));
+            continue;
+          }
+          throw new Error('Server connection error. Please make sure the backend server is running and accessible.');
+        }
+        throw error;
       }
-      
-      const data = await response.json() as VerificationResponse;
-      console.log('Verification successful with role:', data.role);
-      
-      if (!data.role) {
-        console.error('No role returned from verification');
-        throw new Error('No role assigned to user');
-      }
-      
-      return data;
-    } catch (error) {
-      console.error('Error verifying user:', error);
-      if (error instanceof Error && error.message.includes('Unable to connect')) {
-        throw new Error('Server connection error: ' + error.message);
-      }
-      throw error;
     }
+    
+    throw new Error('Maximum retry attempts reached. Please try again later.');
   };
 
   // Handle login
@@ -115,27 +122,45 @@ const LoginScreen = (): JSX.Element => {
         
         console.log('Storing user data:', userData);
         
-        // Store user data and role in localStorage
-        localStorage.setItem('user_data', JSON.stringify(userData));
-        localStorage.setItem('user_role', verification.role);
-        
-        // Force a refresh of the user context and wait for it
-        await new Promise(resolve => setTimeout(resolve, 500));
-        
-        // Redirect based on role
-        if (verification.role === 'admin') {
-          console.log('Redirecting to admin dashboard');
-          window.location.href = '/manager';
-        } else {
-          console.log('Redirecting to user dashboard');
-          window.location.href = '/home';
+        // Store user data and role in AsyncStorage
+        try {
+          await Promise.all([
+            AsyncStorage.setItem('user_data', JSON.stringify(userData)),
+            AsyncStorage.setItem('user_role', verification.role)
+          ]);
+          
+          // Wait for AsyncStorage to complete and state to update
+          await new Promise(resolve => setTimeout(resolve, 500));
+          
+          // Force a refresh of the user context
+          await refreshUser();
+          
+          // Redirect based on role
+          if (verification.role === 'admin') {
+            console.log('Redirecting to admin dashboard');
+            router.replace('/(admin)/manager');
+          } else {
+            console.log('Redirecting to user dashboard');
+            router.replace('/home');
+          }
+        } catch (error) {
+          console.error('Error storing user data:', error);
+          throw new Error('Failed to store user data');
         }
       } else {
-        throw new Error('Access denied');
+        throw new Error('Invalid email or password');
       }
     } catch (error) {
       console.error('Login error:', error);
-      setError(error instanceof Error ? error.message : 'Login failed');
+      if (error instanceof Error) {
+        if (error.message.includes('Unable to connect')) {
+          setError('Server connection error. Please make sure the backend server is running and accessible.');
+        } else {
+          setError(error.message);
+        }
+      } else {
+        setError('Login failed');
+      }
     } finally {
       setLoading(false);
       authInProgressRef.current = false;
@@ -146,9 +171,7 @@ const LoginScreen = (): JSX.Element => {
     Alert.alert(
       'Request New Account',
       'Please contact your administrator to create an account.',
-      [
-        { text: 'OK', style: 'default' }
-      ]
+      [{ text: 'OK', style: 'default' }]
     );
   };
 

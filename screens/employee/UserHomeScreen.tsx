@@ -249,7 +249,6 @@ const UserHomeScreen = () => {
         setTaskId={setSelectedTask}
         description={description}
         setDescription={setDescription}
-        availableTasks={taskOptions.map(task => task.name)}
       />
 
       <ClockOutModal

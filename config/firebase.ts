@@ -1,5 +1,5 @@
 import { initializeApp } from 'firebase/app';
-import { initializeAuth, browserLocalPersistence, getAuth } from 'firebase/auth';
+import { initializeAuth, getAuth } from 'firebase/auth';
 import { getFirestore } from 'firebase/firestore';
 import { Platform } from 'react-native';
 import * as WebBrowser from 'expo-web-browser';
@@ -22,16 +22,8 @@ const firebaseConfig = {
 // Initialize Firebase
 const app = initializeApp(firebaseConfig);
 
-// Initialize Auth with persistence
-let auth;
-if (Platform.OS === 'web') {
-  console.log('Initializing web auth');
-  auth = getAuth(app);
-  auth.setPersistence(browserLocalPersistence);
-} else {
-  console.log('Initializing native auth');
-  auth = initializeAuth(app);
-}
+// Initialize Auth
+const auth = getAuth(app);
 
 const db = getFirestore(app);
 
@@ -55,18 +47,12 @@ console.log('Initializing Firebase with config:', {
 const USER_DATA_KEY = 'user_data';
 const USER_ROLE_KEY = 'user_role';
 
-// Safe AsyncStorage operations that check for platform
-const safeAsyncStorage = {
+// AsyncStorage operations
+const storage = {
   setItem: async (key: string, value: string): Promise<void> => {
     try {
-      if (Platform.OS !== 'web') {
-        await ReactNativeAsyncStorage.setItem(key, value);
-        console.log(`Stored data for key: ${key}`);
-      } else {
-        // For web, use localStorage
-        localStorage.setItem(key, value);
-        console.log(`Stored data for key: ${key} in localStorage`);
-      }
+      await ReactNativeAsyncStorage.setItem(key, value);
+      console.log(`Stored data for key: ${key}`);
     } catch (error) {
       console.error(`Error storing ${key}:`, error);
     }
@@ -74,12 +60,7 @@ const safeAsyncStorage = {
   
   getItem: async (key: string): Promise<string | null> => {
     try {
-      if (Platform.OS !== 'web') {
-        return await ReactNativeAsyncStorage.getItem(key);
-      } else {
-        // For web, use localStorage
-        return localStorage.getItem(key);
-      }
+      return await ReactNativeAsyncStorage.getItem(key);
     } catch (error) {
       console.error(`Error retrieving ${key}:`, error);
       return null;
@@ -88,14 +69,8 @@ const safeAsyncStorage = {
   
   removeItem: async (key: string): Promise<void> => {
     try {
-      if (Platform.OS !== 'web') {
-        await ReactNativeAsyncStorage.removeItem(key);
-        console.log(`Removed data for key: ${key}`);
-      } else {
-        // For web, use localStorage
-        localStorage.removeItem(key);
-        console.log(`Removed data for key: ${key} from localStorage`);
-      }
+      await ReactNativeAsyncStorage.removeItem(key);
+      console.log(`Removed data for key: ${key}`);
     } catch (error) {
       console.error(`Error removing ${key}:`, error);
     }
@@ -103,37 +78,31 @@ const safeAsyncStorage = {
   
   multiRemove: async (keys: string[]): Promise<void> => {
     try {
-      if (Platform.OS !== 'web') {
-        await ReactNativeAsyncStorage.multiRemove(keys);
-        console.log(`Removed data for keys: ${keys.join(', ')}`);
-      } else {
-        // For web, use localStorage
-        keys.forEach(key => localStorage.removeItem(key));
-        console.log(`Removed data for keys: ${keys.join(', ')} from localStorage`);
-      }
+      await ReactNativeAsyncStorage.multiRemove(keys);
+      console.log(`Removed data for keys: ${keys.join(', ')}`);
     } catch (error) {
       console.error(`Error removing multiple keys:`, error);
     }
   }
 };
 
-// Store user data safely
+// Store user data
 export const storeUserData = async (userData: UserModel, role: string): Promise<void> => {
   try {
     console.log('Storing user data:', { userData, role });
-    await safeAsyncStorage.setItem(USER_DATA_KEY, JSON.stringify(userData));
-    await safeAsyncStorage.setItem(USER_ROLE_KEY, role);
+    await storage.setItem(USER_DATA_KEY, JSON.stringify(userData));
+    await storage.setItem(USER_ROLE_KEY, role);
     console.log(`User data stored with role: ${role}`);
   } catch (error) {
     console.error("Error storing user data:", error);
-    throw error; // Propagate the error to handle it in the calling function
+    throw error;
   }
 };
 
-// Get user data safely
+// Get user data
 export const getUserData = async (): Promise<UserModel | null> => {
   try {
-    const userData = await safeAsyncStorage.getItem(USER_DATA_KEY);
+    const userData = await storage.getItem(USER_DATA_KEY);
     console.log('Retrieved user data:', userData);
     return userData ? JSON.parse(userData) as UserModel : null;
   } catch (error) {
@@ -142,10 +111,10 @@ export const getUserData = async (): Promise<UserModel | null> => {
   }
 };
 
-// Get user role safely
+// Get user role
 export const getUserRole = async (): Promise<string | null> => {
   try {
-    const role = await safeAsyncStorage.getItem(USER_ROLE_KEY);
+    const role = await storage.getItem(USER_ROLE_KEY);
     console.log('Retrieved user role:', role);
     return role;
   } catch (error) {
@@ -154,10 +123,10 @@ export const getUserRole = async (): Promise<string | null> => {
   }
 };
 
-// Clear user data safely
+// Clear user data
 export const clearUserData = async (): Promise<void> => {
   try {
-    await safeAsyncStorage.multiRemove([USER_DATA_KEY, USER_ROLE_KEY]);
+    await storage.multiRemove([USER_DATA_KEY, USER_ROLE_KEY]);
     console.log("User data cleared from storage");
   } catch (error) {
     console.error("Error clearing user data:", error);
@@ -167,9 +136,7 @@ export const clearUserData = async (): Promise<void> => {
 // Handle logout
 export const handleLogout = async (): Promise<void> => {
   try {
-    // Clear user data from storage
     await clearUserData();
-    // Redirect to login screen
     router.replace('/');
   } catch (error) {
     console.error("Error during logout:", error);

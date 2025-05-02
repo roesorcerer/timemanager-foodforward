@@ -17,6 +17,7 @@ import { useRouter, usePathname } from 'expo-router';
 import { useHeaderUser } from '../context/HeaderUserContext';
 import { useUserInfo } from '../hooks/useUserInfo';
 import { Colors } from '../constants/Theme';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 
 export interface HeaderProps {
   isVisible: boolean;
@@ -32,7 +33,29 @@ const Header: React.FC<HeaderProps> = ({ isVisible, onClose, onOpen }) => {
   
   // Hide header on auth screens or when no user
   const isAuthScreen = pathname.startsWith('/(auth)');
-  if (isAuthScreen || !user || headerLoading || userInfoLoading) {
+  if (isAuthScreen) {
+    return null;
+  }
+
+  // Show loading indicator while checking user state
+  if (headerLoading || userInfoLoading) {
+    return (
+      <SafeAreaView style={{ backgroundColor: '#2563eb' }}>
+        <View style={{
+          flexDirection: 'row',
+          alignItems: 'center',
+          justifyContent: 'center',
+          paddingHorizontal: 16,
+          height: 64
+        }}>
+          <ActivityIndicator color="#ffffff" />
+        </View>
+      </SafeAreaView>
+    );
+  }
+
+  // If no user, hide header
+  if (!user) {
     return null;
   }
 
@@ -47,12 +70,11 @@ const Header: React.FC<HeaderProps> = ({ isVisible, onClose, onOpen }) => {
   const handleLogoutPress = async () => {
     try {
       // Clear any stored user data
-      localStorage.removeItem('user_data');
-      localStorage.removeItem('user_role');
+      await AsyncStorage.multiRemove(['user_data', 'user_role']);
       // Force refresh user context
       await refreshUser();
       // Navigate to login
-      router.replace('/(auth)');
+      router.replace('/');
       onClose();
     } catch (error) {
       console.error('Logout error:', error);
@@ -126,28 +148,31 @@ const Header: React.FC<HeaderProps> = ({ isVisible, onClose, onOpen }) => {
           }}
           onPress={onClose}
         >
-          <Pressable style={{
-            width: '80%',
-            backgroundColor: 'white',
-            padding: 16,
-            marginTop: 48,
-            marginLeft: 16,
-            borderRadius: 12,
-            ...Platform.select({
-              web: {
-                boxShadow: '0 2px 4px rgba(0,0,0,0.1)'
-              },
-              ios: {
-                shadowColor: '#000',
-                shadowOffset: { width: 0, height: 2 },
-                shadowOpacity: 0.1,
-                shadowRadius: 4,
-              },
-              android: {
-                elevation: 4
-              }
-            })
-          }}>
+          <Pressable 
+            style={{
+              width: '80%',
+              backgroundColor: 'white',
+              padding: 16,
+              marginTop: 48,
+              marginLeft: 16,
+              borderRadius: 12,
+              ...Platform.select({
+                web: {
+                  boxShadow: '0 2px 4px rgba(0,0,0,0.1)'
+                },
+                ios: {
+                  shadowColor: '#000',
+                  shadowOffset: { width: 0, height: 2 },
+                  shadowOpacity: 0.1,
+                  shadowRadius: 4,
+                },
+                android: {
+                  elevation: 4
+                }
+              })
+            }}
+            onPress={e => e.stopPropagation()}
+          >
             <Text style={{ fontSize: 20, fontWeight: 'bold', marginBottom: 12 }}>Menu</Text>
 
             {user?.role === 'admin' ? (

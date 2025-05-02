@@ -1,37 +1,58 @@
 const { networkInterfaces } = require('os');
 const fs = require('fs');
 const path = require('path');
+const { execSync } = require('child_process');
 
-// Get all network interfaces
-const nets = networkInterfaces();
-const results = {};
+function getWindowsIpAddress() {
+  try {
+    const output = execSync('ipconfig', { encoding: 'utf8' });
+    const lines = output.split('\n');
+    let currentAdapter = '';
+    let ipv4Address = '';
 
-// Find the first non-internal IPv4 address
-let ipAddress = null;
-for (const name of Object.keys(nets)) {
-  for (const net of nets[name]) {
-    // Skip over non-IPv4 and internal (i.e. 127.0.0.1) addresses
-    if (net.family === 'IPv4' && !net.internal) {
-      if (!results[name]) {
-        results[name] = [];
+    console.log('Scanning network interfaces...');
+
+    for (let line of lines) {
+      line = line.trim();
+      
+      // Track current adapter
+      if (line && !line.startsWith(' ') && !line.startsWith('Windows')) {
+        currentAdapter = line.replace(':', '');
+        console.log(`\nChecking adapter: ${currentAdapter}`);
       }
-      results[name].push(net.address);
-      // Use the first non-internal IPv4 address we find
-      if (!ipAddress) {
-        ipAddress = net.address;
+
+      // Look for IPv4 address
+      if (line.includes('IPv4 Address')) {
+        ipv4Address = line.split(':')[1].trim();
+        console.log(`Found IPv4 address: ${ipv4Address} on ${currentAdapter}`);
+        
+        // Skip localhost and virtual adapters
+        if (!ipv4Address.startsWith('127.') && !currentAdapter.toLowerCase().includes('virtual')) {
+          console.log(`Selected IP address: ${ipv4Address}`);
+          return ipv4Address;
+        }
       }
     }
+    return null;
+  } catch (error) {
+    console.error('Error running ipconfig:', error);
+    return null;
   }
 }
 
+// Get IP address using Windows-specific method
+const ipAddress = getWindowsIpAddress();
+
 if (!ipAddress) {
-  console.error('Could not find a valid IP address. Make sure you are connected to a network.');
+  console.error('\nError: Could not find a valid IP address. Make sure you are connected to a network.');
   process.exit(1);
 }
 
 // Update the .env file
 const envPath = path.join(__dirname, '..', '.env');
 const apiUrl = `http://${ipAddress}:3000`;
+
+console.log(`\nUpdating API URL to: ${apiUrl}`);
 
 let envContent = '';
 if (fs.existsSync(envPath)) {
@@ -54,12 +75,15 @@ let envTsContent = fs.readFileSync(envTsPath, 'utf8');
 // Update the LOCAL_IP constant
 envTsContent = envTsContent.replace(
   /const LOCAL_IP = ['"].*['"];/,
-  `const LOCAL_IP = '${ipAddress}';`
+  `const LOCAL_IP = '${ipAddress}'; // Updated by set-api-url.js`
 );
 
 fs.writeFileSync(envTsPath, envTsContent);
 
-console.log(`Updated API_URL to: ${apiUrl}`);
+console.log('\nSuccessfully updated configuration files:');
+console.log(`1. ${envPath}`);
+console.log(`2. ${envTsPath}`);
+
 console.log('\nTo use this in your mobile app:');
 console.log('1. Make sure your mobile device is on the same network as this computer');
 console.log('2. Restart your backend server');

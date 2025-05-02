@@ -7,6 +7,7 @@ import HeaderUserProvider from '@/context/HeaderUserContext';
 import Constants from 'expo-constants';
 import { Colors } from '../constants/Theme';
 import { User } from '../models/User';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 
 // Keep the splash screen visible while we fetch resources
 SplashScreen.preventAutoHideAsync();
@@ -18,28 +19,41 @@ export default function RootLayout() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [initialized, setInitialized] = useState(false);
   const [userData, setUserData] = useState<User | null>(null);
+  const [loading, setLoading] = useState(true);
   const router = useRouter();
   const segments = useSegments();
+
+  const loadUserData = async () => {
+    try {
+      const [storedData, storedRole] = await Promise.all([
+        AsyncStorage.getItem('user_data'),
+        AsyncStorage.getItem('user_role')
+      ]);
+      
+      if (storedData && storedRole) {
+        const data = JSON.parse(storedData);
+        setUserData(data);
+        console.log('Loaded user data:', data);
+        return true;
+      }
+      return false;
+    } catch (e) {
+      console.warn('Error loading user data:', e);
+      return false;
+    }
+  };
 
   useEffect(() => {
     // Initialize the app
     const init = async () => {
       try {
-        // Load user data from localStorage
-        const storedData = localStorage.getItem('user_data');
-        const storedRole = localStorage.getItem('user_role');
-        
-        if (storedData && storedRole) {
-          const data = JSON.parse(storedData);
-          setUserData(data);
-          console.log('Loaded user data:', data);
-        }
-        
+        await loadUserData();
         await new Promise(resolve => setTimeout(resolve, 500)); // Ensure minimum splash screen time
       } catch (e) {
         console.warn('Error initializing app:', e);
       } finally {
         setInitialized(true);
+        setLoading(false);
         await SplashScreen.hideAsync();
       }
     };
@@ -49,19 +63,20 @@ export default function RootLayout() {
 
   const checkAuth = async () => {
     try {
-      const storedRole = localStorage.getItem('user_role');
-      const storedData = localStorage.getItem('user_data');
-      console.log('User role:', storedRole);
-      console.log('User data:', storedData);
+      const hasUserData = await loadUserData();
       
-      if (!storedRole || !storedData) {
-        console.log('No role or data found, redirecting to login');
+      if (!hasUserData) {
+        console.log('No user data found, redirecting to login');
         router.replace('/');
         return;
       }
 
-      const userData = JSON.parse(storedData);
-      setUserData(userData);
+      const storedRole = await AsyncStorage.getItem('user_role');
+      if (!storedRole) {
+        console.log('No role found, redirecting to login');
+        router.replace('/');
+        return;
+      }
 
       if (storedRole === 'admin') {
         console.log('Routing admin to manager screen');
@@ -77,12 +92,12 @@ export default function RootLayout() {
   };
 
   useEffect(() => {
-    if (initialized) {
+    if (initialized && !loading) {
       checkAuth();
     }
-  }, [initialized]);
+  }, [initialized, loading]);
 
-  if (!initialized) {
+  if (!initialized || loading) {
     return null;
   }
 

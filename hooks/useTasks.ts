@@ -61,19 +61,24 @@ export const useTaskList = () => {
     setLoading(true);
     setError(null);
     try {
-      if (isExpoGo && db) {
-        // Fetch tasks from SQLite
-        const result = await db.getAllAsync('SELECT * FROM tasks;') as Task[];
-        setTasks(result);
-      } else {
-        const res = await fetch(`${API_URL}/api/tasks`);
-        if (!res.ok) throw new Error(res.statusText);
-        const data = await res.json();
-        setTasks(data.tasks || []);
+      console.log('[useTaskList] Fetching tasks from:', `${API_URL}/api/tasks`);
+      const res = await fetch(`${API_URL}/api/tasks`);
+      console.log('[useTaskList] Response status:', res.status);
+      if (!res.ok) {
+        const errorText = await res.text();
+        console.error('[useTaskList] Error response:', errorText);
+        throw new Error(`Failed to fetch tasks: ${res.status} ${errorText}`);
       }
+      const data = await res.json();
+      console.log('[useTaskList] Response data:', data);
+      if (!data || !Array.isArray(data.tasks)) {
+        console.error('[useTaskList] Invalid response format:', data);
+        throw new Error('Invalid response format from server');
+      }
+      setTasks(data.tasks);
     } catch (err: any) {
-      console.error('[useTaskList] Error fetching tasks:', err.message);
-      setError('Failed to load tasks.');
+      console.error('[useTaskList] Error fetching tasks:', err);
+      setError(err.message || 'Failed to load tasks.');
     } finally {
       setLoading(false);
     }

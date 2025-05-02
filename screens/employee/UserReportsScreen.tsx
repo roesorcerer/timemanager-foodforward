@@ -29,143 +29,97 @@ import { Task } from '../../models/Task';
 const UserReportsScreen = () => {
   const router = useRouter();
   const { user, loading: userLoading } = useHeaderUser();
-  const userId = user?.id;
-  
-  // Don't render content if no user
-  if (!userId || userLoading) {
-    return (
-      <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}>
-        <ActivityIndicator size="large" color="#0000ff" />
-        <Text>Loading...</Text>
-      </View>
-    );
-  }
-
+  const userId = user?.id || '';
   const { userInfo, loading: userInfoLoading } = useUserInfo(userId);
   const { userEntries, loading: entriesLoading, refresh } = useTimeManagement(userId);
   const { tasks, loading: tasksLoading, refreshTasks } = useTaskList();
   const maxWeeklyHours = userInfo?.max_hours ?? 10;
 
-  // Add debug logging for auth and data
-  useEffect(() => {
-    console.log('Auth and Data State:', {
-      userId,
-      userInfo,
-      userEntries: userEntries?.length,
-      loading: {
-        user: userInfoLoading,
-        entries: entriesLoading,
-        tasks: tasksLoading
-      }
-    });
-  }, [userId, userInfo, userEntries, userInfoLoading, entriesLoading, tasksLoading]);
-
   const [startDate, setStartDate] = useState(() => {
     const d = new Date();
-    d.setFullYear(2025); // Set to 2024 since entries are from 2024
-    d.setMonth(4); // April (0-based)
-    d.setDate(1); // Start of April
+    d.setFullYear(2025);
+    d.setMonth(4);
+    d.setDate(1);
     d.setHours(0, 0, 0, 0);
     return d;
   });
+  
   const [endDate, setEndDate] = useState(() => {
     const d = new Date();
-    const currentMonth = new Date().getMonth();
-    const currentYear = new Date().getFullYear();
-    d.setFullYear(currentYear); // Set to 2024 since entries are from 2024
-    d.setMonth(currentMonth); // April
-    d.setDate(30); // End of April
+    d.setFullYear(2025);
+    d.setMonth(4);
+    d.setDate(30);
     d.setHours(23, 59, 59, 999);
     return d;
   });
 
-  // which day is "selected" (for highlight)
   const [selectedDate, setSelectedDate] = useState<Date>(new Date());
   const [selectedWeekStart, setSelectedWeekStart] = useState<Date>(new Date());
   const [selectedWeekEnd, setSelectedWeekEnd] = useState<Date>(new Date());
-
-  // colors for piechart
-  const TASK_COLORS: string[] = [
-    '#f97316', '#dc2626', '#6b7280', '#3b82f6', '#10b981', '#eab308', '#a855f7', '#ef4444'
-  ];
-
   const [entries, setEntries] = useState<TimeEntry[]>([]);
   const [isEditModalVisible, setIsEditModalVisible] = useState(false);
   const [entryToEdit, setEntryToEdit] = useState<TimeEntry | null>(null);
   const [showStartCalendar, setShowStartCalendar] = useState(false);
   const [showEndCalendar, setShowEndCalendar] = useState(false);
 
-  const formatDate = (date: Date) => format(date, 'PPP'); // e.g., Apr 30, 2025
-  const toISOStringDate = (date: Date) => date.toISOString().split('T')[0];
-
-  // Filter entries based on date range
-  const filteredEntries = useMemo(() => {
-    if (!userId) {
-      console.log('No user ID available for filtering');
-      return [];
-    }
-
-    console.log('Filtering entries:', {
+  useEffect(() => {
+    console.log('Auth and Data State:', {
+      userId,
+      userInfo,
       userEntries: userEntries?.length,
-      startDate: startDate.toISOString(),
-      endDate: endDate.toISOString(),
-      sampleEntry: userEntries?.[0],
-      userId: userId
+      loading: {
+        user: userLoading,
+        userInfo: userInfoLoading,
+        entries: entriesLoading,
+        tasks: tasksLoading
+      }
     });
-    
-    if (!userEntries) {
-      console.log('No user entries available');
-      return [];
+  }, [userId, userInfo, userEntries, userLoading, userInfoLoading, entriesLoading, tasksLoading]);
+
+  useEffect(() => {
+    setSelectedWeekStart(startOfWeek(selectedDate, { weekStartsOn: 0 }));
+    setSelectedWeekEnd(endOfWeek(selectedDate, { weekStartsOn: 0 }));
+  }, [selectedDate]);
+
+  useEffect(() => {
+    if (userId) {
+      refreshTasks();
     }
-    
-    const filtered = userEntries.filter(entry => {
-      if (!entry.clockIn) {
-        console.log('Entry missing clockIn:', entry);
-        return false;
+  }, [userId]);
+
+  useFocusEffect(
+    useCallback(() => {
+      if (userId) {
+        refresh();
       }
-      
-      const entryDate = new Date(entry.clockIn);
-      const isInRange = entryDate >= startDate && entryDate <= endDate;
-      
-      if (!isInRange) {
-        console.log('Entry outside range:', {
-          entryDate: entryDate.toISOString(),
-          clockIn: entry.clockIn,
-          id: entry.id,
-          startDate: startDate.toISOString(),
-          endDate: endDate.toISOString(),
-          userId: entry.userId
-        });
-      }
-      return isInRange;
-    }).sort((a, b) => new Date(b.clockIn).getTime() - new Date(a.clockIn).getTime());
-    
-    console.log('Filtered entries:', {
-      count: filtered.length,
-      sample: filtered[0],
-      allEntries: filtered
-    });
-    return filtered;
+    }, [userId, refresh])
+  );
+
+  const filteredEntries = useMemo(() => {
+    if (!userId || !userEntries) return [];
+
+    return userEntries
+      .filter(entry => {
+        if (!entry.clockIn) return false;
+        const entryDate = new Date(entry.clockIn);
+        return entryDate >= startDate && entryDate <= endDate;
+      })
+      .sort((a, b) => new Date(b.clockIn).getTime() - new Date(a.clockIn).getTime());
   }, [userEntries, startDate, endDate, userId]);
 
-  // Calculate total hours for the filtered entries
   const totalHours = useMemo(() => {
     return filteredEntries.reduce((total, entry) => {
-      if (entry.duration) {
-        return total + (entry.duration / 3600); // Convert seconds to hours
-      }
-      return total;
+      return total + (entry.duration ? entry.duration / 3600 : 0);
     }, 0);
   }, [filteredEntries]);
 
-  // Calculate task breakdown for pie chart with task names
   const taskBreakdown = useMemo(() => {
     if (!filteredEntries.length || !tasks.length) return [];
     return Object.entries(
       filteredEntries.reduce((acc, e) => {
         const task = tasks.find(t => t.id === e.taskId);
         const taskName = task ? task.name : 'Unknown Task';
-        const hours = e.duration ? e.duration / 3600 : 0; // Convert seconds to hours
+        const hours = e.duration ? e.duration / 3600 : 0;
         acc[taskName] = (acc[taskName] || 0) + hours;
         return acc;
       }, {} as Record<string, number>)
@@ -176,136 +130,28 @@ const UserReportsScreen = () => {
     }));
   }, [filteredEntries, tasks]);
 
-  // Update week start/end when selected date changes
-  useEffect(() => {
-    setSelectedWeekStart(startOfWeek(selectedDate, { weekStartsOn: 0 }));
-    setSelectedWeekEnd(endOfWeek(selectedDate, { weekStartsOn: 0 }));
-  }, [selectedDate]);
-
-  // Fetch tasks only once when component mounts
-  useEffect(() => {
-    const fetchTasks = async () => {
-      try {
-        await refreshTasks();
-      } catch (error) {
-        console.error('Error fetching tasks:', error);
-      }
-    };
-
-    fetchTasks();
-  }, []); // Empty dependency array to run only once on mount
-
-  // Refresh entries when the screen comes into focus
-  useFocusEffect(
-    useCallback(() => {
-      refresh();
-    }, [refresh])
-  );
-
-  // WEEK HEADER text
-  const weekStart = startOfWeek(selectedDate, { weekStartsOn: 0 }); // Sunday
-  const weekEnd = endOfWeek(selectedDate, { weekStartsOn: 0 });
-  
-  const weekHeader = `Week of: ${format(weekStart, 'MMMM do')} to ${format(weekEnd, 'MMMM do')}`;
-  
-
-  function getStartOfThisWeek(date = new Date()) {
-    const start = new Date(date);
-    start.setDate(start.getDate() - start.getDay() + 1);
-    start.setHours(0, 0, 0, 0);
-    return start;
-  }
-  
-  function getEndOfThisWeek(date = new Date()) {
-    const end = new Date(date);
-    end.setDate(end.getDate() - end.getDay() + 7);
-    end.setHours(23, 59, 59, 999);
-    return end;
-  }
-  // build array of all days in window
-  const dayList = useMemo(() => {
-    const days = [];
-    const total = differenceInCalendarDays(endDate, startDate) + 1;
-    for (let i = 0; i < total; i++) {
-      days.push(addDays(startDate, i));
-    }
-    return days;
-  }, [startDate, endDate]);
-
-  if (userInfoLoading || entriesLoading || tasksLoading) {
-    return (
-      <View style={styles.container}>
-        <Text style={styles.loadingText}>Loading...</Text>
-      </View>
-    );
-  }
-
-  const handleCloseEditModal = () => {
+  const handleCloseEditModal = useCallback(() => {
     setIsEditModalVisible(false);
     refresh();
-  };
+  }, [refresh]);
 
-  const handleSaveEditModal = () => {
+  const handleSaveEditModal = useCallback(() => {
     setIsEditModalVisible(false);
     refresh();
-  };
+  }, [refresh]);
 
-  const handleEditModalVisible = (item: TimeEntry) => {
+  const handleEditModalVisible = useCallback((item: TimeEntry) => {
     setEntryToEdit(item);
     setIsEditModalVisible(true);
-  };
+  }, []);
 
-  const renderItem = ({ item }: { item: TimeEntry }) => {
-    const clockIn = item.clockIn ? new Date(item.clockIn) : null;
-    const clockOut = item.clockOut ? new Date(item.clockOut) : null;
-    const task = tasks.find(t => t.id === item.taskId);
-    const taskName = task ? task.name : 'No Task Selected';
+  const isLoading = userLoading || userInfoLoading || entriesLoading || tasksLoading || !userId;
 
+  if (isLoading) {
     return (
-      <View style={styles.card}>
-        <View style={styles.cardHeader}>
-          <Text style={styles.cardHeaderText}>
-            {clockOut ? format(clockOut, 'eeee, MMM d') : 'Ongoing Shift'}
-          </Text>
-          {item.approvalStatus !== 'approved' && (
-            <Pressable style={styles.editButton} onPress={() => handleEditModalVisible(item)}>
-              <Text style={styles.editButtonText}>Edit</Text>
-            </Pressable>
-          )}
-        </View>
-
-        <Text style={styles.cardText}>
-          In: {clockIn ? format(clockIn, 'hh:mm a') : 'N/A'} | Out: {clockOut ? format(clockOut, 'hh:mm a') : 'N/A'}
-        </Text>
-
-        {item.duration ? (
-          <Text style={styles.cardText}>Duration: {(item.duration / 3600).toFixed(2)} hrs</Text>
-        ) : null}
-
-        <Text style={styles.cardText}>Task: {taskName}</Text>
-
-        {item.description ? (
-          <Text style={styles.cardText}>Description: {item.description}</Text>
-        ) : null}
-
-        <Text style={styles.cardText}>
-          Status:{' '}
-          <Text style={
-            item.approvalStatus === 'approved' ? styles.approved :
-            item.approvalStatus === 'rejected' ? styles.rejected :
-            styles.pending
-          }>
-            {item.approvalStatus}
-          </Text>
-        </Text>
-      </View>
-    );
-  }
-
-  if (tasksLoading) {
-    return (
-      <View style={styles.loader}>
-        <Text>Loading tasks...</Text>
+      <View style={styles.loadingContainer}>
+        <ActivityIndicator size="large" color="#0000ff" />
+        <Text style={styles.loadingText}>Loading...</Text>
       </View>
     );
   }
@@ -314,7 +160,6 @@ const UserReportsScreen = () => {
     <View style={styles.container}>
       <Text style={styles.headerTitle}>FoodForward</Text>
       
-      {/* Date Range Selection */}
       <View style={styles.dateRangeContainer}>
         <View style={styles.dateInputContainer}>
           <Text style={styles.dateLabel}>Start Date</Text>
@@ -361,18 +206,15 @@ const UserReportsScreen = () => {
         </View>
       </View>
 
-      {/* Date Range Display */}
       <Text style={styles.dateRangeText}>
         {format(startDate, 'MMM d, yyyy')} - {format(endDate, 'MMM d, yyyy')}
       </Text>
 
-      {/* Total Hours */}
       <View style={styles.totalHoursContainer}>
         <Text style={styles.totalHoursLabel}>Total Hours: </Text>
         <Text style={styles.totalHoursValue}>{totalHours.toFixed(1)}/{maxWeeklyHours} Hours</Text>
       </View>
 
-      {/* Time Summary */}
       <View style={styles.summaryCard}>
         <Text style={styles.summaryTitle}>Time Summary</Text>
         <Text style={styles.summaryText}>Total Hours: {totalHours.toFixed(1)} Hours</Text>
@@ -396,7 +238,7 @@ const UserReportsScreen = () => {
               />
             </View>
             <View style={styles.taskBreakdown}>
-              {taskBreakdown.map((task, index) => (
+              {taskBreakdown.map((task) => (
                 <View key={task.key} style={styles.taskRow}>
                   <View style={[styles.taskColor, { backgroundColor: task.color }]} />
                   <Text style={styles.taskName}>{task.key}</Text>
@@ -408,41 +250,59 @@ const UserReportsScreen = () => {
         )}
       </View>
 
-      {/* Daily Entries */}
       <Text style={styles.sectionTitle}>Daily Entries</Text>
-      {(() => {
-        console.log('Rendering entries section:', {
-          filteredEntriesLength: filteredEntries.length,
-          hasEntries: filteredEntries.length > 0,
-          sampleEntry: filteredEntries[0],
-          startDate: startDate.toISOString(),
-          endDate: endDate.toISOString()
-        });
-        return null;
-      })()}
       {filteredEntries.length === 0 ? (
         <Text style={styles.noEntriesText}>No entries found in selected date range.</Text>
       ) : (
-        <View style={{ flex: 1 }}>
-          <FlatList
-            data={filteredEntries}
-            renderItem={({ item }) => {
-              console.log('Rendering entry:', {
-                id: item.id,
-                clockIn: item.clockIn,
-                clockOut: item.clockOut,
-                taskId: item.taskId,
-                approvalStatus: item.approvalStatus
-              });
-              return renderItem({ item });
-            }}
-            keyExtractor={(item) => item.id.toString()}
-            style={styles.entriesList}
-          />
-        </View>
+        <FlatList
+          data={filteredEntries}
+          renderItem={({ item }) => (
+            <View style={styles.card}>
+              <View style={styles.cardHeader}>
+                <Text style={styles.cardHeaderText}>
+                  {item.clockOut ? format(new Date(item.clockOut), 'eeee, MMM d') : 'Ongoing Shift'}
+                </Text>
+                {item.approvalStatus !== 'approved' && (
+                  <Pressable style={styles.editButton} onPress={() => handleEditModalVisible(item)}>
+                    <Text style={styles.editButtonText}>Edit</Text>
+                  </Pressable>
+                )}
+              </View>
+
+              <Text style={styles.cardText}>
+                In: {item.clockIn ? format(new Date(item.clockIn), 'hh:mm a') : 'N/A'} | 
+                Out: {item.clockOut ? format(new Date(item.clockOut), 'hh:mm a') : 'N/A'}
+              </Text>
+
+              {item.duration && (
+                <Text style={styles.cardText}>Duration: {(item.duration / 3600).toFixed(2)} hrs</Text>
+              )}
+
+              <Text style={styles.cardText}>
+                Task: {tasks.find(t => t.id === item.taskId)?.name || 'Unknown Task'}
+              </Text>
+
+              {item.description && (
+                <Text style={styles.cardText}>Description: {item.description}</Text>
+              )}
+
+              <Text style={styles.cardText}>
+                Status:{' '}
+                <Text style={
+                  item.approvalStatus === 'approved' ? styles.approved :
+                  item.approvalStatus === 'rejected' ? styles.rejected :
+                  styles.pending
+                }>
+                  {item.approvalStatus}
+                </Text>
+              </Text>
+            </View>
+          )}
+          keyExtractor={(item) => item.id.toString()}
+          style={styles.entriesList}
+        />
       )}
 
-      {/* Edit Modal */}
       {entryToEdit && (
         <EditEntryModal
           visible={isEditModalVisible}
@@ -568,10 +428,11 @@ const styles = StyleSheet.create({
     fontSize: 16,
     color: '#4b5563',
   },
-  loader: {
+  loadingContainer: {
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
+    backgroundColor: '#f3f4f6',
   },
   card: {
     backgroundColor: '#fff',

@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { TimeEntry } from '../models/TimeEntry';
 import { User } from '../models/User';
 import { API_URL } from '../config/env';
@@ -16,16 +16,7 @@ export const useAdminDashboard = (userId: string) => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  console.log('useAdminDashboard called with userId:', userId);
-
-  const fetchData = async () => {
-    // Reset state when userId changes
-    setUsers([]);
-    setUserTimeEntries([]);
-    setPendingShifts([]);
-    setApprovedShifts([]);
-    setError(null);
-
+  const fetchData = useCallback(async () => {
     if (!userId) {
       console.warn('No user ID provided to useAdminDashboard');
       setLoading(false);
@@ -51,9 +42,6 @@ export const useAdminDashboard = (userId: string) => {
         entriesResponse.json()
       ]);
 
-      console.log('Users data:', usersData);
-      console.log('Entries data:', entriesData);
-
       // Extract arrays from nested response objects
       const usersArray = Array.isArray(usersData.employees) ? usersData.employees : [];
       const entriesArray = Array.isArray(entriesData) ? entriesData : [];
@@ -69,31 +57,26 @@ export const useAdminDashboard = (userId: string) => {
       setPendingShifts(entriesWithUserNames.filter(shift => !shift.approved));
       setApprovedShifts(entriesWithUserNames.filter(shift => shift.approved));
 
-      console.log('Processed data:', {
-        users: usersArray.length,
-        entries: entriesWithUserNames.length,
-        pending: entriesWithUserNames.filter(shift => !shift.approved).length,
-        approved: entriesWithUserNames.filter(shift => shift.approved).length
-      });
     } catch (error) {
       console.error('Error fetching admin dashboard data:', error);
       setError(error instanceof Error ? error.message : 'Failed to fetch data');
     } finally {
       setLoading(false);
     }
-  };
+  }, [userId]);
 
+  // Only fetch data when userId changes
   useEffect(() => {
     if (userId) {
       console.log('Initializing dashboard data for admin');
       fetchData();
     }
-  }, [userId]);
+  }, [userId, fetchData]);
 
-  const refresh = async () => {
+  const refresh = useCallback(async () => {
     console.log('Refreshing dashboard data');
     await fetchData();
-  };
+  }, [fetchData]);
 
   const approveShift = async (shiftId: string) => {
     try {

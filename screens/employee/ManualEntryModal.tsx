@@ -31,7 +31,6 @@ interface ManualEntryModalProps {
   shiftId: string;
   description: string;
   setDescription: (desc: string) => void;
-  availableTasks: string[]; 
 }
 
 const ManualEntryModal: React.FC<ManualEntryModalProps> = ({
@@ -45,13 +44,10 @@ const ManualEntryModal: React.FC<ManualEntryModalProps> = ({
   setTaskId,
   description,
   setDescription,
-  availableTasks
 }) => {
   const [selectedDate, setSelectedDate] = useState(new Date());
   const [clockInTime, setClockInTime] = useState(new Date());
   const [clockOutTime, setClockOutTime] = useState(new Date());
-  const [selectedTaskId, setSelectedTaskId] = useState<string>('');
-
   const [error, setError] = useState<string>('');
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [showCalendar, setShowCalendar] = useState<boolean>(false);
@@ -80,7 +76,7 @@ const ManualEntryModal: React.FC<ManualEntryModalProps> = ({
     setClockOutTime(defaultOut);
     
     // Clear other fields
-    setSelectedTaskId('');
+    setTaskId('');
     setDescription('');
     setError('');
     setShowCalendar(false);
@@ -119,7 +115,7 @@ const ManualEntryModal: React.FC<ManualEntryModalProps> = ({
     
     // Validate required fields
     if (outDT <= inDT) return setError('Clock-out must be after clock-in.');
-    if (!selectedTaskId) return setError('Please select a task.');
+    if (!taskId) return setError('Please select a task.');
     if (!description) return setError('Please enter a description.');
     
     setIsLoading(true);
@@ -136,7 +132,7 @@ const ManualEntryModal: React.FC<ManualEntryModalProps> = ({
         isClockedIn: 0,
         duration: duration,
         hours_worked: hoursWorked,
-        taskId: selectedTaskId,
+        taskId: taskId,
         description: description,
         approvalStatus: 'pending' as const,
         createdAt: new Date().toISOString(),
@@ -191,21 +187,42 @@ const ManualEntryModal: React.FC<ManualEntryModalProps> = ({
             {showClockOutPicker && <DateTimePicker value={clockOutTime} mode="time" display="default" onChange={handleClockOutChange} />}
             {/* Task Picker */}
             <View style={styles.input}>
-              {tasksLoading ? <ActivityIndicator size={48}/> : tasksError ? <Text style={styles.error}>{tasksError}</Text> : (
-                <Picker selectedValue={selectedTaskId} onValueChange={setSelectedTaskId} style={styles.picker}>
-                  <Picker.Item label="Select Task…" value="" />
-                  {tasks.map(t => <Picker.Item key={t.id} label={t.name} value={t.id} />)}
+              <Text style={styles.label}>Task</Text>
+              {tasksLoading ? (
+                <View style={styles.loadingContainer}>
+                  <ActivityIndicator size="small" color="#3b82f6" />
+                  <Text style={styles.loadingText}>Loading tasks...</Text>
+                </View>
+              ) : tasksError ? (
+                <View style={styles.errorContainer}>
+                  <Text style={styles.errorText}>{tasksError}</Text>
+                  <TouchableOpacity onPress={() => useTaskList().refreshTasks()} style={styles.retryButton}>
+                    <Text style={styles.retryButtonText}>Retry</Text>
+                  </TouchableOpacity>
+                </View>
+              ) : tasks.length === 0 ? (
+                <Text style={styles.noTasksText}>No tasks available</Text>
+              ) : (
+                <Picker
+                  selectedValue={taskId}
+                  onValueChange={(itemValue) => setTaskId(itemValue)}
+                  style={styles.picker}
+                >
+                  <Picker.Item label="Select Task..." value="" />
+                  {tasks.map(task => (
+                    <Picker.Item key={task.id} label={task.name} value={task.id} />
+                  ))}
                 </Picker>
               )}
             </View>
             {/* Description */}
-            <TextInput style={[styles.input, styles.textArea]} placeholder="Description…" value={description} onChangeText={setDescription} multiline numberOfLines={3} />
+            <TextInput style={[styles.input, styles.textArea]} placeholder="Description..." value={description} onChangeText={setDescription} multiline numberOfLines={3} />
             {/* Error */}
             {error ? <Text style={styles.error}>{error}</Text> : null}
           </ScrollView>
           <View style={styles.footer}>
             <Button title="Cancel" onPress={onClose} color="#6b7280" width="45%" />
-            <Button title={isLoading ? 'Saving…' : 'Save'} onPress={validateAndSave} color="#3b82f6" width="45%" />
+            <Button title={isLoading ? 'Saving...' : 'Save'} onPress={validateAndSave} color="#3b82f6" width="45%" />
           </View>
         </View>
       </KeyboardAvoidingView>
@@ -225,6 +242,42 @@ const styles = StyleSheet.create({
   picker: { width: '100%' },
   footer: { flexDirection: 'row', justifyContent: 'space-between', padding: 16, backgroundColor: '#f9fafb' },
   error: { color: '#ef4444', marginBottom: 12 },
+  label: {
+    fontSize: 14,
+    fontWeight: '500',
+    color: '#374151',
+    marginBottom: 8,
+  },
+  loadingContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: 8,
+  },
+  loadingText: {
+    marginLeft: 8,
+    color: '#6b7280',
+  },
+  errorContainer: {
+    padding: 8,
+  },
+  errorText: {
+    color: '#ef4444',
+    marginBottom: 8,
+  },
+  retryButton: {
+    backgroundColor: '#3b82f6',
+    padding: 8,
+    borderRadius: 4,
+    alignItems: 'center',
+  },
+  retryButtonText: {
+    color: 'white',
+    fontWeight: '500',
+  },
+  noTasksText: {
+    color: '#6b7280',
+    padding: 8,
+  },
 });
 
 export default ManualEntryModal;

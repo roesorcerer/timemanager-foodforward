@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import { User } from '../models/User';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 
 interface HeaderUserContextType {
   user: User | null;
@@ -18,24 +19,24 @@ export const useHeaderUser = () => useContext(HeaderUserContext);
 const HeaderUserProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
+  const [refreshTrigger, setRefreshTrigger] = useState(0);
 
   const refreshUser = async () => {
-    console.log('[HeaderUser] Refreshing user data');
     setLoading(true);
     try {
-      const storedData = localStorage.getItem('user_data');
-      const storedRole = localStorage.getItem('user_role');
+      const [storedData, storedRole] = await Promise.all([
+        AsyncStorage.getItem('user_data'),
+        AsyncStorage.getItem('user_role')
+      ]);
       
       if (storedData && storedRole) {
         const userData = JSON.parse(storedData);
-        console.log('[HeaderUser] Loaded user data:', userData);
         setUser(userData);
       } else {
-        console.log('[HeaderUser] No stored user data found');
         setUser(null);
       }
     } catch (err) {
-      console.error('Failed to load header user:', err);
+      console.error('[HeaderUser] Failed to load user:', err);
       setUser(null);
     } finally {
       setLoading(false);
@@ -44,20 +45,24 @@ const HeaderUserProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   // Initial load of user data
   useEffect(() => {
-    const initializeUser = async () => {
-      console.log('[HeaderUser] Initializing user data');
-      await refreshUser();
-    };
-    initializeUser();
+    refreshUser();
   }, []);
 
-  // Debug logging for state changes
+  // Refresh when trigger changes
   useEffect(() => {
-    console.log('[HeaderUser] State updated:', { user, loading });
-  }, [user, loading]);
+    refreshUser();
+  }, [refreshTrigger]);
+
+  const value = {
+    user,
+    loading,
+    refreshUser: async () => {
+      setRefreshTrigger(prev => prev + 1);
+    }
+  };
 
   return (
-    <HeaderUserContext.Provider value={{ user, loading, refreshUser }}>
+    <HeaderUserContext.Provider value={value}>
       {children}
     </HeaderUserContext.Provider>
   );

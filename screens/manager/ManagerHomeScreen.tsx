@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useCallback } from 'react';
 import {
   View,
   Text,
@@ -20,16 +20,6 @@ const ManagerHomeScreen = () => {
   const { user, loading: userLoading } = useHeaderUser();
   const [isInitialized, setIsInitialized] = useState(false);
 
-  // Add debug logging for platform and user state
-  useEffect(() => {
-    console.log('ManagerHomeScreen - Current State:', {
-      platform: Platform.OS,
-      user,
-      userLoading,
-      isInitialized
-    });
-  }, [user, userLoading, isInitialized]);
-
   const {
     userTimeEntries,
     loading: dataLoading,
@@ -39,43 +29,40 @@ const ManagerHomeScreen = () => {
 
   const { tasks, loading: tasksLoading } = useTaskList();
 
-  // Add debug logging for data
+  // Memoize the initialization function
+  const initializeData = useCallback(async () => {
+    if (!user?.id || isInitialized) {
+      return;
+    }
+
+    console.log('ManagerHomeScreen - Initializing data for user:', user.id);
+    try {
+      await refresh();
+      setIsInitialized(true);
+      console.log('ManagerHomeScreen - Data initialized successfully');
+    } catch (err) {
+      console.error('ManagerHomeScreen - Failed to initialize data:', err);
+    }
+  }, [user?.id, isInitialized, refresh]);
+
+  // Initialize data only when user is loaded and not initialized
   useEffect(() => {
-    console.log('ManagerHomeScreen - Data State:', {
-      userTimeEntries,
-      tasks,
-      loadingStates: {
-        userLoading,
-        dataLoading,
-        tasksLoading
-      },
-      error
-    });
-  }, [userTimeEntries, tasks, userLoading, dataLoading, tasksLoading, error]);
-
-  useEffect(() => {
-    const initializeData = async () => {
-      if (!user?.id) {
-        console.log('ManagerHomeScreen - No user ID available, waiting...');
-        return;
-      }
-
-      if (!isInitialized) {
-        console.log('ManagerHomeScreen - Initializing data for user:', user.id);
-        try {
-          await refresh();
-          setIsInitialized(true);
-          console.log('ManagerHomeScreen - Data initialized successfully');
-        } catch (err) {
-          console.error('ManagerHomeScreen - Failed to initialize data:', err);
-        }
-      }
-    };
-
-    if (!userLoading && user?.id) {
+    if (!userLoading && user?.id && !isInitialized) {
       initializeData();
     }
-  }, [user, userLoading, isInitialized, refresh]);
+  }, [userLoading, user?.id, isInitialized, initializeData]);
+
+  // Debug logging
+  useEffect(() => {
+    console.log('ManagerHomeScreen - Current State:', {
+      platform: Platform.OS,
+      user,
+      userLoading,
+      isInitialized,
+      dataLoading,
+      tasksLoading
+    });
+  }, [user, userLoading, isInitialized, dataLoading, tasksLoading]);
 
   const getTaskName = (taskId: string | undefined) => {
     if (!taskId) return 'No task specified';

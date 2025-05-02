@@ -19,6 +19,7 @@ import { API_URL } from '../../config/env';
 import Screen from '../../components/Screen';
 import { useHeaderUser } from '../../context/HeaderUserContext';
 import * as ImagePicker from 'expo-image-picker';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 
 type ModalKey = 'limit' | 'name' | 'profilePic' | 'support';
 
@@ -75,8 +76,8 @@ const UserProfile = () => {
     try {
       console.log("Starting logout process...");
       // Clear any stored user data
-      localStorage.removeItem('user_data');
-      localStorage.removeItem('user_role');
+      await AsyncStorage.removeItem('user_data');
+      await AsyncStorage.removeItem('user_role');
       // Force refresh user context
       await refreshUser();
       router.replace('/(auth)');

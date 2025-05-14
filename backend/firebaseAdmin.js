@@ -21,20 +21,38 @@ if (missingEnvVars.length > 0) {
   process.exit(1);
 }
 
+// Check if Firebase Admin is already initialized
+const apps = admin.apps;
+let firebaseAdmin;
+
 try {
-  // Initialize Firebase Admin with environment variables
-  admin.initializeApp({
-    credential: admin.credential.cert({
-      projectId: process.env.FIREBASE_PROJECT_ID,
-      privateKey: process.env.FIREBASE_PRIVATE_KEY.replace(/\\n/g, '\n'),
-      clientEmail: process.env.FIREBASE_CLIENT_EMAIL
-    })
-  });
-  
-  console.log('Firebase Admin SDK initialized successfully');
+  if (!apps.length) {
+    // Initialize Firebase Admin with environment variables
+    firebaseAdmin = admin.initializeApp({
+      credential: admin.credential.cert({
+        projectId: process.env.FIREBASE_PROJECT_ID,
+        privateKey: process.env.FIREBASE_PRIVATE_KEY.replace(/\\n/g, '\n'),
+        clientEmail: process.env.FIREBASE_CLIENT_EMAIL
+      })
+    });
+    console.log('Firebase Admin SDK initialized successfully');
+  } else {
+    // Use existing app instance
+    firebaseAdmin = apps[0];
+    console.log('Using existing Firebase Admin SDK instance');
+  }
 } catch (error) {
   console.error('Error initializing Firebase Admin SDK:', error);
+  // Add more specific error handling
+  if (error.code === 'app/duplicate-app') {
+    console.error('Firebase Admin app already exists');
+  } else if (error.code === 'app/invalid-credential') {
+    console.error('Invalid Firebase Admin credentials');
+  } else {
+    console.error('Unknown error during Firebase Admin initialization');
+  }
   process.exit(1);
 }
 
-export default admin;
+// Export the admin instance
+export default firebaseAdmin;

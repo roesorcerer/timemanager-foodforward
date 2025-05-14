@@ -101,13 +101,19 @@ export default function RootLayout() {
     return null;
   }
 
-  // Check if we're on the login screen by checking if we have a user
-  const showHeader = userData !== null;
+  // Determine if we should show the header
+  const shouldShowHeader = () => {
+    // Don't show header on auth screens
+    if (segments[0] === '(auth)') return false;
+    // Don't show header if no user data
+    if (!userData) return false;
+    return true;
+  };
 
   return (
     <HeaderUserProvider>
       <View style={styles.container}>
-        {showHeader && (
+        {shouldShowHeader() && (
           <Header
             isVisible={menuOpen}
             onClose={() => setMenuOpen(false)}

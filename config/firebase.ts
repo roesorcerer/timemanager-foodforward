@@ -6,9 +6,11 @@ import * as WebBrowser from 'expo-web-browser';
 import ReactNativeAsyncStorage from '@react-native-async-storage/async-storage';
 import { User as UserModel } from '../models/User';
 import { router } from 'expo-router';
+import Constants from 'expo-constants';
 
 WebBrowser.maybeCompleteAuthSession();
 
+// Firebase configuration
 const firebaseConfig = {
   apiKey: "AIzaSyBX3BWLZKtacinpS_3POwEAOxUod0LD3ts",
   authDomain: "time-manager-a7c49.firebaseapp.com",

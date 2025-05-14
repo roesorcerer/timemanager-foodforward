@@ -1,3 +1,6 @@
+import { config } from 'dotenv';
+import { fileURLToPath } from 'url';
+import { dirname, resolve } from 'path';
 import express from 'express';
 import cors from 'cors';
 import swaggerUi from 'swagger-ui-express';
@@ -8,6 +11,13 @@ import usersRoute from './routes/users.js';
 import timesRoute from './routes/time.js';
 import tasksRouter from './routes/tasks.js';
 import managerRouter from './routes/manager.js';
+
+// Get the directory name of the current module
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = dirname(__filename);
+
+// Load environment variables from the root .env file
+config({ path: resolve(__dirname, '../.env') });
 
 const port = process.env.PORT || 3000;
 

@@ -6,7 +6,7 @@ export default function AppLayout() {
   return (
     <Stack 
       screenOptions={{ 
-        headerShown: true,
+        headerShown: false,
         contentStyle: {
           flex: 1,
           backgroundColor: Colors.light.background

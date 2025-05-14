@@ -4,7 +4,39 @@ import admin from '../firebaseAdmin.js';
 
 const router = express.Router();
 
-// GET all users from SQLite table "users"
+/**
+ * @swagger
+ * /api/users:
+ *   get:
+ *     summary: Retrieve all users
+ *     description: Get a list of all users in the system
+ *     tags: [Users]
+ *     responses:
+ *       200:
+ *         description: Successfully retrieved users
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 message:
+ *                   type: string
+ *                 users:
+ *                   type: array
+ *                   items:
+ *                     type: object
+ *                     properties:
+ *                       id:
+ *                         type: string
+ *                       name:
+ *                         type: string
+ *                       email:
+ *                         type: string
+ *                       role:
+ *                         type: string
+ *       500:
+ *         description: Server error
+ */
 router.get('/', (req, res) => {
   const sql = 'SELECT * FROM users';
   db.all(sql, [], (err, rows) => {
@@ -18,7 +50,41 @@ router.get('/', (req, res) => {
     });
   });
 });
-
+/**
+ * @swagger
+ * /api/users/{id}:
+ *   get:
+ *     summary: Get user by ID
+ *     description: Retrieve a specific user's details by their ID
+ *     tags: [Users]
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: string
+ *         description: User ID
+ *     responses:
+ *       200:
+ *         description: User retrieved successfully
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 id:
+ *                   type: string
+ *                 name:
+ *                   type: string
+ *                 email:
+ *                   type: string
+ *                 role:
+ *                   type: string
+ *       404:
+ *         description: User not found
+ *       500:
+ *         description: Server error
+ */
 router.get('/:id', (req, res) => {
   const userId = req.params.id;
   const sql = 'SELECT * FROM users WHERE id = ?';
@@ -34,7 +100,62 @@ router.get('/:id', (req, res) => {
   });
 });
 
-// POST /users/register - Create or update (register) a user record
+/**
+ * @swagger
+ * /api/users/register:
+ *   post:
+ *     summary: Register or update a user
+ *     description: Register a new user or update an existing user's information
+ *     tags: [Users]
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required:
+ *               - name
+ *               - email
+ *             properties:
+ *               name:
+ *                 type: string
+ *                 description: User's full name
+ *               email:
+ *                 type: string
+ *                 format: email
+ *                 description: User's email address
+ *               profilePic:
+ *                 type: string
+ *                 description: URL to user's profile picture
+ *               role:
+ *                 type: string
+ *                 description: User's role in the system
+ *     responses:
+ *       201:
+ *         description: User successfully registered or updated
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 message:
+ *                   type: string
+ *                 user:
+ *                   type: object
+ *                   properties:
+ *                     id:
+ *                       type: string
+ *                     name:
+ *                       type: string
+ *                     email:
+ *                       type: string
+ *                     role:
+ *                       type: string
+ *       400:
+ *         description: Missing required fields
+ *       500:
+ *         description: Server error
+ */
 router.post('/register', async (req, res) => {
   console.log('=== Starting user registration ===');
   console.log('Request body:', req.body);
@@ -148,7 +269,48 @@ router.post('/register', async (req, res) => {
   }
 });
 
-// GET /users/verify/:id - Check if a user is allowed to access the application
+/**
+ * @swagger
+ * /api/users/verify/{id}:
+ *   get:
+ *     summary: Verify user by ID
+ *     description: Check if a user exists and is allowed to access the system
+ *     tags: [Users]
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: string
+ *         description: User ID to verify
+ *     responses:
+ *       200:
+ *         description: User verification successful
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 allowed:
+ *                   type: boolean
+ *                 role:
+ *                   type: string
+ *                 user:
+ *                   type: object
+ *                   properties:
+ *                     id:
+ *                       type: string
+ *                     name:
+ *                       type: string
+ *                     email:
+ *                       type: string
+ *                     role:
+ *                       type: string
+ *       404:
+ *         description: User not found
+ *       500:
+ *         description: Server error
+ */
 router.get('/verify/:id', (req, res) => {
   const userId = req.params.id;
   console.log('Verifying user:', userId);
@@ -186,7 +348,58 @@ router.get('/verify/:id', (req, res) => {
   });
 });
 
-// POST /users/verify - Check if a user's email is allowed to access the application
+/**
+ * @swagger
+ * /api/users/verify:
+ *   post:
+ *     summary: Verify user's email
+ *     description: Check if a user exists in the system by their email address
+ *     tags: [Users]
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required:
+ *               - email
+ *             properties:
+ *               email:
+ *                 type: string
+ *                 format: email
+ *                 description: Email address to verify
+ *     responses:
+ *       200:
+ *         description: User verified successfully
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 allowed:
+ *                   type: boolean
+ *                 role:
+ *                   type: string
+ *                 user:
+ *                   type: object
+ *                   properties:
+ *                     id:
+ *                       type: string
+ *                     name:
+ *                       type: string
+ *                     email:
+ *                       type: string
+ *                     role:
+ *                       type: string
+ *                     profilePic:
+ *                       type: string
+ *       400:
+ *         description: Missing email
+ *       404:
+ *         description: User not found
+ *       500:
+ *         description: Server error
+ */
 router.post('/verify', async (req, res) => {
   try {
     const { email } = req.body;
@@ -249,7 +462,43 @@ router.post('/verify', async (req, res) => {
   }
 });
 
-// GET /users/debug-all - Debug endpoint to see all users
+/**
+ * @swagger
+ * /api/users/debug-all:
+ *   get:
+ *     summary: Retrieve all users for debugging
+ *     description: Get detailed information about all users in the system (debug endpoint)
+ *     tags: [Users]
+ *     responses:
+ *       200:
+ *         description: Debug info retrieved successfully
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 message:
+ *                   type: string
+ *                 userCount:
+ *                   type: number
+ *                 users:
+ *                   type: array
+ *                   items:
+ *                     type: object
+ *                     properties:
+ *                       id:
+ *                         type: string
+ *                       name:
+ *                         type: string
+ *                       email:
+ *                         type: string
+ *                       normalized_email:
+ *                         type: string
+ *                       role:
+ *                         type: string
+ *       500:
+ *         description: Server error
+ */
 router.get('/debug-all', (req, res) => {
   console.log('Debug-all endpoint hit');
   console.log('Request headers:', req.headers);
@@ -282,7 +531,41 @@ router.get('/debug-all', (req, res) => {
   });
 });
 
-// GET /users/debug-email/:email - Debug endpoint for email verification
+/**
+ * @swagger
+ * /api/users/debug-email/{email}:
+ *   get:
+ *     summary: Debug email verification
+ *     description: Get detailed debug information about email verification process
+ *     tags: [Users]
+ *     parameters:
+ *       - in: path
+ *         name: email
+ *         required: true
+ *         schema:
+ *           type: string
+ *         description: Email address to debug
+ *     responses:
+ *       200:
+ *         description: Debug info retrieved successfully
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 message:
+ *                   type: string
+ *                 all_users:
+ *                   type: array
+ *                   items:
+ *                     type: object
+ *                 matched_user:
+ *                   type: object
+ *                 email_to_debug:
+ *                   type: string
+ *       500:
+ *         description: Server error
+ */
 router.get('/debug-email/:email', (req, res) => {
   const emailToDebug = req.params.email.trim().toLowerCase();
   
@@ -315,7 +598,53 @@ router.get('/debug-email/:email', (req, res) => {
   });
 });
 
-// PUT /users/:id - Update a user
+/**
+ * @swagger
+ * /api/users/{id}:
+ *   put:
+ *     summary: Update user by ID
+ *     description: Update an existing user's information
+ *     tags: [Users]
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: string
+ *         description: User ID to update
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             properties:
+ *               name:
+ *                 type: string
+ *               email:
+ *                 type: string
+ *                 format: email
+ *               role:
+ *                 type: string
+ *               profilePic:
+ *                 type: string
+ *     responses:
+ *       200:
+ *         description: User updated successfully
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 message:
+ *                   type: string
+ *                 user:
+ *                   type: object
+ *       404:
+ *         description: User not found
+ *       500:
+ *         description: Server error
+ */
 router.put('/:id', async (req, res) => {
   console.log('=== Starting user update ===');
   const userId = req.params.id;
@@ -419,7 +748,42 @@ router.put('/:id', async (req, res) => {
   }
 });
 
-// PUT /users/:userId/max-hours - Update a user's max hours
+/**
+ * @swagger
+ * /api/users/{userId}/max-hours:
+ *   put:
+ *     summary: Update user's maximum hours
+ *     description: Set the maximum number of hours a user can work
+ *     tags: [Users]
+ *     parameters:
+ *       - in: path
+ *         name: userId
+ *         required: true
+ *         schema:
+ *           type: string
+ *         description: User ID
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required:
+ *               - max_hours
+ *             properties:
+ *               max_hours:
+ *                 type: number
+ *                 description: Maximum number of hours allowed
+ *     responses:
+ *       200:
+ *         description: Max hours updated successfully
+ *       400:
+ *         description: Invalid max hours value
+ *       404:
+ *         description: User not found
+ *       500:
+ *         description: Server error
+ */
 router.put('/:userId/max-hours', (req, res) => {
   const userId = req.params.userId;
   const { max_hours } = req.body;
@@ -449,7 +813,42 @@ router.put('/:userId/max-hours', (req, res) => {
   });
 });
 
-// PUT update user's name
+/**
+ * @swagger
+ * /api/users/{userId}/name:
+ *   put:
+ *     summary: Update user's name
+ *     description: Update a user's display name
+ *     tags: [Users]
+ *     parameters:
+ *       - in: path
+ *         name: userId
+ *         required: true
+ *         schema:
+ *           type: string
+ *         description: User ID
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required:
+ *               - name
+ *             properties:
+ *               name:
+ *                 type: string
+ *                 description: New display name
+ *     responses:
+ *       200:
+ *         description: Name updated successfully
+ *       400:
+ *         description: Invalid name
+ *       404:
+ *         description: User not found
+ *       500:
+ *         description: Server error
+ */
 router.put('/:userId/name', (req, res) => {
   const { userId } = req.params;
   const { name } = req.body;
@@ -471,7 +870,42 @@ router.put('/:userId/name', (req, res) => {
   });
 });
 
-// PUT update user's profile picture
+/**
+ * @swagger
+ * /api/users/{userId}/profile-pic:
+ *   put:
+ *     summary: Update user's profile picture
+ *     description: Update a user's profile picture URL
+ *     tags: [Users]
+ *     parameters:
+ *       - in: path
+ *         name: userId
+ *         required: true
+ *         schema:
+ *           type: string
+ *         description: User ID
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required:
+ *               - profilePic
+ *             properties:
+ *               profilePic:
+ *                 type: string
+ *                 description: Base64 encoded image data URL
+ *     responses:
+ *       200:
+ *         description: Profile picture updated successfully
+ *       400:
+ *         description: Invalid image format
+ *       404:
+ *         description: User not found
+ *       500:
+ *         description: Server error
+ */
 router.put('/:userId/profile-pic', (req, res) => {
   const { userId } = req.params;
   const { profilePic } = req.body;
@@ -498,7 +932,42 @@ router.put('/:userId/profile-pic', (req, res) => {
   });
 });
 
-// PUT /users/:id/profile-pic - Update a user's profile picture
+/**
+ * @swagger
+ * /api/users/{id}/profile-pic:
+ *   put:
+ *     summary: Update user's profile picture (alternative endpoint)
+ *     description: Update a user's profile picture URL using user ID
+ *     tags: [Users]
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: string
+ *         description: User ID
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required:
+ *               - profilePic
+ *             properties:
+ *               profilePic:
+ *                 type: string
+ *                 description: Profile picture URL
+ *     responses:
+ *       200:
+ *         description: Profile picture updated successfully
+ *       400:
+ *         description: Profile picture is required
+ *       404:
+ *         description: User not found
+ *       500:
+ *         description: Server error
+ */
 router.put('/:id/profile-pic', (req, res) => {
   const userId = req.params.id;
   const { profilePic } = req.body;

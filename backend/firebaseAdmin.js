@@ -1,31 +1,34 @@
 //Lets backend create Firebase accounts
 import admin from 'firebase-admin';
-import { fileURLToPath } from 'url';
-import { dirname, join } from 'path';
-import fs from 'fs';
+import dotenv from 'dotenv';
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = dirname(__filename);
+// Load environment variables
+dotenv.config();
 
-// Check if service account key exists
-const serviceAccountPath = join(__dirname, './serviceAccountKey.json');
-if (!fs.existsSync(serviceAccountPath)) {
-  console.error('Error: serviceAccountKey.json is missing!');
-  console.error('Please download it from Firebase Console and place it in the backend directory.');
+// Validate required environment variables
+const requiredEnvVars = [
+  'FIREBASE_PROJECT_ID',
+  'FIREBASE_PRIVATE_KEY',
+  'FIREBASE_CLIENT_EMAIL'
+];
+
+const missingEnvVars = requiredEnvVars.filter(varName => !process.env[varName]);
+
+if (missingEnvVars.length > 0) {
+  console.error('Error: Missing required environment variables:');
+  missingEnvVars.forEach(varName => console.error(`- ${varName}`));
+  console.error('\nPlease set these variables in your .env file');
   process.exit(1);
 }
 
 try {
-  const serviceAccount = JSON.parse(fs.readFileSync(serviceAccountPath, 'utf8'));
-  
-  // Validate required fields
-  if (!serviceAccount.project_id || !serviceAccount.private_key || !serviceAccount.client_email) {
-    console.error('Error: serviceAccountKey.json is missing required fields!');
-    process.exit(1);
-  }
-
+  // Initialize Firebase Admin with environment variables
   admin.initializeApp({
-    credential: admin.credential.cert(serviceAccount),
+    credential: admin.credential.cert({
+      projectId: process.env.FIREBASE_PROJECT_ID,
+      privateKey: process.env.FIREBASE_PRIVATE_KEY.replace(/\\n/g, '\n'),
+      clientEmail: process.env.FIREBASE_CLIENT_EMAIL
+    })
   });
   
   console.log('Firebase Admin SDK initialized successfully');

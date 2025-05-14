@@ -10,41 +10,34 @@ kill_timeout = 5
 
 [build]
   dockerfile = 'Dockerfile'
-    context    = "."
-
+  context    = "."
 
 [[vm]]
   memory = '1gb'
   cpu_kind = 'shared'
   cpus = 1
 
-
 [processes]
   app = 'node server.js'
-
-# ── ADD THIS ────────────────────────────────────────────────────────────────
 
 [[services]]
   processes     = ["app"]
   internal_port = 3000
   protocol      = "tcp"
 
-  # Optional health‑check: will GET / every 10s
-  [services.http_checks]
+  [[services.http_checks]]
     path     = "/"
     interval = "10s"
     timeout  = "2s"
 
-  # Expose publicly on port 80 (HTTP) and 443 (HTTPS)
   [[services.ports]]
     port      = 80
     handlers  = ["http"]
+
   [[services.ports]]
     port      = 443
     handlers  = ["http"]
 
-    [[mounts]]
+[[mounts]]
   source      = "sqlite_data"
   destination = "/data"
-
-# ────────────────────────────────────────────────────────────────────────────

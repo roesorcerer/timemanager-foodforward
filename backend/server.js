@@ -1,31 +1,32 @@
 import express from 'express';
 import cors from 'cors';
+import swaggerUi from 'swagger-ui-express';
+import { swaggerSpecs } from './config/swagger.js';
 import { networkInterfaces } from 'os';
 import { app, db } from './db.js';
-import { API_URL } from './config/env.js';
+import usersRoute from './routes/users.js';
+import timesRoute from './routes/time.js';
+import tasksRouter from './routes/tasks.js';
+import managerRouter from './routes/manager.js';
 
-// Configure CORS
-app.use(cors({
-  origin: ['http://localhost:8081', 'http://localhost:19006', 'http://localhost:3000', `http://${API_URL}:3000`, `http://${API_URL}:8081`],
-  methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
-  allowedHeaders: ['Content-Type', 'Authorization'],
-  credentials: true
-}));
+const port = process.env.PORT || 3000;
+
+// Configure CORS allow all origins
+app.use(cors());
 
 // Increase body-parser limits
 app.use(express.json({ limit: '50mb' }));
 app.use(express.urlencoded({ extended: true, limit: '50mb' }));
 
-// Health check endpoint
-app.get('/', (req, res) => {
-    res.send('<h1>Hello, Express.js Server!</h1>');
-});
+// Swagger documentation
+app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerSpecs));
 
-// Include route files
-import usersRoute from './routes/users.js';
-import timesRoute from './routes/time.js';
-import tasksRouter from './routes/tasks.js';
-import managerRouter from './routes/manager.js';
+// Health check endpoint
+
+app.get('/', (req, res) => {
+    res.send('API server is running');
+  });
+
 
 // Mount routes
 app.use('/api/users', usersRoute);
@@ -39,10 +40,9 @@ app.use((err, req, res, next) => {
     res.status(500).json({ error: 'Something broke!' });
 });
 
-const port = process.env.PORT || 3000;
-
 // Start server
 app.listen(port, '0.0.0.0', () => {
     console.log(`Server running on port ${port}`);
+    console.log(`Swagger docs: http://localhost:${port}/api-docs`);
     console.log('Database initialized and ready');
 });

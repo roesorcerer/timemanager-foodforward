@@ -6,9 +6,38 @@ import { db } from '../db.js';
 
 const router = express.Router();
 
-// GET all tasks
-// Route: GET /tasks
-// This endpoint retrieves all tasks from the database and returns them as a JSON array
+/**
+ * @swagger
+ * /api/tasks:
+ *   get:
+ *     summary: Get all tasks
+ *     description: Retrieve a list of all tasks from the database
+ *     tags: [Tasks]
+ *     responses:
+ *       200:
+ *         description: List of tasks retrieved successfully
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 message:
+ *                   type: string
+ *                   example: All tasks
+ *                 tasks:
+ *                   type: array
+ *                   items:
+ *                     type: object
+ *                     properties:
+ *                       id:
+ *                         type: string
+ *                       name:
+ *                         type: string
+ *                       description:
+ *                         type: string
+ *       500:
+ *         description: Server error
+ */
 router.get('/', (req, res) => {
   const sql = 'SELECT * FROM tasks';               // SQL query to fetch all tasks
   db.all(sql, [], (err, rows) => {                 // Execute query and retrieve all matching rows
@@ -23,9 +52,39 @@ router.get('/', (req, res) => {
   });
 });
 
-// GET a single task by id
-// Route: GET /tasks/:id
-// This endpoint retrieves a specific task by its ID
+/**
+ * @swagger
+ * /api/tasks/{id}:
+ *   get:
+ *     summary: Get a single task
+ *     description: Retrieve a specific task by its ID
+ *     tags: [Tasks]
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: string
+ *         description: Task ID
+ *     responses:
+ *       200:
+ *         description: Task retrieved successfully
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 id:
+ *                   type: string
+ *                 name:
+ *                   type: string
+ *                 description:
+ *                   type: string
+ *       404:
+ *         description: Task not found
+ *       500:
+ *         description: Server error
+ */
 router.get('/:id', (req, res) => {
   const taskId = req.params.id;                    // Extract task ID from URL parameters
   const sql = 'SELECT * FROM tasks WHERE id = ?';  // SQL query with parameterized query for security
@@ -41,9 +100,51 @@ router.get('/:id', (req, res) => {
   });
 });
 
-// CREATE a new task
-// Route: POST /tasks
-// This endpoint creates a new task in the database
+/**
+ * @swagger
+ * /api/tasks:
+ *   post:
+ *     summary: Create a new task
+ *     description: Create a new task in the database
+ *     tags: [Tasks]
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required:
+ *               - id
+ *               - name
+ *             properties:
+ *               id:
+ *                 type: string
+ *                 description: Unique identifier for the task
+ *               name:
+ *                 type: string
+ *                 description: Name of the task
+ *               description:
+ *                 type: string
+ *                 description: Detailed description of the task
+ *                 default: ""
+ *     responses:
+ *       201:
+ *         description: Task created successfully
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 message:
+ *                   type: string
+ *                   example: Task created successfully
+ *                 taskId:
+ *                   type: string
+ *       400:
+ *         description: Missing required fields
+ *       500:
+ *         description: Server error
+ */
 router.post('/', (req, res) => {
   const { id, name, description = '' } = req.body; // Extract data from request body with default empty description
   if (!id || !name) {                              // Validate required fields
@@ -67,9 +168,63 @@ router.post('/', (req, res) => {
   });
 });
 
-// UPDATE an existing task
-// Route: PUT /tasks/:id
-// This endpoint updates an existing task in the database
+/**
+ * @swagger
+ * /api/tasks/{id}:
+ *   put:
+ *     summary: Update an existing task
+ *     description: Update a task's information in the database
+ *     tags: [Tasks]
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: string
+ *         description: Task ID
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required:
+ *               - name
+ *             properties:
+ *               name:
+ *                 type: string
+ *                 description: Updated name of the task
+ *               description:
+ *                 type: string
+ *                 description: Updated description of the task
+ *                 default: ""
+ *     responses:
+ *       200:
+ *         description: Task updated successfully
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 message:
+ *                   type: string
+ *                   example: Task updated successfully
+ *                 task:
+ *                   type: object
+ *                   properties:
+ *                     id:
+ *                       type: string
+ *                     name:
+ *                       type: string
+ *                     description:
+ *                       type: string
+ *       400:
+ *         description: Missing required field
+ *       404:
+ *         description: Task not found
+ *       500:
+ *         description: Server error
+ */
 router.put('/:id', (req, res) => {
   const taskId = req.params.id;                    // Extract task ID from URL parameters
   const { name, description = '' } = req.body;     // Extract data from request body with default empty description
@@ -97,9 +252,36 @@ router.put('/:id', (req, res) => {
   });
 });
 
-// DELETE a task
-// Route: DELETE /tasks/:id
-// This endpoint removes a task from the database
+/**
+ * @swagger
+ * /api/tasks/{id}:
+ *   delete:
+ *     summary: Delete a task
+ *     description: Remove a task from the database
+ *     tags: [Tasks]
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: string
+ *         description: Task ID
+ *     responses:
+ *       200:
+ *         description: Task deleted successfully
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 message:
+ *                   type: string
+ *                   example: Task deleted successfully
+ *       404:
+ *         description: Task not found
+ *       500:
+ *         description: Server error
+ */
 router.delete('/:id', (req, res) => {
   const taskId = req.params.id;                    // Extract task ID from URL parameters
   const sql = 'DELETE FROM tasks WHERE id = ?';    // SQL query with parameterized value

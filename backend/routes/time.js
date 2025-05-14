@@ -4,7 +4,26 @@ import { db } from '../db.js';
 
 const router = express.Router();
 
-// Routes
+/**
+ * @swagger
+ * /api/time:
+ *   get:
+ *     summary: Get time route information
+ *     description: Returns basic information about the time tracking API
+ *     tags: [Time]
+ *     responses:
+ *       200:
+ *         description: Time route information retrieved successfully
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 message:
+ *                   type: string
+ *                 tip:
+ *                   type: string
+ */
 router.get('/', (req, res) => {
     res.json({
         message: 'Time route is active.',
@@ -12,7 +31,57 @@ router.get('/', (req, res) => {
     });
 });
 
-// Get all entries for all users (Admin View)
+/**
+ * @swagger
+ * /api/time/entries:
+ *   get:
+ *     summary: Get all time entries
+ *     description: Retrieve all time entries for all users (Admin View)
+ *     tags: [Time]
+ *     responses:
+ *       200:
+ *         description: Time entries retrieved successfully
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: array
+ *               items:
+ *                 type: object
+ *                 properties:
+ *                   id:
+ *                     type: integer
+ *                   userId:
+ *                     type: string
+ *                   userName:
+ *                     type: string
+ *                   clockIn:
+ *                     type: string
+ *                     format: date-time
+ *                   clockOut:
+ *                     type: string
+ *                     format: date-time
+ *                   isClockedIn:
+ *                     type: integer
+ *                   duration:
+ *                     type: number
+ *                   hours_worked:
+ *                     type: number
+ *                   taskId:
+ *                     type: string
+ *                   description:
+ *                     type: string
+ *                   approvalStatus:
+ *                     type: string
+ *                     enum: [pending, approved, rejected]
+ *                   createdAt:
+ *                     type: string
+ *                     format: date-time
+ *                   updatedAt:
+ *                     type: string
+ *                     format: date-time
+ *       500:
+ *         description: Server error
+ */
 router.get('/entries', (req, res) => {
     console.log('Fetching all time entries...');
     const sql = `
@@ -45,7 +114,69 @@ router.get('/entries', (req, res) => {
     });
 });
 
-// Create a new time entry
+/**
+ * @swagger
+ * /api/time/createtime:
+ *   post:
+ *     summary: Create a new time entry
+ *     description: Create a new time tracking entry for a user
+ *     tags: [Time]
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required:
+ *               - userId
+ *               - clockIn
+ *               - duration
+ *               - hours_worked
+ *               - taskId
+ *               - description
+ *             properties:
+ *               userId:
+ *                 type: string
+ *               clockIn:
+ *                 type: string
+ *                 format: date-time
+ *               clockOut:
+ *                 type: string
+ *                 format: date-time
+ *               isClockedIn:
+ *                 type: integer
+ *                 default: 0
+ *               hours_worked:
+ *                 type: number
+ *               duration:
+ *                 type: number
+ *               taskId:
+ *                 type: string
+ *               description:
+ *                 type: string
+ *               approvalStatus:
+ *                 type: string
+ *                 enum: [pending, approved, rejected]
+ *                 default: pending
+ *     responses:
+ *       201:
+ *         description: Time entry created successfully
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 message:
+ *                   type: string
+ *                 timeEntryId:
+ *                   type: integer
+ *                 entry:
+ *                   type: object
+ *       400:
+ *         description: Missing required fields
+ *       500:
+ *         description: Server error
+ */
 router.post('/createtime', (req, res) => {
     console.log('=== START: Create Time Entry ===');
     console.log('Raw request body:', JSON.stringify(req.body, null, 2));
@@ -143,7 +274,48 @@ router.post('/createtime', (req, res) => {
     });
 });
 
-// Update a time entry
+/**
+ * @swagger
+ * /api/time/updatetime/{id}:
+ *   put:
+ *     summary: Update a time entry
+ *     description: Update an existing time entry by ID
+ *     tags: [Time]
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: integer
+ *         description: Time entry ID
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             properties:
+ *               clockOut:
+ *                 type: string
+ *                 format: date-time
+ *               duration:
+ *                 type: number
+ *               hours_worked:
+ *                 type: number
+ *               taskId:
+ *                 type: string
+ *               description:
+ *                 type: string
+ *               isClockedIn:
+ *                 type: integer
+ *     responses:
+ *       200:
+ *         description: Time entry updated successfully
+ *       404:
+ *         description: Time entry not found
+ *       500:
+ *         description: Server error
+ */
 router.put('/updatetime/:id', (req, res) => {
     const { id } = req.params;
     const { clockOut, duration, hours_worked, taskId, description, isClockedIn } = req.body;
@@ -181,7 +353,43 @@ router.put('/updatetime/:id', (req, res) => {
     });
 });
 
-// Get a specific time entry
+/**
+ * @swagger
+ * /api/time/get_one_time:
+ *   get:
+ *     summary: Get a specific time entry
+ *     description: Retrieve a specific time entry by shift ID and user ID
+ *     tags: [Time]
+ *     parameters:
+ *       - in: query
+ *         name: shiftId
+ *         required: true
+ *         schema:
+ *           type: string
+ *         description: Shift ID
+ *       - in: query
+ *         name: userId
+ *         required: true
+ *         schema:
+ *           type: string
+ *         description: User ID
+ *     responses:
+ *       200:
+ *         description: Time entry retrieved successfully
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 timeEntry:
+ *                   type: object
+ *       400:
+ *         description: Missing required fields
+ *       404:
+ *         description: Time entry not found
+ *       500:
+ *         description: Server error
+ */
 router.get('/get_one_time', (req, res) => {
     const { shiftId, userId } = req.query;
 
@@ -206,7 +414,42 @@ router.get('/get_one_time', (req, res) => {
     });
 });
 
-// Update time entry with clock out
+/**
+ * @swagger
+ * /api/time/updatetime:
+ *   post:
+ *     summary: Update time entry with clock out
+ *     description: Update an active time entry with clock out time
+ *     tags: [Time]
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required:
+ *               - userId
+ *               - clockOutTime
+ *             properties:
+ *               userId:
+ *                 type: string
+ *               clockOutTime:
+ *                 type: string
+ *                 format: date-time
+ *               taskId:
+ *                 type: string
+ *               description:
+ *                 type: string
+ *     responses:
+ *       200:
+ *         description: Time entry updated successfully
+ *       400:
+ *         description: Missing required fields
+ *       404:
+ *         description: No active shift found
+ *       500:
+ *         description: Server error
+ */
 router.post('/updatetime', (req, res) => {
     const { userId, clockOutTime, taskId, description } = req.body;
 
@@ -269,7 +512,38 @@ router.post('/updatetime', (req, res) => {
     });
 });
 
-// Admin approves or rejects a shift
+/**
+ * @swagger
+ * /api/time/approve-shift:
+ *   post:
+ *     summary: Approve or reject a shift
+ *     description: Update the approval status of a time entry
+ *     tags: [Time]
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required:
+ *               - shiftId
+ *               - approvalStatus
+ *             properties:
+ *               shiftId:
+ *                 type: string
+ *               approvalStatus:
+ *                 type: string
+ *                 enum: [approved, rejected]
+ *     responses:
+ *       200:
+ *         description: Shift status updated successfully
+ *       400:
+ *         description: Missing or invalid shiftId/approvalStatus
+ *       404:
+ *         description: No shift found with that ID
+ *       500:
+ *         description: Server error
+ */
 router.post('/approve-shift', (req, res) => {
     const { shiftId, approvalStatus } = req.body;
 
@@ -298,7 +572,35 @@ router.post('/approve-shift', (req, res) => {
     });
 });
 
-// Get all entries for a specific user
+/**
+ * @swagger
+ * /api/time/entries/user/{userId}:
+ *   get:
+ *     summary: Get user's time entries
+ *     description: Retrieve all time entries for a specific user
+ *     tags: [Time]
+ *     parameters:
+ *       - in: path
+ *         name: userId
+ *         required: true
+ *         schema:
+ *           type: string
+ *         description: User ID
+ *     responses:
+ *       200:
+ *         description: User's time entries retrieved successfully
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 entries:
+ *                   type: array
+ *                   items:
+ *                     type: object
+ *       500:
+ *         description: Server error
+ */
 router.get('/entries/user/:userId', (req, res) => {
     const userId = req.params.userId;
     console.log(`[Time Route] Fetching entries for user ${userId}`);
@@ -321,7 +623,31 @@ router.get('/entries/user/:userId', (req, res) => {
     });
 });
 
-// Get latest completed entries
+/**
+ * @swagger
+ * /api/time/latest-completed:
+ *   get:
+ *     summary: Get latest completed entries
+ *     description: Retrieve the 10 most recent completed time entries
+ *     tags: [Time]
+ *     responses:
+ *       200:
+ *         description: Latest completed entries retrieved successfully
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 latestEntries:
+ *                   type: array
+ *                   items:
+ *                     type: object
+ *                 mostRecent:
+ *                   type: object
+ *                   nullable: true
+ *       500:
+ *         description: Server error
+ */
 router.get('/latest-completed', (req, res) => {
     console.log('Fetching latest completed entries...');
     const sql = `
@@ -359,7 +685,28 @@ router.get('/latest-completed', (req, res) => {
     });
 });
 
-// Get pending shifts
+/**
+ * @swagger
+ * /api/time/pending-shifts:
+ *   get:
+ *     summary: Get pending shifts
+ *     description: Retrieve all time entries with pending approval status
+ *     tags: [Time]
+ *     responses:
+ *       200:
+ *         description: Pending shifts retrieved successfully
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 entries:
+ *                   type: array
+ *                   items:
+ *                     type: object
+ *       500:
+ *         description: Server error
+ */
 router.get('/pending-shifts', (req, res) => {
     console.log('Fetching pending shifts...');
     const sql = `
@@ -393,7 +740,28 @@ router.get('/pending-shifts', (req, res) => {
     });
 });
 
-// Get recent processed entries
+/**
+ * @swagger
+ * /api/time/recent-processed:
+ *   get:
+ *     summary: Get recent processed entries
+ *     description: Retrieve the 10 most recent approved time entries
+ *     tags: [Time]
+ *     responses:
+ *       200:
+ *         description: Recent processed entries retrieved successfully
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 entries:
+ *                   type: array
+ *                   items:
+ *                     type: object
+ *       500:
+ *         description: Server error
+ */
 router.get('/recent-processed', (req, res) => {
     console.log('Fetching recent processed entries...');
     const sql = `
@@ -428,7 +796,66 @@ router.get('/recent-processed', (req, res) => {
     });
 });
 
-// Create a manual time entry
+/**
+ * @swagger
+ * /api/time/manualentry:
+ *   post:
+ *     summary: Create a manual time entry
+ *     description: Create a time entry manually (for completed shifts)
+ *     tags: [Time]
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required:
+ *               - userId
+ *               - clockIn
+ *               - duration
+ *               - hours_worked
+ *               - taskId
+ *               - description
+ *             properties:
+ *               userId:
+ *                 type: string
+ *               clockIn:
+ *                 type: string
+ *                 format: date-time
+ *               clockOut:
+ *                 type: string
+ *                 format: date-time
+ *               hours_worked:
+ *                 type: number
+ *               duration:
+ *                 type: number
+ *               taskId:
+ *                 type: string
+ *               description:
+ *                 type: string
+ *               approvalStatus:
+ *                 type: string
+ *                 enum: [pending, approved, rejected]
+ *                 default: pending
+ *     responses:
+ *       201:
+ *         description: Manual time entry created successfully
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 message:
+ *                   type: string
+ *                 timeEntryId:
+ *                   type: integer
+ *                 entry:
+ *                   type: object
+ *       400:
+ *         description: Missing required fields
+ *       500:
+ *         description: Server error
+ */
 router.post('/manualentry', (req, res) => {
     console.log('=== START: Create Manual Time Entry ===');
     console.log('Raw request body:', JSON.stringify(req.body, null, 2));

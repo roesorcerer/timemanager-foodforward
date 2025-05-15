@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useMemo } from 'react';
 import {
   View,
   Text,
@@ -10,7 +10,8 @@ import {
   Pressable,
   TextInput,
   Alert,
-  Dimensions
+  Dimensions,
+  Platform
 } from 'react-native';
 import PieChart from 'react-native-expo-pie-chart';
 import { BarChart } from 'react-native-gifted-charts';
@@ -24,8 +25,11 @@ import { Task } from '../../models/Task';
 import * as FileSystem from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
 import { API_URL } from '@/config/env';
-import { Shift } from '../../models/Shift';
 import { useHeaderUser } from '../../context/HeaderUserContext';
+import { format } from 'date-fns';
+import { Calendar, DateData } from 'react-native-calendars';
+import { FontAwesome5 } from '@expo/vector-icons';
+import { useRouter } from 'expo-router';
 
 interface OverviewSlice {
   key: string;
@@ -58,11 +62,12 @@ interface BarChartData {
 
 /* ───── COMPONENT ───── */
 export default function TimeClockingScreen() {
+  const router = useRouter();
   const { user, loading: headerUserLoading } = useHeaderUser();
   const { userInfo, loading: userLoading } = useUserInfo(user?.id || '');
   const { pendingShifts, approvedShifts, fetchUserData, loading: shiftsLoading, error: shiftsError } = useTimeManagement(user?.id || '');
   const { tasks, loading: tasksLoading } = useTaskList();
-  const [shifts, setShifts] = useState<Shift[]>([]);
+  const [shifts, setShifts] = useState<TimeEntry[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [selectedUser, setSelectedUser] = useState<string>('all');
@@ -82,6 +87,51 @@ export default function TimeClockingScreen() {
   const timeRanges = ['Week', 'Month', 'Year'];
   const [selectedTimeRange, setSelectedTimeRange] = useState(timeRanges[0]);
   const [modalVisible, setModalVisible] = useState(false);
+
+  // Add date range state
+  const [startDate, setStartDate] = useState(() => {
+    const d = new Date();
+    d.setFullYear(2025);
+    d.setMonth(4);
+    d.setDate(1);
+    d.setHours(0, 0, 0, 0);
+    return d;
+  });
+  
+  const [endDate, setEndDate] = useState(() => {
+    const d = new Date();
+    d.setFullYear(2025);
+    d.setMonth(4);
+    d.setDate(30);
+    d.setHours(23, 59, 59, 999);
+    return d;
+  });
+
+  const [showStartCalendar, setShowStartCalendar] = useState(false);
+  const [showEndCalendar, setShowEndCalendar] = useState(false);
+
+  // 1. Filter shifts by date range
+  const filteredShifts = useMemo(() => {
+    if (!shifts.length) return [];
+    return shifts
+      .filter(shift => {
+        if (!shift.clockIn) return false;
+        const entryDate = new Date(shift.clockIn);
+        return entryDate >= startDate && entryDate <= endDate;
+      })
+      .sort((a, b) => new Date(b.clockIn).getTime() - new Date(a.clockIn).getTime());
+  }, [shifts, startDate, endDate]);
+
+  // 2. Filter approved shifts in the selected date range
+  const approvedShiftsByDate = useMemo(() => {
+    return filteredShifts.filter(shift => shift.approvalStatus === 'approved');
+  }, [filteredShifts]);
+
+  // 3. Filter by user if needed
+  const filteredShiftsByUser = useMemo(() => {
+    if (selectedUser === 'all') return filteredShifts;
+    return filteredShifts.filter(shift => shift.userId === selectedUser);
+  }, [filteredShifts, selectedUser]);
 
   // Helper function to get task name from taskId
   const getTaskName = (taskId: string | null | undefined): string => {
@@ -137,7 +187,7 @@ export default function TimeClockingScreen() {
     setShifts(allShifts);
 
     // Extract unique users
-    const uniqueUsers = allShifts.reduce((acc: User[], shift: Shift) => {
+    const uniqueUsers = allShifts.reduce((acc: User[], shift: TimeEntry) => {
       if (!acc.find(u => u.id === shift.userId)) {
         acc.push({ 
           id: shift.userId, 
@@ -164,14 +214,7 @@ export default function TimeClockingScreen() {
     console.log('Selected user:', selectedUser);
     console.log('Available tasks:', tasks);
     
-    // Filter shifts based on selected user
-    const filteredShifts = selectedUser === 'all' 
-      ? allShifts 
-      : allShifts.filter(shift => shift.userId === selectedUser);
-
-    console.log('Filtered shifts:', filteredShifts.length);
-
-    filteredShifts.forEach((shift: Shift) => {
+    filteredShifts.forEach((shift: TimeEntry) => {
       // Get task name using the task ID
       const taskName = getTaskName(shift.taskId);
       const taskId = shift.taskId || 'unknown';
@@ -274,78 +317,105 @@ export default function TimeClockingScreen() {
     frontColor: slice.color,
   }));
 
+  // Calculate total hours
+  const totalHours = useMemo(() => {
+    return filteredShifts.reduce((total, shift) => {
+      return total + (shift.duration ? shift.duration / 3600 : 0);
+    }, 0);
+  }, [filteredShifts]);
+
+  // Update the navigation in the shift card
+  const handleReviewPress = (shiftId: number) => {
+    router.push({
+      pathname: '/pendingShifts',
+      params: { shiftId: shiftId.toString() }
+    });
+  };
+
   function handleGenerateReport() {
-    setModalVisible(false);
-   
+    setShowReportModal(false);
     (async () => {
       try {
-          // Fetch all entries for the selected user
-          const res = await fetch(`https://${API_URL}/entries/user/${selectedUser}`);
-          const { entries } = (await res.json()) as { entries: Shift[] };
-          if (!entries.length) {
-            alert('No time entries found for this user.');
-            return;
-          }
-        
-          // Build the CSV
-          const userName = entries[0].userName;
-          let csv = `Employee Name,${userName}\n\nDate,Duration (hours)\n`;
-      
-          entries.forEach(e => {
-            const d = new Date(e.clockIn);
-            const mm = String(d.getMonth() + 1).padStart(2, '0');
-            const dd = String(d.getDate()).padStart(2, '0');
-            const yyyy = d.getFullYear();
-            const dateStr = `${mm}/${dd}/${yyyy}`;
-            const hours = e.duration ? (e.duration / 60).toFixed(2) : '0.00';
-            csv += `${dateStr},${hours}\n`;
-          });
-      
-          // Write CSV to a file
-          const filename = `${userName.replace(/ /g, '_')}_TimeReport.csv`;
+        // Get the selected user's data
+        const selectedUserData = selectedUser === 'all' 
+          ? filteredShifts 
+          : filteredShifts.filter(shift => shift.userId === selectedUser);
+
+        if (!selectedUserData.length) {
+          Alert.alert('No Data', 'No time entries found for the selected period.');
+          return;
+        }
+
+        // Get user name for the filename
+        const userName = selectedUser === 'all' 
+          ? 'All_Employees' 
+          : users.find(u => u.id === selectedUser)?.name || 'Employee';
+
+        // Build the CSV
+        let csv = `Time Report - ${format(startDate, 'MMM d, yyyy')} to ${format(endDate, 'MMM d, yyyy')}` + '\n';
+        csv += `Employee: ${userName}\n\n`;
+        csv += `Name,Date,Clock In,Clock Out,Hours,Task,Status,Description\n`;
+
+        selectedUserData.forEach(shift => {
+          const name = shift.userName || '';
+          const date = format(new Date(shift.clockIn), 'MM/dd/yyyy');
+          const clockIn = format(new Date(shift.clockIn), 'hh:mm a');
+          const clockOut = shift.clockOut ? format(new Date(shift.clockOut), 'hh:mm a') : 'Ongoing';
+          const hours = shift.duration ? (shift.duration / 3600).toFixed(2) : '0.00';
+          const task = getTaskName(shift.taskId);
+          const status = shift.approvalStatus || 'pending';
+          const description = shift.description || '';
+          csv += `${name},${date},${clockIn},${clockOut},${hours},${task},${status},"${description}"\n`;
+        });
+
+        // Add summary
+        csv += `\nSummary\n`;
+        csv += `Total Hours: ${totalHours.toFixed(2)}\n`;
+        csv += `Total Shifts: ${selectedUserData.length}\n`;
+        csv += `Approved Shifts: ${selectedUserData.filter(s => s.approvalStatus === 'approved').length}\n`;
+        csv += `Pending Shifts: ${selectedUserData.filter(s => s.approvalStatus === 'pending').length}\n`;
+        csv += `Rejected Shifts: ${selectedUserData.filter(s => s.approvalStatus === 'rejected').length}\n`;
+
+        // Handle file download based on platform
+        if (Platform.OS === 'web') {
+          // Web platform handling
+          const blob = new Blob([csv], { type: 'text/csv' });
+          const url = window.URL.createObjectURL(blob);
+          const link = document.createElement('a');
+          link.href = url;
+          link.setAttribute('download', `${userName.replace(/[^a-z0-9]/gi, '_')}_TimeReport_${format(new Date(), 'yyyyMMdd')}.csv`);
+          document.body.appendChild(link);
+          link.click();
+          link.parentNode?.removeChild(link);
+          window.URL.revokeObjectURL(url);
+        } else {
+          // Native platform handling
+          const filename = `${userName.replace(/[^a-z0-9]/gi, '_')}_TimeReport_${format(new Date(), 'yyyyMMdd')}.csv`;
           const fileUri = FileSystem.documentDirectory + filename;
           await FileSystem.writeAsStringAsync(
             fileUri,
             csv,
             { encoding: FileSystem.EncodingType.UTF8 }
           );
-      
-          // Trigger share/download dialog
+          // Check if sharing is available
+          const isAvailable = await Sharing.isAvailableAsync();
+          if (!isAvailable) {
+            Alert.alert('Error', 'Sharing is not available on this device');
+            return;
+          }
+          // Share the file
           await Sharing.shareAsync(fileUri, {
             mimeType: 'text/csv',
-            dialogTitle: 'Download Time Report'
+            dialogTitle: 'Download Time Report',
+            UTI: 'public.comma-separated-values-text'
           });
+        }
       } catch (err) {
-          console.error('Report generation error:', err);
-          alert('Failed to generate report.');
+        console.error('Report generation error:', err);
+        Alert.alert('Error', 'Failed to generate report. Please try again.');
       }
     })();
   }
-
-  const calculateOverviewData = (): OverviewData => {
-    const totalShifts = shifts.length;
-    const totalHours = shifts.reduce((sum, shift) => sum + (shift.duration ? shift.duration / 3600 : 0), 0);
-    const approvedShifts = shifts.filter(shift => shift.approvalStatus === 'approved').length;
-    const pendingShifts = shifts.filter(shift => shift.approvalStatus === 'pending').length;
-    const rejectedShifts = shifts.filter(shift => shift.approvalStatus === 'rejected').length;
-
-    return {
-      totalShifts,
-      totalHours,
-      approvedShifts,
-      pendingShifts,
-      rejectedShifts,
-      slices: []
-    };
-  };
-
-  const getPieChartData = (): ChartData[] => {
-    return [
-      { key: 'Approved', count: overviewData.approvedShifts, color: '#4CAF50' },
-      { key: 'Pending', count: overviewData.pendingShifts, color: '#FFC107' },
-      { key: 'Rejected', count: overviewData.rejectedShifts, color: '#F44336' }
-    ];
-  };
 
   if (loading) {
     return (
@@ -396,110 +466,186 @@ export default function TimeClockingScreen() {
           </Text>
         </View>
 
-        {/* Scroll Content */}
-        <ScrollView style={styles.scrollArea} contentContainerStyle={{ paddingHorizontal: 16 }}>
-          {/* Weekly Hours & Pie Chart */}
-          <View style={styles.weeklyHoursContainer}>
-            <View style={styles.weeklyHoursTextContainer}>
-              <Text style={styles.weeklyHoursSubText}>
-                Task hours distribution
-              </Text>
-              <Text style={styles.weeklyHoursTitle}>
-                Task Distribution
-              </Text>
-
-              {/* Legend */}
-              {overviewData.slices.map(slice => (
-                <View key={slice.key} style={styles.legendItem}>
-                  <View style={[styles.legendColor, { backgroundColor: slice.color }]} />
-                  <Text style={styles.legendText}>
-                    {slice.key} – {slice.hours.toFixed(1)} hrs ({slice.percent}%)
-                  </Text>
-                </View>
-              ))}
-            </View>
-
-            {/* Pie Chart */}
-            <View style={styles.weeklyHoursChartContainer}>
-              {overviewData.slices.length > 0 && overviewData.slices[0].key !== 'No Data' ? (
-                <PieChart 
-                  data={overviewData.slices.map(slice => ({
-                    key: slice.key,
-                    count: slice.percent,
-                    color: slice.color,
-                    severity: 'normal'
-                  }))} 
-                  length={160}
-                  rotation={0}
-                  zeroTotalCircleColor="#E0E0E0"
-                  containerProps={{}}
-                  svgProps={{}}
-                  gProps={{}}
-                  circleProps={{}}
-                />
-              ) : (
-                <Text style={styles.chartPlaceholder}>No data available</Text>
-              )}
-            </View>
+        {/* Date Range Selection */}
+        <View style={styles.dateRangeContainer}>
+          <View style={styles.dateInputContainer}>
+            <Text style={styles.dateLabel}>Start Date</Text>
+            <TouchableOpacity 
+              style={styles.dateInput} 
+              onPress={() => setShowStartCalendar(!showStartCalendar)}
+            >
+              <Text style={styles.dateInputText}>{format(startDate, 'MMM d, yyyy')}</Text>
+              <FontAwesome5 name="calendar-alt" size={16} color="#374151" />
+            </TouchableOpacity>
+            {showStartCalendar && (
+              <Calendar
+                onDayPress={(day: DateData) => {
+                  setStartDate(new Date(day.dateString + 'T00:00:00'));
+                  setShowStartCalendar(false);
+                }}
+                markedDates={{
+                  [startDate.toISOString().split('T')[0]]: { selected: true, selectedColor: '#3b82f6' },
+                }}
+              />
+            )}
           </View>
 
-          {/* Task Breakdown & Bar Chart */}
-          <View style={styles.taskBreakdownContainer}>
-            <Text style={styles.taskBreakdownTitle}>Hours per Task</Text>
-            <View style={styles.taskBreakdownChartContainer}>
-              {overviewData.slices.length > 0 && overviewData.slices[0].key !== 'No Data' ? (
-                <BarChart
-                  data={overviewData.slices.map(slice => ({
-                    value: slice.hours,
-                    label: slice.key,
-                    frontColor: slice.color,
-                  }))}
-                  height={200}
-                  barWidth={40}
-                  spacing={12}
-                  initialSpacing={12}
-                  yAxisThickness={0}
-                  xAxisThickness={0}
-                  width={300}
-                  maxValue={Math.ceil(Math.max(...overviewData.slices.map(s => s.hours)))}
-                  yAxisLabelTexts={overviewData.slices.map(s => s.hours.toFixed(1))}
-                />
-              ) : (
-                <Text style={styles.chartPlaceholder}>No data available</Text>
-              )}
+          <View style={styles.dateInputContainer}>
+            <Text style={styles.dateLabel}>End Date</Text>
+            <TouchableOpacity 
+              style={styles.dateInput} 
+              onPress={() => setShowEndCalendar(!showEndCalendar)}
+            >
+              <Text style={styles.dateInputText}>{format(endDate, 'MMM d, yyyy')}</Text>
+              <FontAwesome5 name="calendar-alt" size={16} color="#374151" />
+            </TouchableOpacity>
+            {showEndCalendar && (
+              <Calendar
+                onDayPress={(day: DateData) => {
+                  setEndDate(new Date(day.dateString + 'T00:00:00'));
+                  setShowEndCalendar(false);
+                }}
+                markedDates={{
+                  [endDate.toISOString().split('T')[0]]: { selected: true, selectedColor: '#3b82f6' },
+                }}
+              />
+            )}
+          </View>
+        </View>
+
+        <Text style={styles.dateRangeText}>
+          {format(startDate, 'MMM d, yyyy')} - {format(endDate, 'MMM d, yyyy')}
+        </Text>
+
+        {/* Total Hours Display */}
+        <View style={styles.totalHoursContainer}>
+          <Text style={styles.totalHoursLabel}>Total Hours: </Text>
+          <Text style={styles.totalHoursValue}>{totalHours.toFixed(1)} Hours</Text>
+        </View>
+
+        {/* Scroll Content */}
+        <ScrollView style={styles.scrollArea} contentContainerStyle={{ paddingHorizontal: 16 }}>
+          {/* Combined Charts Card */}
+          <View style={styles.chartsCard}>
+            <Text style={styles.chartsTitle}>Task Distribution</Text>
+            <View style={styles.chartsContainer}>
+              {/* Left side - Pie Chart */}
+              <View style={styles.pieChartSection}>
+                {filteredShifts.length > 0 ? (
+                  <PieChart 
+                    data={overviewData.slices.map(slice => ({
+                      key: slice.key,
+                      count: slice.percent,
+                      color: slice.color,
+                      severity: 'normal'
+                    }))} 
+                    length={120}
+                    rotation={0}
+                    zeroTotalCircleColor="#E0E0E0"
+                    containerProps={{}}
+                    svgProps={{}}
+                    gProps={{}}
+                    circleProps={{}}
+                  />
+                ) : (
+                  <View style={styles.emptyChartContainer}>
+                    <Text style={styles.chartPlaceholder}>No data available</Text>
+                  </View>
+                )}
+              </View>
+
+              {/* Right side - Bar Chart */}
+              <View style={styles.barChartSection}>
+                {filteredShifts.length > 0 ? (
+                  <BarChart
+                    data={overviewData.slices.map(slice => ({
+                      value: slice.hours,
+                      label: slice.key,
+                      frontColor: slice.color,
+                    }))}
+                    height={120}
+                    barWidth={30}
+                    spacing={8}
+                    initialSpacing={8}
+                    yAxisThickness={0}
+                    xAxisThickness={0}
+                    width={150}
+                    maxValue={Math.ceil(Math.max(...overviewData.slices.map(s => s.hours)))}
+                    yAxisLabelTexts={overviewData.slices.map(s => s.hours.toFixed(1))}
+                  />
+                ) : (
+                  <View style={styles.emptyChartContainer}>
+                    <Text style={styles.chartPlaceholder}>No data available</Text>
+                  </View>
+                )}
+              </View>
             </View>
+
+            {/* Legend */}
+            {filteredShifts.length > 0 ? (
+              <View style={styles.legendContainer}>
+                {overviewData.slices.map(slice => (
+                  <View key={slice.key} style={styles.legendItem}>
+                    <View style={[styles.legendColor, { backgroundColor: slice.color }]} />
+                    <Text style={styles.legendText}>
+                      {slice.key} – {slice.hours.toFixed(1)} hrs ({slice.percent}%)
+                    </Text>
+                  </View>
+                ))}
+              </View>
+            ) : (
+              <View style={styles.legendContainer}>
+                <Text style={styles.chartPlaceholder}>No task data available for selected date range</Text>
+              </View>
+            )}
           </View>
 
           {/* Recent Shifts */}
           <Text style={styles.sectionHeader}>Recent Shifts</Text>
-          {shifts
-            .filter(shift => selectedUser === 'all' || shift.userId === selectedUser)
-            .map(shift => (
+          {filteredShiftsByUser.length === 0 ? (
+            <Text style={styles.noShiftsText}>No shifts found in selected date range</Text>
+          ) : (
+            filteredShiftsByUser.map(shift => (
               <View key={shift.id} style={styles.shiftCard}>
-                <View style={{ flex: 1 }}>
+                <View style={styles.shiftHeader}>
                   <Text style={styles.shiftEmployee}>{shift.userName}</Text>
-                  <Text style={styles.shiftDetails}>
-                    {shift.clockIn ? new Date(shift.clockIn).toLocaleTimeString([], {
-                      hour: '2-digit',
-                      minute: '2-digit'
-                    }) : 'N/A'} - {shift.clockOut ? new Date(shift.clockOut).toLocaleTimeString([], {
-                      hour: '2-digit',
-                      minute: '2-digit'
-                    }) : 'N/A'}
-                  </Text>
-                  <Text style={styles.shiftDetails}>Task: {getTaskName(shift.taskId)}</Text>
-                  <Text style={styles.shiftDescription}>{shift.description}</Text>
+                  <View style={styles.shiftActions}>
+                    <Text style={[
+                      styles.approvalStatus,
+                      { backgroundColor: shift.approvalStatus === 'approved' ? '#4CAF50' : '#F44336' }
+                    ]}>
+                      {shift.approvalStatus}
+                    </Text>
+                    {shift.approvalStatus === 'pending' && (
+                      <TouchableOpacity
+                        style={styles.reviewButton}
+                        onPress={() => handleReviewPress(shift.id)}
+                      >
+                        <Text style={styles.reviewButtonText}>Review</Text>
+                      </TouchableOpacity>
+                    )}
+                  </View>
                 </View>
-                <Text
-                  style={[
-                    styles.approvedBadge,
-                    { backgroundColor: shift.approvalStatus === 'approved' ? '#4CAF50' : '#F44336' }
-                  ]}
-                >
-                  {shift.approvalStatus}
-                </Text>
+                <View style={styles.shiftDetails}>
+                  <Text style={styles.shiftTime}>
+                    {format(new Date(shift.clockIn), 'MMM d, yyyy')}
+                  </Text>
+                  <Text style={styles.shiftTime}>
+                    {format(new Date(shift.clockIn), 'hh:mm a')} - {shift.clockOut ? format(new Date(shift.clockOut), 'hh:mm a') : 'Ongoing'}
+                  </Text>
+                  <Text style={styles.shiftHours}>
+                    Hours: {shift.duration ? (shift.duration / 3600).toFixed(2) : '0.00'}
+                  </Text>
+                  <Text style={styles.shiftTask}>
+                    Task: {tasks.find(t => t.id === shift.taskId)?.name || 'Unknown Task'}
+                  </Text>
+                  {shift.description && (
+                    <Text style={styles.shiftDescription}>{shift.description}</Text>
+                  )}
+                </View>
               </View>
-            ))}
+            ))
+          )}
         </ScrollView>
 
         {/* Generate Reports Bar */}
@@ -548,7 +694,7 @@ const styles = StyleSheet.create({
   },
   flexColumn: { 
     flex: 1,
-    paddingTop: 80,
+    paddingTop: 16,
   },
   errorText: { 
     color: 'red', 
@@ -672,42 +818,56 @@ const styles = StyleSheet.create({
     color: '#1f2937',
     marginBottom: 12 
   },
-  shiftCard: { 
+  shiftCard: {
     backgroundColor: '#fff',
     borderRadius: 12,
-    padding: 12,
-    marginBottom: 8,
+    padding: 16,
+    marginBottom: 12,
     shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
+    shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.1,
-    shadowRadius: 2,
-    elevation: 1,
+    shadowRadius: 4,
+    elevation: 2,
   },
-  shiftEmployee: { 
-    fontSize: 16, 
+  shiftHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 8,
+  },
+  shiftEmployee: {
+    fontSize: 16,
     fontWeight: '600',
     color: '#1f2937',
-    marginBottom: 4
   },
-  shiftDetails: { 
+  approvalStatus: {
+    color: '#fff',
     fontSize: 12,
+    fontWeight: '600',
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 12,
+  },
+  shiftDetails: {
+    gap: 4,
+  },
+  shiftTime: {
+    fontSize: 14,
+    color: '#4b5563',
+  },
+  shiftHours: {
+    fontSize: 14,
+    fontWeight: '500',
+    color: '#1f2937',
+  },
+  shiftTask: {
+    fontSize: 14,
+    color: '#4b5563',
+  },
+  shiftDescription: {
+    fontSize: 14,
     color: '#6b7280',
-    marginBottom: 2
-  },
-  shiftDescription: { 
-    fontSize: 12, 
-    color: '#6b7280', 
-    marginTop: 4 
-  },
-  approvedBadge: { 
-    color: '#fff', 
-    fontSize: 12, 
-    fontWeight: '600', 
-    paddingHorizontal: 8, 
-    paddingVertical: 4, 
-    borderRadius: 4, 
-    alignSelf: 'flex-start', 
-    marginLeft: 8 
+    marginTop: 4,
   },
 
   // Generate Reports
@@ -777,5 +937,145 @@ const styles = StyleSheet.create({
     textAlign: 'center', 
     fontWeight: '600', 
     color: '#1f2937' 
-  }
+  },
+
+  // Add new styles for date range
+  dateRangeContainer: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginBottom: 16,
+    paddingHorizontal: 16,
+  },
+  dateInputContainer: {
+    flex: 1,
+    marginHorizontal: 8,
+  },
+  dateLabel: {
+    fontSize: 14,
+    color: '#4b5563',
+    marginBottom: 4,
+  },
+  dateInput: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: 12,
+    borderWidth: 1,
+    borderColor: '#374151',
+    borderRadius: 8,
+  },
+  dateInputText: {
+    fontSize: 14,
+    color: '#374151',
+    marginRight: 8,
+  },
+  dateRangeText: {
+    fontSize: 16,
+    color: '#1f2937',
+    textAlign: 'center',
+    marginBottom: 16,
+  },
+  totalHoursContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 20,
+  },
+  totalHoursLabel: {
+    fontSize: 18,
+    color: '#4b5563',
+  },
+  totalHoursValue: {
+    fontSize: 18,
+    fontWeight: 'bold',
+    color: '#1f2937',
+  },
+  noShiftsText: {
+    fontSize: 14,
+    color: '#6b7280',
+    textAlign: 'center',
+    marginTop: 20,
+  },
+
+  chartsCard: {
+    backgroundColor: '#fff',
+    borderRadius: 12,
+    padding: 16,
+    marginBottom: 20,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+    elevation: 2,
+  },
+  chartsTitle: {
+    fontSize: 18,
+    fontWeight: '600',
+    color: '#1f2937',
+    marginBottom: 16,
+  },
+  chartsContainer: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 16,
+  },
+  pieChartSection: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  barChartSection: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  legendContainer: {
+    marginTop: 16,
+    paddingTop: 16,
+    borderTopWidth: 1,
+    borderTopColor: '#e5e7eb',
+  },
+  legendItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 8,
+  },
+  legendColor: {
+    width: 12,
+    height: 12,
+    borderRadius: 2,
+    marginRight: 8,
+  },
+  legendText: {
+    fontSize: 13,
+    color: '#6b7280',
+  },
+  chartPlaceholder: {
+    fontSize: 14,
+    fontStyle: 'italic',
+    color: '#6b7280',
+    textAlign: 'center',
+  },
+  emptyChartContainer: {
+    height: 120,
+    width: 120,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  shiftActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  reviewButton: {
+    backgroundColor: '#2196F3',
+    paddingHorizontal: 12,
+    paddingVertical: 4,
+    borderRadius: 4,
+  },
+  reviewButtonText: {
+    color: 'white',
+    fontSize: 12,
+    fontWeight: '600',
+  },
 });

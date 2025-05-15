@@ -105,6 +105,8 @@ export default function RootLayout() {
   const shouldShowHeader = () => {
     // Don't show header on auth screens
     if (segments[0] === '(auth)') return false;
+    // Don't show header on admin screens
+    if (segments[0] === '(admin)') return false;
     // Don't show header if no user data
     if (!userData) return false;
     return true;

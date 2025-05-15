@@ -1,10 +1,13 @@
 import { useState, useEffect, useCallback } from 'react';
 import { TimeEntry } from '../models/TimeEntry';
 import { User } from '../models/User';
+import { Task } from '../models/Task';
 import { API_URL } from '../config/env';
+import { useTasks } from './useTasks';
 
 interface Shift extends TimeEntry {
   userName: string;
+  taskName?: string;
 }
 
 export const useAdminDashboard = (userId: string) => {
@@ -15,6 +18,7 @@ export const useAdminDashboard = (userId: string) => {
   const [approvedShifts, setApprovedShifts] = useState<Shift[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const { tasks } = useTasks();
 
   const fetchData = useCallback(async () => {
     if (!userId) {
@@ -42,20 +46,57 @@ export const useAdminDashboard = (userId: string) => {
         entriesResponse.json()
       ]);
 
+      // Debug logging
+      console.log('[useAdminDashboard] Raw entries data:', entriesData);
+      console.log('[useAdminDashboard] Raw users data:', usersData);
+
       // Extract arrays from nested response objects
       const usersArray = Array.isArray(usersData.employees) ? usersData.employees : [];
       const entriesArray = Array.isArray(entriesData) ? entriesData : [];
 
-      // Add user names to entries
-      const entriesWithUserNames = entriesArray.map(entry => ({
-        ...entry,
-        userName: usersArray.find((u: User) => u.id === entry.userId)?.name || 'Unknown User'
-      }));
+      console.log('[useAdminDashboard] Processed entries array:', entriesArray);
+      console.log('[useAdminDashboard] Processed users array:', usersArray);
+
+      // Add user names and task names to entries
+      const entriesWithUserNames = entriesArray.map(entry => {
+        // Calculate duration if clockOut exists
+        let duration = 0;
+        if (entry.clockOut) {
+          const clockIn = new Date(entry.clockIn);
+          const clockOut = new Date(entry.clockOut);
+          duration = (clockOut.getTime() - clockIn.getTime()) / (1000 * 60 * 60); // Convert to hours
+        }
+
+        // Find task name from tasks array
+        const task = tasks.find(t => t.id === entry.taskId);
+        const taskName = task ? task.name : 'Unknown Task';
+
+        return {
+          ...entry,
+          userName: usersArray.find((u: User) => u.id === entry.userId)?.name || 'Unknown User',
+          taskName: taskName,
+          hours_worked: duration // Update hours_worked with calculated duration
+        };
+      });
+
+      console.log('[useAdminDashboard] Entries with usernames and duration:', entriesWithUserNames);
+
+      // Sort entries by updatedAt time (most recent first) and filter for approved/rejected shifts
+      const sortedApprovedEntries = entriesWithUserNames
+        .filter(entry => entry.approvalStatus === 'approved' && entry.clockOut)
+        .sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime());
+
+      const sortedRejectedEntries = entriesWithUserNames
+        .filter(entry => entry.approvalStatus === 'rejected' && entry.clockOut)
+        .sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime());
+
+      console.log('[useAdminDashboard] Sorted approved entries:', sortedApprovedEntries);
+      console.log('[useAdminDashboard] Sorted rejected entries:', sortedRejectedEntries);
 
       setUsers(usersArray);
-      setUserTimeEntries(entriesWithUserNames);
-      setPendingShifts(entriesWithUserNames.filter(shift => !shift.approved));
-      setApprovedShifts(entriesWithUserNames.filter(shift => shift.approved));
+      setUserTimeEntries(sortedApprovedEntries);
+      setPendingShifts(entriesWithUserNames.filter(shift => shift.approvalStatus === 'pending'));
+      setApprovedShifts([...sortedApprovedEntries, ...sortedRejectedEntries]);
 
     } catch (error) {
       console.error('Error fetching admin dashboard data:', error);
@@ -63,7 +104,7 @@ export const useAdminDashboard = (userId: string) => {
     } finally {
       setLoading(false);
     }
-  }, [userId]);
+  }, [userId, tasks]); // Add tasks to dependency array
 
   // Only fetch data when userId changes
   useEffect(() => {
@@ -80,11 +121,15 @@ export const useAdminDashboard = (userId: string) => {
 
   const approveShift = async (shiftId: string) => {
     try {
-      const response = await fetch(`${API_URL}/api/time/entries/${shiftId}/approve`, {
-        method: 'PUT',
+      const response = await fetch(`${API_URL}/api/time/approve-shift`, {
+        method: 'POST',
         headers: {
           'Content-Type': 'application/json',
         },
+        body: JSON.stringify({ 
+          shiftId,
+          approvalStatus: 'approved'
+        }),
       });
 
       if (!response.ok) {
@@ -100,12 +145,16 @@ export const useAdminDashboard = (userId: string) => {
 
   const rejectShift = async (shiftId: string, reason: string) => {
     try {
-      const response = await fetch(`${API_URL}/api/time/entries/${shiftId}/reject`, {
-        method: 'PUT',
+      const response = await fetch(`${API_URL}/api/time/approve-shift`, {
+        method: 'POST',
         headers: {
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify({ reason }),
+        body: JSON.stringify({ 
+          shiftId,
+          approvalStatus: 'rejected',
+          reason 
+        }),
       });
 
       if (!response.ok) {

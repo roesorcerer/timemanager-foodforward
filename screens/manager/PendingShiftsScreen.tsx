@@ -1,20 +1,33 @@
+import React, { useEffect, useRef, useState, useCallback } from 'react';
 import {
   View,
   Text,
   StyleSheet,
-  TouchableOpacity,
   ScrollView,
+  TouchableOpacity,
   ActivityIndicator,
-  RefreshControl,
-  Platform
+  Alert,
+  Platform,
+  KeyboardAvoidingView,
+  TextInput,
+  SafeAreaView,
+  Dimensions,
+  RefreshControl
 } from 'react-native';
-import React, { useState, useEffect, useCallback } from 'react';
+import { useTimeManagement } from '../../hooks/useTimeManagement';
+import { useUserInfo } from '../../hooks/useUserInfo';
+import { useHeaderUser } from '../../context/HeaderUserContext';
+import { useAdminDashboard } from '../../hooks/useAdminDashboard';
+import { useTaskList } from '../../hooks/useTasks';
+import { format } from 'date-fns';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { TimeEntry } from '../../models/TimeEntry';
+import { Task } from '../../models/Task';
 import { FontAwesome5 } from '@expo/vector-icons';
+import { Colors } from '../../constants/Theme';
+import { API_URL } from '../../config/env';
 import ApproveShiftModal from './ApproveShiftModal';
 import RejectShiftModal from './RejectShiftModal';
-import { useAdminDashboard } from '../../hooks/useAdminDashboard';
-import { useHeaderUser } from '../../context/HeaderUserContext';
-import { TimeEntry } from '../../models/TimeEntry';
 
 const calculateShiftHours = (clockIn: string | Date | null, clockOut: string | Date | null) => {
   if (!clockIn || !clockOut) return 0;
@@ -24,65 +37,142 @@ const calculateShiftHours = (clockIn: string | Date | null, clockOut: string | D
   return Math.round(diffMs / 3600000);
 };
 
-const PendingShiftsScreen = () => {
+export default function PendingShiftsScreen() {
+  const router = useRouter();
+  const params = useLocalSearchParams<{ shiftId?: string }>();
+  const scrollViewRef = useRef<ScrollView>(null);
+  const { user, loading: headerUserLoading } = useHeaderUser();
+  const { userInfo, loading: userLoading } = useUserInfo(user?.id || '');
+  const { pendingShifts, approvedShifts, fetchUserData, loading: shiftsLoading, error: shiftsError } = useTimeManagement(user?.id || '');
+  const { tasks, loading: tasksLoading } = useTaskList();
+  const { refresh } = useAdminDashboard(user?.id || '');
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   const [selectedShift, setSelectedShift] = useState<TimeEntry | null>(null);
+  const [rejectionReason, setRejectionReason] = useState('');
+  const [showRejectionInput, setShowRejectionInput] = useState(false);
+  const [showApprovalModal, setShowApprovalModal] = useState(false);
+  const [showRejectionModal, setShowRejectionModal] = useState(false);
+  const [processingAction, setProcessingAction] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
   const [isAcceptModalVisible, setIsAcceptModalVisible] = useState(false);
   const [isRejectModalVisible, setIsRejectModalVisible] = useState(false);
-  const [refreshing, setRefreshing] = useState(false);
-  const { user } = useHeaderUser();
-
-  const {
-    loading,
-    error,
-    pendingShifts,
-    approvedShifts,
-    approveShift,
-    rejectShift,
-    refresh
-  } = useAdminDashboard(user?.id || '');
 
   // Initial load
   useEffect(() => {
+    fetchUserData();
     refresh();
-  }, [refresh]);
+  }, [fetchUserData, refresh]);
+
+  // Add effect to handle navigation to specific shift
+  useEffect(() => {
+    const shiftId = params.shiftId;
+    if (shiftId && pendingShifts.length > 0) {
+      const shift = pendingShifts.find(s => s.id.toString() === shiftId);
+      if (shift) {
+        setSelectedShift(shift);
+        setShowApprovalModal(true);
+        // Scroll to the shift
+        setTimeout(() => {
+          scrollViewRef.current?.scrollTo({ y: 0, animated: true });
+        }, 100);
+      }
+    }
+  }, [params.shiftId, pendingShifts]);
 
   // Handle refresh
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
     try {
+      await fetchUserData();
       await refresh();
     } finally {
       setRefreshing(false);
     }
-  }, [refresh]);
+  }, [fetchUserData, refresh]);
 
   // Handle approve action
-  const handleApprove = useCallback(async () => {
-    if (!selectedShift) return;
-
-    try {
-      await approveShift(selectedShift.id.toString());
-      await refresh();
-      setIsAcceptModalVisible(false);
-      setSelectedShift(null);
-    } catch (error) {
-      console.error('Error approving shift:', error);
+  const handleApprove = async () => {
+    if (!selectedShift?.id) {
+      Alert.alert('Error', 'No shift selected');
+      return;
     }
-  }, [selectedShift, approveShift, refresh]);
+
+    setProcessingAction(true);
+    try {
+      const response = await fetch(`https://${API_URL}/api/entries/${selectedShift.id}/approve`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          approvalStatus: 'approved',
+          approvedBy: user?.id,
+          approvedAt: new Date().toISOString(),
+        }),
+      });
+
+      if (!response.ok) {
+        throw new Error('Failed to approve shift');
+      }
+
+      await fetchUserData();
+      await refresh();
+      setShowApprovalModal(false);
+      setSelectedShift(null);
+      Alert.alert('Success', 'Shift approved successfully');
+    } catch (err) {
+      console.error('Error approving shift:', err);
+      Alert.alert('Error', 'Failed to approve shift');
+    } finally {
+      setProcessingAction(false);
+    }
+  };
 
   // Handle reject action
-  const handleReject = useCallback(async (reason: string) => {
-    if (!selectedShift) return;
-
-    try {
-      await rejectShift(selectedShift.id.toString(), reason);
-      await refresh();
-      setIsRejectModalVisible(false);
-      setSelectedShift(null);
-    } catch (error) {
-      console.error('Error rejecting shift:', error);
+  const handleReject = async () => {
+    if (!selectedShift?.id) {
+      Alert.alert('Error', 'No shift selected');
+      return;
     }
-  }, [selectedShift, rejectShift, refresh]);
+
+    if (!rejectionReason.trim()) {
+      Alert.alert('Error', 'Please provide a reason for rejection');
+      return;
+    }
+
+    setProcessingAction(true);
+    try {
+      const response = await fetch(`https://${API_URL}/api/entries/${selectedShift.id}/reject`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          approvalStatus: 'rejected',
+          rejectedBy: user?.id,
+          rejectedAt: new Date().toISOString(),
+          rejectionReason: rejectionReason.trim(),
+        }),
+      });
+
+      if (!response.ok) {
+        throw new Error('Failed to reject shift');
+      }
+
+      await fetchUserData();
+      await refresh();
+      setShowRejectionModal(false);
+      setSelectedShift(null);
+      setRejectionReason('');
+      Alert.alert('Success', 'Shift rejected successfully');
+    } catch (err) {
+      console.error('Error rejecting shift:', err);
+      Alert.alert('Error', 'Failed to reject shift');
+    } finally {
+      setProcessingAction(false);
+    }
+  };
 
   // Reset selected shift when modals close
   const handleCloseAcceptModal = useCallback(() => {
@@ -109,6 +199,7 @@ const PendingShiftsScreen = () => {
   return (
     <View style={styles.container}>
       <ScrollView
+        ref={scrollViewRef}
         refreshControl={
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
         }
@@ -130,7 +221,13 @@ const PendingShiftsScreen = () => {
             <Text style={styles.noShiftsText}>No pending shifts to review</Text>
           ) : (
             pendingShifts.map((shift) => (
-              <View key={shift.id} style={styles.card}>
+              <View 
+                key={shift.id} 
+                style={[
+                  styles.card,
+                  selectedShift?.id === shift.id && styles.selectedCard
+                ]}
+              >
                 <View style={styles.topRow}>
                   <View style={styles.profileRow}>
                     <FontAwesome5 name='user-circle' size={30} color='#515151' />
@@ -182,7 +279,7 @@ const PendingShiftsScreen = () => {
                   <View style={styles.detailItem}>
                     <FontAwesome5 name='tasks' size={20} color='#030303' />
                     <Text style={styles.detailText}>
-                      Task: {shift.taskName || shift.taskId || '—'}
+                      Task: {shift.taskName || '—'}
                     </Text>
                   </View>
                   <View style={styles.detailItem}>
@@ -204,7 +301,11 @@ const PendingShiftsScreen = () => {
             <Text style={styles.noShiftsText}>No recent activity</Text>
           ) : (
             approvedShifts
-              .sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime())
+              .sort((a, b) => {
+                const dateA = new Date(a.updatedAt || a.clockOut || a.clockIn);
+                const dateB = new Date(b.updatedAt || b.clockOut || b.clockIn);
+                return dateB.getTime() - dateA.getTime();
+              })
               .slice(0, 3)
               .map((shift) => (
                 <View key={shift.id} style={styles.activityCard}>
@@ -245,7 +346,7 @@ const PendingShiftsScreen = () => {
                     <View style={styles.detailItem}>
                       <FontAwesome5 name='tasks' size={16} color='#030303' />
                       <Text style={styles.detailText}>
-                        Task: {shift.taskName || shift.taskId || '—'}
+                        Task: {shift.taskName || '—'}
                       </Text>
                     </View>
                   </View>
@@ -304,13 +405,15 @@ const PendingShiftsScreen = () => {
       </ScrollView>
     </View>
   );
-};
+}
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#f5f5f5',
-    padding: 16,
+    backgroundColor: '#eef3f9',
+    paddingTop: 8,
+    paddingHorizontal: 16,
+    paddingBottom: 16,
   },
   headerContainer: {
     marginBottom: 20,
@@ -440,6 +543,9 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     gap: 8,
   },
+  selectedCard: {
+    borderWidth: 2,
+    borderColor: '#2196F3',
+    backgroundColor: '#E3F2FD',
+  },
 });
-
-export default PendingShiftsScreen;

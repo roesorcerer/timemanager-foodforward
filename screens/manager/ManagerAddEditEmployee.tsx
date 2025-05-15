@@ -186,7 +186,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#eef3f9', 
     paddingHorizontal: 16, 
     paddingVertical: 24,
-    paddingTop: 140,
+    paddingTop: 16,
   },
   headerContainer: { 
     marginBottom: 24,

@@ -29,6 +29,16 @@ const ManagerHomeScreen = () => {
 
   const { tasks, loading: tasksLoading } = useTaskList();
 
+  // Debug logging
+  useEffect(() => {
+    console.log('[ManagerHomeScreen] Current state:', {
+      userTimeEntries,
+      dataLoading,
+      error,
+      user
+    });
+  }, [userTimeEntries, dataLoading, error, user]);
+
   // Memoize the initialization function
   const initializeData = useCallback(async () => {
     if (!user?.id || isInitialized) {
@@ -133,7 +143,7 @@ const ManagerHomeScreen = () => {
   }
 
   const formatDuration = (hours: number) => {
-    if (!hours) return '0h 0m';
+    if (!hours || isNaN(hours)) return '0h 0m';
     const totalMinutes = Math.round(hours * 60);
     const hoursPart = Math.floor(totalMinutes / 60);
     const minutesPart = totalMinutes % 60;
@@ -141,6 +151,13 @@ const ManagerHomeScreen = () => {
       return `${hoursPart}h ${minutesPart}m`;
     }
     return `${minutesPart}m`;
+  };
+
+  const calculateDuration = (clockIn: string, clockOut: string) => {
+    const start = new Date(clockIn);
+    const end = new Date(clockOut);
+    const durationMs = end.getTime() - start.getTime();
+    return durationMs / (1000 * 60 * 60); // Convert to hours
   };
 
   const formatTime = (dateString: string) => {
@@ -174,17 +191,12 @@ const ManagerHomeScreen = () => {
         </View>
 
         {/* Most Recent Activity */}
-        {userTimeEntries.length > 0 && (
+        {userTimeEntries.length > 0 ? (
           <View style={styles.card}>
             <View style={styles.recentCardHeader}>
               <Text style={styles.cardTitle}>Latest Activity</Text>
-              <View style={[
-                styles.statusBadge,
-                userTimeEntries[0].clockOut ? styles.completedStatus : styles.activeStatus
-              ]}>
-                <Text style={styles.statusText}>
-                  {userTimeEntries[0].clockOut ? 'Completed' : 'Active'}
-                </Text>
+              <View style={styles.completedStatus}>
+                <Text style={styles.statusText}>Approved</Text>
               </View>
             </View>
 
@@ -207,23 +219,23 @@ const ManagerHomeScreen = () => {
               
               <View style={styles.durationColumn}>
                 <Text style={styles.durationValue}>
-                  {formatDuration(userTimeEntries[0].hours_worked || 0)}
+                  {formatDuration(userTimeEntries[0].hours_worked || 
+                    calculateDuration(userTimeEntries[0].clockIn, userTimeEntries[0].clockOut!))}
                 </Text>
                 <Text style={styles.durationLabel}>Duration</Text>
               </View>
               
               <View style={styles.timeColumn}>
                 <Text style={styles.timeLabel}>Ended</Text>
-                {userTimeEntries[0].clockOut ? (
-                  <>
-                    <Text style={styles.timeValue}>{formatTime(userTimeEntries[0].clockOut)}</Text>
-                    <Text style={styles.dateValue}>{formatDate(userTimeEntries[0].clockOut)}</Text>
-                  </>
-                ) : (
-                  <Text style={styles.ongoingText}>In progress</Text>
-                )}
+                <Text style={styles.timeValue}>{formatTime(userTimeEntries[0].clockOut!)}</Text>
+                <Text style={styles.dateValue}>{formatDate(userTimeEntries[0].clockOut!)}</Text>
               </View>
             </View>
+          </View>
+        ) : (
+          <View style={styles.card}>
+            <Text style={styles.cardTitle}>Latest Activity</Text>
+            <Text style={styles.noDataText}>No approved shifts yet</Text>
           </View>
         )}
 
@@ -251,20 +263,15 @@ const ManagerHomeScreen = () => {
                       
                       <View style={styles.shiftDurationBadge}>
                         <Text style={styles.shiftDurationText}>
-                          {formatDuration(shift.hours_worked || 0)}
+                          {formatDuration(shift.hours_worked || 
+                            calculateDuration(shift.clockIn, shift.clockOut!))}
                         </Text>
                       </View>
                       
                       <View style={styles.shiftTimeColumn}>
                         <Text style={styles.shiftTimeLabel}>End:</Text>
-                        {shift.clockOut ? (
-                          <>
-                            <Text style={styles.shiftTimeValue}>{formatTime(shift.clockOut)}</Text>
-                            <Text style={styles.shiftDateValue}>{formatDate(shift.clockOut)}</Text>
-                          </>
-                        ) : (
-                          <Text style={styles.activeShiftText}>In progress</Text>
-                        )}
+                        <Text style={styles.shiftTimeValue}>{formatTime(shift.clockOut!)}</Text>
+                        <Text style={styles.shiftDateValue}>{formatDate(shift.clockOut!)}</Text>
                       </View>
                     </View>
                     
@@ -407,16 +414,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginBottom: 16,
   },
-  statusBadge: {
+  completedStatus: {
     paddingHorizontal: 8,
     paddingVertical: 4,
     borderRadius: 12,
-  },
-  completedStatus: {
     backgroundColor: '#d1fae5',
-  },
-  activeStatus: {
-    backgroundColor: '#fef3c7',
   },
   statusText: {
     fontSize: 12,
@@ -474,11 +476,6 @@ const styles = StyleSheet.create({
   durationLabel: {
     fontSize: 12,
     color: '#6b7280',
-  },
-  ongoingText: {
-    fontSize: 14,
-    color: '#f59e0b',
-    fontStyle: 'italic',
   },
   shiftRow: {
     flexDirection: 'row',

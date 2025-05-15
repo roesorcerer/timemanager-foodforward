@@ -40,14 +40,8 @@ const Header: React.FC<HeaderProps> = ({ isVisible, onClose, onOpen }) => {
   // Show loading indicator while checking user state
   if (headerLoading || userInfoLoading) {
     return (
-      <SafeAreaView style={{ backgroundColor: '#2563eb' }}>
-        <View style={{
-          flexDirection: 'row',
-          alignItems: 'center',
-          justifyContent: 'center',
-          paddingHorizontal: 16,
-          height: 64
-        }}>
+      <SafeAreaView style={[styles.safeArea, user?.role === 'admin' ? styles.adminSafeArea : styles.userSafeArea]}>
+        <View style={styles.headerContainer}>
           <ActivityIndicator color="#ffffff" />
         </View>
       </SafeAreaView>
@@ -69,11 +63,8 @@ const Header: React.FC<HeaderProps> = ({ isVisible, onClose, onOpen }) => {
 
   const handleLogoutPress = async () => {
     try {
-      // Clear any stored user data
       await AsyncStorage.multiRemove(['user_data', 'user_role']);
-      // Force refresh user context
       await refreshUser();
-      // Navigate to login
       router.replace('/');
       onClose();
     } catch (error) {
@@ -81,52 +72,27 @@ const Header: React.FC<HeaderProps> = ({ isVisible, onClose, onOpen }) => {
     }
   };
 
-  // Default profile icon when no image is available
   const defaultProfileIcon = { uri: 'https://cdn.pixabay.com/photo/2015/10/05/22/37/blank-profile-picture-973460_1280.png' };
-
-  // Use userInfo.profilePic instead of user.profilePic
   const profilePicture = userInfo?.profilePic ? { uri: userInfo.profilePic } : defaultProfileIcon;
+  const isAdmin = user?.role === 'admin';
 
   return (
     <>
-      <SafeAreaView
-        style={{
-          backgroundColor: '#2563eb',
-          paddingTop: Platform.OS === 'android' ? StatusBar.currentHeight : 0,
-        }}
-      >
-        <View style={{
-          flexDirection: 'row',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          paddingHorizontal: 16,
-          height: 64
-        }}>
-          <TouchableOpacity onPress={onOpen} style={{ padding: 8 }}>
+      <SafeAreaView style={[styles.safeArea, isAdmin ? styles.adminSafeArea : styles.userSafeArea]}>
+        <View style={styles.headerContainer}>
+          <TouchableOpacity onPress={onOpen} style={styles.menuButton}>
             <Ionicons name="menu" size={24} color="#fff" />
           </TouchableOpacity>
 
-          <Text style={{
-            flex: 1,
-            textAlign: 'center',
-            color: 'white',
-            fontWeight: 'bold',
-            fontSize: 18
-          }}>
+          <Text style={styles.headerTitle}>
             Food Forward TimeManager⌚
           </Text>
 
-          <TouchableOpacity onPress={handleProfileNavigation} style={{ padding: 8 }}>
-            <View style={{
-              width: 32,
-              height: 32,
-              borderRadius: 16,
-              overflow: 'hidden',
-              backgroundColor: 'white'
-            }}>
+          <TouchableOpacity onPress={handleProfileNavigation} style={styles.profileButton}>
+            <View style={styles.profileImageContainer}>
               <Image
                 source={profilePicture}
-                style={{ width: '100%', height: '100%' }}
+                style={styles.profileImage}
                 resizeMode="cover"
               />
             </View>
@@ -140,62 +106,30 @@ const Header: React.FC<HeaderProps> = ({ isVisible, onClose, onOpen }) => {
         animationType="slide"
         onRequestClose={onClose}
       >
-        <Pressable
-          style={{
-            flex: 1,
-            backgroundColor: 'rgba(0,0,0,0.3)',
-            justifyContent: 'flex-start'
-          }}
-          onPress={onClose}
-        >
-          <Pressable 
-            style={{
-              width: '80%',
-              backgroundColor: 'white',
-              padding: 16,
-              marginTop: 48,
-              marginLeft: 16,
-              borderRadius: 12,
-              ...Platform.select({
-                web: {
-                  boxShadow: '0 2px 4px rgba(0,0,0,0.1)'
-                },
-                ios: {
-                  shadowColor: '#000',
-                  shadowOffset: { width: 0, height: 2 },
-                  shadowOpacity: 0.1,
-                  shadowRadius: 4,
-                },
-                android: {
-                  elevation: 4
-                }
-              })
-            }}
-            onPress={e => e.stopPropagation()}
-          >
-            <Text style={{ fontSize: 20, fontWeight: 'bold', marginBottom: 12 }}>Menu</Text>
+        <Pressable style={styles.modalOverlay} onPress={onClose}>
+          <Pressable style={styles.modalContent} onPress={e => e.stopPropagation()}>
+            <View style={styles.menuHeader}>
+              <Text style={styles.modalTitle}>Menu</Text>
+              <TouchableOpacity onPress={onClose} style={styles.closeButton}>
+                <Ionicons name="close" size={24} color="#1f2937" />
+              </TouchableOpacity>
+            </View>
 
-            {user?.role === 'admin' ? (
-              <AdminHeaderView onClose={onClose} />
-            ) : (
-              <EmployeeHeaderView onClose={onClose} />
-            )}
+            <View style={styles.menuItemsContainer}>
+              {isAdmin ? (
+                <AdminHeaderView onClose={onClose} />
+              ) : (
+                <EmployeeHeaderView onClose={onClose} />
+              )}
 
-            <TouchableOpacity onPress={() => { handleProfileNavigation(); onClose(); }}>
-              <Text style={{ fontSize: 16, color: '#1f2937', paddingVertical: 8 }}>
-                User Profile
-              </Text>
-            </TouchableOpacity>
+              <TouchableOpacity onPress={() => { handleProfileNavigation(); onClose(); }}>
+                <Text style={styles.menuItem}>User Profile</Text>
+              </TouchableOpacity>
 
-            <TouchableOpacity onPress={handleLogoutPress} style={{ marginTop: 16 }}>
-              <Text style={{ fontSize: 16, color: '#ef4444', fontWeight: 'bold' }}>
-                Logout
-              </Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity onPress={onClose} style={{ marginTop: 16, alignSelf: 'flex-end' }}>
-              <Text style={{ fontSize: 14, color: '#3b82f6' }}>Close</Text>
-            </TouchableOpacity>
+              <TouchableOpacity onPress={handleLogoutPress} style={styles.logoutButton}>
+                <Text style={styles.logoutText}>Logout</Text>
+              </TouchableOpacity>
+            </View>
           </Pressable>
         </Pressable>
       </Modal>
@@ -203,34 +137,133 @@ const Header: React.FC<HeaderProps> = ({ isVisible, onClose, onOpen }) => {
   );
 };
 
+const styles = StyleSheet.create({
+  safeArea: {
+    paddingTop: Platform.OS === 'android' ? StatusBar.currentHeight : 0,
+  },
+  adminSafeArea: {
+    backgroundColor: '#1a1a1a', // Dark theme for admin
+  },
+  userSafeArea: {
+    backgroundColor: '#2563eb', // Light blue for users
+  },
+  headerContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 16,
+    height: 64,
+  },
+  menuButton: {
+    padding: 8,
+  },
+  headerTitle: {
+    flex: 1,
+    textAlign: 'center',
+    color: 'white',
+    fontWeight: 'bold',
+    fontSize: 18,
+  },
+  profileButton: {
+    padding: 8,
+  },
+  profileImageContainer: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    overflow: 'hidden',
+    backgroundColor: 'white',
+    borderWidth: 2,
+    borderColor: 'rgba(255,255,255,0.3)',
+  },
+  profileImage: {
+    width: '100%',
+    height: '100%',
+  },
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.3)',
+    justifyContent: 'flex-start',
+  },
+  modalContent: {
+    width: '60%',
+    maxWidth: 280,
+    height: '100%',
+    backgroundColor: 'white',
+    borderTopRightRadius: 12,
+    borderBottomRightRadius: 12,
+    ...Platform.select({
+      web: {
+        boxShadow: '2px 0 4px rgba(0,0,0,0.1)',
+      },
+      ios: {
+        shadowColor: '#000',
+        shadowOffset: { width: 2, height: 0 },
+        shadowOpacity: 0.1,
+        shadowRadius: 4,
+      },
+      android: {
+        elevation: 4,
+      },
+    }),
+  },
+  menuHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    padding: 16,
+    borderBottomWidth: 1,
+    borderBottomColor: '#e5e7eb',
+  },
+  menuItemsContainer: {
+    flex: 1,
+    paddingVertical: 8,
+  },
+  modalTitle: {
+    fontSize: 18,
+    fontWeight: 'bold',
+    color: '#1f2937',
+  },
+  menuItem: {
+    fontSize: 15,
+    color: '#1f2937',
+    paddingVertical: 12,
+    paddingHorizontal: 16,
+  },
+  logoutButton: {
+    marginTop: 'auto',
+    padding: 16,
+    borderTopWidth: 1,
+    borderTopColor: '#e5e7eb',
+  },
+  logoutText: {
+    fontSize: 15,
+    color: '#ef4444',
+    fontWeight: 'bold',
+  },
+  closeButton: {
+    padding: 4,
+  },
+});
+
 const AdminHeaderView = ({ onClose }: { onClose: () => void }) => {
   const router = useRouter();
   return (
     <>
       <TouchableOpacity onPress={() => { router.push('/(admin)/manager'); onClose(); }}>
-        <Text style={{ fontSize: 16, color: '#1f2937', paddingVertical: 8 }}>
-          Home Screen
-        </Text>
+        <Text style={styles.menuItem}>Home Screen</Text>
       </TouchableOpacity>
       <TouchableOpacity onPress={() => { router.push('/(admin)/pending'); onClose(); }}>
-        <Text style={{ fontSize: 16, color: '#1f2937', paddingVertical: 8 }}>
-          Approve Shifts
-        </Text>
+        <Text style={styles.menuItem}>Approve Shifts</Text>
       </TouchableOpacity>
       <TouchableOpacity onPress={() => { router.push('/(admin)/tasks'); onClose(); }}>
-        <Text style={{ fontSize: 16, color: '#1f2937', paddingVertical: 8 }}>
-          Manage Tasks
-        </Text>
+        <Text style={styles.menuItem}>Manage Tasks</Text>
       </TouchableOpacity>
       <TouchableOpacity onPress={() => { router.push('/(admin)/listemployee'); onClose(); }}>
-        <Text style={{ fontSize: 16, color: '#1f2937', paddingVertical: 8 }}>
-          Manage Employees
-        </Text>
+        <Text style={styles.menuItem}>Manage Employees</Text>
       </TouchableOpacity>
       <TouchableOpacity onPress={() => { router.push('/(admin)/dashboard'); onClose(); }}>
-        <Text style={{ fontSize: 16, color: '#1f2937', paddingVertical: 8 }}>
-          Admin Reports
-        </Text>
+        <Text style={styles.menuItem}>Admin Reports</Text>
       </TouchableOpacity>
     </>
   );
@@ -241,14 +274,10 @@ const EmployeeHeaderView = ({ onClose }: { onClose: () => void }) => {
   return (
     <>
       <TouchableOpacity onPress={() => { router.push('/home'); onClose(); }}>
-        <Text style={{ fontSize: 16, color: '#1f2937', paddingVertical: 8 }}>
-          Home
-        </Text>
+        <Text style={styles.menuItem}>Home</Text>
       </TouchableOpacity>
       <TouchableOpacity onPress={() => { router.push('/userReports'); onClose(); }}>
-        <Text style={{ fontSize: 16, color: '#1f2937', paddingVertical: 8 }}>
-          My Reports
-        </Text>
+        <Text style={styles.menuItem}>My Reports</Text>
       </TouchableOpacity>
     </>
   );

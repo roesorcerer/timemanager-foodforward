@@ -10,7 +10,7 @@ const __dirname = dirname(__filename);
 const app = express();
 
 // Open DB
-const dbPath = process.env.DB_PATH || join(__dirname, "db.sqlite");
+const dbPath = process.env.DB_PATH || join(__dirname, "./data/db.sqlite");
 console.log(`Attempting to open database at: ${dbPath}`);
 
 const db = new sqlite3.Database(dbPath, err => {

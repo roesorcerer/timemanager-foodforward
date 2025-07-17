@@ -503,7 +503,7 @@ export const useClockShift = (
   return {
     isClockedIn,
     currentShift,
-    timer,
+    timer: elapsedTime,
     weeklyHours,
     approvedHours,
     pendingHours,

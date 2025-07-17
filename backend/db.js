@@ -105,9 +105,13 @@ db.serialize(() => {
 const now   = new Date().toISOString();
 const users = [
   ['JehM07AQAiNYk3aeEFjZGSqUVPy2', 'Rowan Stratton', 'astratt89@gmail.com', '', 10, 'admin', now, now],
-  ['u4plnAEc2VP3L2gzKQhIBlmgIvv1', 'Test User', 'test@example.com', '', 10, 'user', now, now],
   ['PHMOiH5MHhg74lWouJKfCi1IaKA2', 'Rowan Stratton', 'strat238@d.umn.edu', '', 10, 'user', now, now],
-  ['bYeEQVXTRwbnKKyn4P1yAsYwJZN2', 'Pavel Novikau', 'novik011@d.umn.edu', '', 10, 'admin', now, now]
+
+  ['bYeEQVXTRwbnKKyn4P1yAsYwJZN2', 'Pavel Novikau', 'novik011@d.umn.edu', '', 10, 'admin', now, now],
+  ['bYPEQVZTRwb34KKyn4P1yAsYwJZ2', 'Pavlo Nazaranko', 'novikovpavel031@gmail.com', '', 10, 'user', now, now],
+
+  ['u4plnAEc2VP3L2gzKQhIBlmgIvv1', 'Test User', 'test@example.com', '', 10, 'user', now, now],
+  
 ];
 
 const tasks = [
@@ -118,7 +122,7 @@ const tasks = [
 // UPSERT statements
 const insertSql = `
   INSERT INTO users (id, name, email, profilePic, max_hours, role, createdAt, updatedAt)
-  VALUES (?, ?, ?, ?, ?, ?, ?)
+  VALUES (?, ?, ?, ?, ?, ?, ?, ?)
   ON CONFLICT(id) DO UPDATE SET
     name       = excluded.name,
     email      = excluded.email,

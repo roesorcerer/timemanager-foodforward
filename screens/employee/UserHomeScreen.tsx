@@ -130,10 +130,9 @@ const UserHomeScreen = () => {
 
   // Calculate approved and pending hours from the time management data
   const approvedHours = approvedShifts.reduce((total, shift) => total + (shift.duration || 0) / 3600, 0);
-  const pendingHours = pendingShifts.reduce((total, shift) => total + (shift.duration || 0) / 3600, 0);
+
 
   const approvedPercentage = (approvedHours / maxWeeklyHours) * 100;
-  const pendingPercentage = (pendingHours / maxWeeklyHours) * 100;
 
   const formatTime = (seconds: number) => {
     const h = Math.floor(seconds / 3600);
@@ -179,13 +178,11 @@ const UserHomeScreen = () => {
 
           <View style={styles.progressBar}>
             <View style={[styles.progressBarFill, { width: `${approvedPercentage}%`, backgroundColor: '#16a34a' }]} />
-            <View style={[styles.progressBarFill, { width: `${pendingPercentage}%`, backgroundColor: '#3b82f6' }]} />
           </View>
 
           <View style={styles.progressTextContainer}>
             <Text style={styles.progressText}>
               <Text style={{ color: '#16a34a' }}>{approvedHours.toFixed(1)}</Text>
-              <Text style={{ color: '#3b82f6' }}> + {pendingHours.toFixed(1)}</Text>
               /{maxWeeklyHours} hours
             </Text>
           </View>
@@ -242,7 +239,6 @@ const UserHomeScreen = () => {
         visible={isModalVisible}
         onClose={() => setIsModalVisible(false)}
         onSave={handleSaveEntry}
-        onConfirm={handleSaveEntry}
         userId={userId}
         shiftId=""
         taskId={selectedTask}

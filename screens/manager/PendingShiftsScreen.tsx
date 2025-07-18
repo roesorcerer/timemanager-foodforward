@@ -373,7 +373,7 @@ export default function PendingShiftsScreen() {
               hour: '2-digit',
               minute: '2-digit'
             }) : '',
-            tasks: selectedShift?.taskId || '',
+            tasks: selectedShift?.taskName || '',
             description: selectedShift?.description || ''
           }}
           onAccept={handleApprove}

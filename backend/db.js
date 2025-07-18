@@ -115,8 +115,9 @@ const users = [
 ];
 
 const tasks = [
-  ['1w34few', 'Cooking'],
-  ['3rurseu', 'Dishes']
+  ['1w34few', 'Cooking', 'Cooking Various Stuff'],
+  ['3rurseu', 'Dishes', 'Dish Pit'],
+  ['145hell', 'Organizing Boxes', 'Boxonian Org']
 ];
 
 // UPSERT statements
@@ -133,8 +134,8 @@ const insertSql = `
 `;
 
 const insertSqlTasks = `
-  INSERT INTO tasks (id, name)
-  VALUES (?, ?)
+  INSERT INTO tasks (id, name, description)
+  VALUES (?, ?, ?)
   ON CONFLICT(id) DO UPDATE SET
     name = excluded.name;
 `;
@@ -147,8 +148,8 @@ users.forEach(userRow => {
   });
 });
 
-tasks.forEach(([id, name]) => {
-  db.run(insertSqlTasks, [id, name], err => {
+tasks.forEach(([id, name, description]) => {
+  db.run(insertSqlTasks, [id, name, description], err => {
     if (err) console.error("Task insert error:", err.message);
     else     console.log(`Upserted task "${name}"`);
   });

@@ -23,7 +23,6 @@ import { useTaskList } from '../../hooks/useTasks';
 interface ManualEntryModalProps {
   visible: boolean;
   onClose: () => void;
-  onConfirm: () => void;
   taskId: string;
   setTaskId: (taskId: string) => void;
   onSave: (entry: TimeEntry) => void;
@@ -37,7 +36,6 @@ const ManualEntryModal: React.FC<ManualEntryModalProps> = ({
   visible,
   onClose,
   onSave,
-  onConfirm,
   userId,
   shiftId,
   taskId,

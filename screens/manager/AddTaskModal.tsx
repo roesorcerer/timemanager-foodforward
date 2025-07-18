@@ -1,8 +1,9 @@
 // screens/AddTaskModal.tsx
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Modal, View, Text, TextInput, StyleSheet, TouchableOpacity, ActivityIndicator } from 'react-native';
 import { FontAwesome5 } from '@expo/vector-icons';
 import { Task } from '../../models/Task';
+import taskService from '../../services/taskService';
 
 //TO DO: Add and remove tasks from sqlite 
 
@@ -11,41 +12,98 @@ import { Task } from '../../models/Task';
 interface AddTaskModalProps {
   visible: boolean;
   onClose: () => void;
-  onAdd: (newTask: { id: string | number; name: string; description?: string }) => void;
+  onAdd: (newTask: Task) => void;
+  taskId: string;
+  setTaskId:(taskId: string) => void;
+  taskName: string;
+  setTaskName: (taskName: string) => void; 
+  taskDescription: string;
+  setDescription: (desc: string) => void;
+
 }
 
-const AddTaskModal: React.FC<AddTaskModalProps> = ({ visible, onClose, onAdd }) => {
+const AddTaskModal: React.FC<AddTaskModalProps> = ({ 
+  visible, 
+  onClose, 
+  onAdd,
+  taskId,
+  taskName,
+  setTaskName,
+  taskDescription,
+  setDescription,
+}) => {
   // State for the task name input
-  const [name, setName] = useState('');
-  
-  // State for the task description input
-  const [description, setDescription] = useState('');
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<string>('');
+  const [isLoading, setIsLoading] = useState<boolean>(false);
+  //////////////////////////////////
 
-  // Handles the Add button click in the modal
-  const handleAdd = async () => {
-    if (!name) {
-      setError('Please fill in the task name');
-      return;
-    }
 
-    setLoading(true);
+  useEffect(() => {
+    if(visible) resetModal();
+  }, [visible]);
+
+  const resetModal = () => {
+    // Clear Name and Description
+    setTaskName('');
+    setDescription('');
+  }
+
+  //Placeholder ID generator
+  function generateTaskId(): string {
+  const chars = 'abcdefghijklmnopqrstuvwxyz0123456789';
+  let id = '';
+  for (let i = 0; i < 7; i++) {
+    const randomIndex = Math.floor(Math.random() * chars.length);
+    id += chars[randomIndex];
+  }
+  return id;
+}
+  /////////////////////////////////////////////
+
+  const validateAndSave = async () => {
+    setError('');
+
+    // Validate the required fields
+    if(!taskName) return setError('Please give the task a name.')
+    if(!taskDescription) return setError('Please describe the task.')
+    
+    setIsLoading(true);
+    
     try {
-      await onAdd({ id: '', name, description });
-      setName('');
-      setDescription('');
-      setError(null);
+
+      //Create the new task
+      const newTask = {
+        id: generateTaskId(),
+        name: taskName,
+        description: taskDescription
+      };
+
+      console.log('Sending new task:', newTask);
+
+      const savedTask = await taskService.createTask(newTask);
+      console.log('Saved Task: ', savedTask);
+
+      //Call onAdd with the saved Task
+      onAdd(savedTask);
+
+      //Close the modal
       onClose();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to add task');
+
+      
+    } catch (e: any) {
+        console.error('Error in validateAndSave:', e);
+        setError(e.message || 'Failed to create a task');
     } finally {
-      setLoading(false);
+        setIsLoading(false);
     }
+    
   };
 
+
+
+
   return (
-    <Modal visible={visible} transparent animationType="slide">
+    <Modal visible={visible} transparent animationType="slide" >
       <View style={styles.modalContainer}>
         <View style={styles.modalContent}>
           <Text style={styles.modalTitle}>Add New Task</Text>
@@ -66,8 +124,8 @@ const AddTaskModal: React.FC<AddTaskModalProps> = ({ visible, onClose, onAdd }) 
               <TextInput
                 style={styles.input}
                 placeholder="Task Name"
-                value={name}
-                onChangeText={setName}
+                value={taskName}
+                onChangeText={setTaskName}
               />
             </View>
 
@@ -76,7 +134,7 @@ const AddTaskModal: React.FC<AddTaskModalProps> = ({ visible, onClose, onAdd }) 
               <TextInput
                 style={styles.input}
                 placeholder="Task Description"
-                value={description}
+                value={taskDescription}
                 onChangeText={setDescription}
                 multiline
                 numberOfLines={3}
@@ -91,14 +149,12 @@ const AddTaskModal: React.FC<AddTaskModalProps> = ({ visible, onClose, onAdd }) 
             
             <TouchableOpacity 
               style={styles.acceptButton} 
-              onPress={handleAdd}
-              disabled={loading}
+              onPress={validateAndSave}
             >
-              {loading ? (
-                <ActivityIndicator color="#000" size={48}/>
-              ) : (
+                
+             
                 <Text style={styles.buttonText}>Add</Text>
-              )}
+             
             </TouchableOpacity>
           </View>
         </View>

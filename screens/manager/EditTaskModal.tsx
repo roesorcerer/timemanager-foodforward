@@ -24,14 +24,11 @@ const EditTaskModal: React.FC<EditTaskModalProps> = ({ visible, onClose, task, o
     setDescription(task.description);
   }, [task]);
 
-  const handleSave = () => {
+  const handleSave = async () => {
     const updatedTask: Task = {
       ...task,
       name: name,
       description: description,
-      status: task.status || 'active',
-      createdAt: task.createdAt,
-      updatedAt: new Date().toISOString()
     };
     onSave(updatedTask);
   };

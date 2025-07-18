@@ -23,11 +23,7 @@ const initDatabase = () => {
     `CREATE TABLE IF NOT EXISTS tasks (
       id TEXT PRIMARY KEY,
       name TEXT NOT NULL,
-      description TEXT,
-      status TEXT DEFAULT 'active',
-      createdAt TEXT,
-      updatedAt TEXT,
-      priority TEXT DEFAULT 'medium'
+      description TEXT
     );`
   );
 };
@@ -37,10 +33,7 @@ if (isExpoGo) {
   initDatabase();
 }
 
-// Helper function to ensure valid priority value
-const getValidPriority = (priority: Task['priority']): string => {
-  return priority === 'low' || priority === 'medium' || priority === 'high' ? priority : 'medium';
-};
+
 
 // Helper function to ensure valid SQLite bind value
 const ensureValidBindValue = (value: any): string | number | null => {
@@ -152,11 +145,7 @@ export const useCreateTask = () => {
       if (isExpoGo && db) {
         // Create task in SQLite
         const task: Task = {
-          ...newTask,
-          status: 'active',
-          createdAt: new Date().toISOString(),
-          updatedAt: new Date().toISOString(),
-          priority: 'medium'
+          ...newTask
         };
 
         await db.runAsync(
@@ -165,10 +154,6 @@ export const useCreateTask = () => {
             task.id,
             task.name,
             task.description || '',
-            task.status,
-            task.createdAt,
-            task.updatedAt,
-            task.priority
           ]
         );
         setLoading(false);

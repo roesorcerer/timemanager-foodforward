@@ -11,9 +11,14 @@ import { Task } from '../../models/Task';
 const TaskManagerScreen = () => {
   // Fetch tasks from database
   const { tasks, loading: tasksLoading, error: tasksError, refreshTasks } = useTaskList();
-  const { createTask, loading: creatingTask, error: createError } = useCreateTask();
   const { updateTask, loading: updatingTask, error: updateError } = useUpdateTask();
   const { deleteTask, loading: deletingTask, error: deleteError } = useDeleteTask();
+
+
+  // ADDING TASKS HOOKS
+  const [taskId, setTaskId] = useState('');
+  const [taskName, setTaskName] = useState('');
+  const [taskDescription, setDescription] = useState('');
 
   // Keeps track of which task is currently selected for editing
   const [selectedTask, setSelectedTask] = useState<Task | null>(null);
@@ -26,6 +31,9 @@ const TaskManagerScreen = () => {
 
   // Controls whether the add task modal is shown
   const [isRemoveModalVisible, setRemoveModalVisible] = useState(false);
+
+
+
 
   // Opens the edit modal with the selected task
   const openEditModal = (task: Task) => {
@@ -44,20 +52,9 @@ const TaskManagerScreen = () => {
   };
 
   // Saves a new task to database and updates the UI
-  const handleSaveNewTask = async (newTask: { id: string | number; name: string; description?: string }) => {
-    if (!newTask.name.trim()) return; // If Task Name is empty, don't save
-
-    const taskToAdd = {
-      id: Date.now().toString(), // Generate a unique ID
-      name: newTask.name.trim(),
-      description: newTask.description?.trim() || '',
-    };
-
-    const createdTask = await createTask(taskToAdd);
-    if (createdTask) {
-      refreshTasks(); // Refresh the task list
-      setAddModalVisible(false);
-    }
+  const handleSaveNewTask = async () => {
+    refreshTasks();
+    setAddModalVisible(false);
   };
 
   // Saves changes made to an existing task
@@ -70,7 +67,7 @@ const TaskManagerScreen = () => {
     if (success) {
       refreshTasks(); // Refresh the task list
       setEditModalVisible(false);
-    }
+    } 
   };
 
   const handleSaveRemovedTask = async (taskId: string | number) => {
@@ -100,6 +97,7 @@ const TaskManagerScreen = () => {
     );
   }
 
+  
   return (
     <View style={styles.container}>
       <ScrollView>
@@ -108,7 +106,7 @@ const TaskManagerScreen = () => {
           <Text style={styles.header}>Task Manager</Text>
           <TouchableOpacity
             style={styles.addButton}
-            onPress={handleAddTask}
+            onPress={() => setAddModalVisible(true)}
           >
             <FontAwesome5 name="plus" size={16} color="#fff" />
             <Text style={styles.addButtonText}>Add Task</Text>
@@ -146,6 +144,7 @@ const TaskManagerScreen = () => {
                   <Text style={styles.detailText}>{task.description}</Text>
                 </View>
               </View>
+              
             </View>
           ))}
         </View>
@@ -166,6 +165,12 @@ const TaskManagerScreen = () => {
         visible={isAddModalVisible}
         onClose={() => setAddModalVisible(false)}
         onAdd={handleSaveNewTask}
+        taskId = {taskId}
+        setTaskId = {setTaskId}
+        taskName = {taskName}
+        setTaskName = {setTaskName}
+        taskDescription = {taskDescription}
+        setDescription = {setDescription}
       />
 
       <RemoveTaskModal

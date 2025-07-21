@@ -5,8 +5,6 @@ import { FontAwesome5 } from '@expo/vector-icons';
 import { Task } from '../../models/Task';
 import taskService from '../../services/taskService';
 
-//TO DO: Add and remove tasks from sqlite 
-
 
 // Props that are passed to the modal
 interface AddTaskModalProps {
@@ -70,7 +68,6 @@ const AddTaskModal: React.FC<AddTaskModalProps> = ({
     setIsLoading(true);
     
     try {
-
       //Create the new task
       const newTask = {
         id: generateTaskId(),

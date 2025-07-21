@@ -14,8 +14,6 @@ const TaskManagerScreen = () => {
   const { updateTask, loading: updatingTask, error: updateError } = useUpdateTask();
   const { deleteTask, loading: deletingTask, error: deleteError } = useDeleteTask();
 
-
-  // ADDING TASKS HOOKS
   const [taskId, setTaskId] = useState('');
   const [taskName, setTaskName] = useState('');
   const [taskDescription, setDescription] = useState('');
@@ -33,22 +31,10 @@ const TaskManagerScreen = () => {
   const [isRemoveModalVisible, setRemoveModalVisible] = useState(false);
 
 
-
-
   // Opens the edit modal with the selected task
   const openEditModal = (task: Task) => {
     setSelectedTask(task);
     setEditModalVisible(true);
-  };
-
-  // Opens the modal for adding a new task
-  const handleAddTask = () => {
-    setAddModalVisible(true);
-  };
-
-  // Opens the modal for deleting a task
-  const handleRemoveTask = () => {
-    setRemoveModalVisible(true);
   };
 
   // Saves a new task to database and updates the UI
@@ -56,6 +42,13 @@ const TaskManagerScreen = () => {
     refreshTasks();
     setAddModalVisible(false);
   };
+
+  // Confirms task removal and updates the UI
+  const handleDeletedTask = async () => {
+    refreshTasks(); // Refresh the task list
+    setRemoveModalVisible(false);
+  };
+
 
   // Saves changes made to an existing task
   const handleSaveEditedTask = async (updatedTask: Task) => {
@@ -68,14 +61,6 @@ const TaskManagerScreen = () => {
       refreshTasks(); // Refresh the task list
       setEditModalVisible(false);
     } 
-  };
-
-  const handleSaveRemovedTask = async (taskId: string | number) => {
-    const success = await deleteTask(taskId.toString());
-    if (success) {
-      refreshTasks(); // Refresh the task list
-      setRemoveModalVisible(false);
-    }
   };
 
   if (tasksLoading) {
@@ -104,13 +89,26 @@ const TaskManagerScreen = () => {
         {/* Header */}
         <View style={styles.headerContainer}>
           <Text style={styles.header}>Task Manager</Text>
-          <TouchableOpacity
-            style={styles.addButton}
-            onPress={() => setAddModalVisible(true)}
-          >
-            <FontAwesome5 name="plus" size={16} color="#fff" />
-            <Text style={styles.addButtonText}>Add Task</Text>
-          </TouchableOpacity>
+
+          {/* Button Group on the right side of the screen */}
+          <View style = {styles.buttonGroup}>  
+            <TouchableOpacity
+              style={styles.addButton}
+              onPress={() => setAddModalVisible(true)} // Opens the add task modal
+            >
+              <FontAwesome5 name="plus" size={16} color="#fff" />
+              <Text style={styles.buttonText}>Add Task</Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={styles.removeButton}
+              onPress={() => setRemoveModalVisible(true)} // Opens the remove task modal
+            >
+              <FontAwesome5 name="minus" size={16} color="#fff" />
+              <Text style={styles.buttonText}>Remove Task</Text>
+            </TouchableOpacity>
+          
+          </View>
         </View>
 
         {/* Task List */}
@@ -127,13 +125,9 @@ const TaskManagerScreen = () => {
                 <View style={styles.buttonRow}>
                   <TouchableOpacity
                     style={styles.editButton}
-                    onPress={() => openEditModal(task)}>
-                    <Text style={styles.buttonText}>Edit</Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity
-                    style={styles.deleteButton}
-                    onPress={() => handleRemoveTask()}>
-                    <Text style={styles.buttonText}>Delete</Text>
+                    onPress={() => openEditModal(task)}
+                  > 
+                    <Text style={styles.editButtonText}>Edit</Text>
                   </TouchableOpacity>
                 </View>
               </View>
@@ -175,9 +169,9 @@ const TaskManagerScreen = () => {
 
       <RemoveTaskModal
         visible={isRemoveModalVisible}
-        tasks={tasks}
         onClose={() => setRemoveModalVisible(false)}
-        onConfirm={handleSaveRemovedTask}
+        onDelete={handleDeletedTask}
+        tasks={tasks}
       />
     </View>
   );
@@ -218,6 +212,13 @@ const styles = StyleSheet.create({
     fontWeight: '600', 
     color: '#1f2937' 
   },
+
+  buttonGroup: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+
   addButton: {
     backgroundColor: '#4CAF50',
     flexDirection: 'row',
@@ -227,7 +228,18 @@ const styles = StyleSheet.create({
     borderRadius: 20,
     gap: 8
   },
-  addButtonText: {
+
+  removeButton: {
+    backgroundColor: '#af0606ff',
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    borderRadius: 20,
+    gap: 8
+  },
+  
+  buttonText: {
     color: '#fff',
     fontWeight: '600',
     fontSize: 14
@@ -293,7 +305,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12, 
     paddingVertical: 6 
   },
-  buttonText: { 
+  editButtonText: { 
     fontSize: 14, 
     fontWeight: '600', 
     color: '#000' 

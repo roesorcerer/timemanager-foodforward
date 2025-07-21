@@ -1,39 +1,69 @@
 // components/RemoveTaskModal.tsx
-import React, { useState } from 'react';
-import { View, Text, Pressable, FlatList, Modal, StyleSheet, TouchableOpacity, ActivityIndicator } from 'react-native';
+import React, { useState, useEffect } from 'react';
+import { Modal, View, Text, TextInput, StyleSheet, TouchableOpacity, ActivityIndicator, FlatList, Pressable } from 'react-native';
 import { FontAwesome5 } from '@expo/vector-icons';
 import { Task } from '../../models/Task';
+import taskService from '../../services/taskService';
 
+// Props that are passed to the modal
 interface RemoveTaskModalProps {
   visible: boolean;
-  tasks: Task[];
   onClose: () => void;
-  onConfirm: (taskId: string | number) => void;
+  onDelete: (deletedTask: Task) => void;
+  tasks: Task[];
 }
 
-const RemoveTaskModal: React.FC<RemoveTaskModalProps> = ({ visible, tasks, onClose, onConfirm }) => {
-  const [selectedTask, setSelectedTask] = useState<string | number | null>(null);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+const RemoveTaskModal: React.FC<RemoveTaskModalProps> = ({ 
+  visible, 
+  onClose,
+  onDelete,
+  tasks, 
+}) => {
+  const [selectedTask, setSelectedTask] = useState<string | null>(null);
+  const [isLoading, setIsLoading] = useState<boolean>(false);
+  const [error, setError] = useState<string>('');
 
-  const handleRemove = async () => {
-    if (selectedTask === null) {
-      setError('Please select a task to remove');
-      return;
-    }
 
-    setLoading(true);
-    try {
-      await onConfirm(selectedTask);
-      setSelectedTask(null);
-      setError(null);
-      onClose();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to remove task');
+// Reset the selected task each time the modal is brought up
+useEffect(() =>{
+  if (visible) resetSelection();
+}, [visible]);
+
+const resetSelection = () => {
+  setSelectedTask(null);
+};
+
+
+const validateAndDelete = async () => {
+  setError('');
+
+  // Validate Selection
+  if(!selectedTask) return setError('Please select a task.');
+
+  // Task chosen to be deleted identified by the task id
+  const taskToDelete = tasks.find((task) => task.id === selectedTask);
+
+  if (!taskToDelete) return setError('Selected task not found.');
+
+  setIsLoading(true);
+
+  try {
+    await taskService.deleteTask(selectedTask);
+
+    // Call onDelete with the saved deleted Task
+    onDelete(taskToDelete);
+
+    // Close the modal
+    onClose();
+    
+    } catch (e: any) {
+        console.error('Error in validateAndDelete:', e);
+        setError(e.message || 'Failed to create a task');
     } finally {
-      setLoading(false);
+        setIsLoading(false);
     }
-  };
+
+};
 
   return (
     <Modal visible={visible} transparent animationType="slide">
@@ -52,23 +82,31 @@ const RemoveTaskModal: React.FC<RemoveTaskModalProps> = ({ visible, tasks, onClo
               <Text style={styles.taskName}>Select Task</Text>
             </View>
 
-            <FlatList
-              data={tasks}
-              keyExtractor={(item) => item.id.toString()}
-              renderItem={({ item }) => (
-                <Pressable
-                  style={[
-                    styles.taskItem,
-                    selectedTask === item.id && styles.selectedTaskItem
-                  ]}
-                  onPress={() => setSelectedTask(item.id)}
-                >
-                  <FontAwesome5 name="clipboard" size={16} color="#515151" style={styles.taskIcon} />
-                  <Text style={styles.taskItemText}>{item.name}</Text>
-                </Pressable>
-              )}
-              style={styles.taskList}
-            />
+            {/* Task List */}
+            {tasks.map((task) => (
+              <TouchableOpacity
+                key={task.id}
+                style={[
+                  styles.card,
+                  selectedTask === task.id && styles.selectedTaskItem
+                ]}
+                onPress={() => setSelectedTask(task.id)}
+              >
+                <View style={styles.topRow}>
+                  <View style={styles.taskRow}>
+                    <FontAwesome5 name='tasks' size={30} color='#515151' />
+                    <Text style={styles.taskName}>{task.name}</Text>
+                  </View>
+                </View>
+
+                <View style={styles.detailGrid}>
+                <View style={styles.detailItem}>
+                  <FontAwesome5 name='clipboard' size={20} color='#030303' />
+                  <Text style={styles.detailText}>{task.description}</Text>
+                </View>
+                </View>
+              </TouchableOpacity>
+            ))}
           </View>
 
           <View style={styles.buttonRow}>
@@ -78,14 +116,11 @@ const RemoveTaskModal: React.FC<RemoveTaskModalProps> = ({ visible, tasks, onClo
             
             <TouchableOpacity 
               style={styles.acceptButton} 
-              onPress={handleRemove}
-              disabled={loading || selectedTask === null}
+              onPress={validateAndDelete}
             >
-              {loading ? (
-                <ActivityIndicator color="#000" size={48}/>
-              ) : (
-                <Text style={styles.buttonText}>Remove</Text>
-              )}
+                
+              <Text style={styles.buttonText}>Remove</Text>
+             
             </TouchableOpacity>
           </View>
         </View>
@@ -95,6 +130,33 @@ const RemoveTaskModal: React.FC<RemoveTaskModalProps> = ({ visible, tasks, onClo
 };
 
 const styles = StyleSheet.create({
+  topRow: { 
+    flexDirection: 'row', 
+    justifyContent: 'space-between', 
+    alignItems: 'center', 
+    marginBottom: 12 
+  },
+  taskRow: { 
+    flexDirection: 'row', 
+    alignItems: 'center' 
+  },
+
+  detailGrid: { 
+    flexDirection: 'row', 
+    flexWrap: 'wrap', 
+    justifyContent: 'space-between' 
+  },
+  detailItem: { 
+    width: '100%', 
+    flexDirection: 'row', 
+    alignItems: 'center', 
+    marginBottom: 8 
+  },
+  detailText: { 
+    marginLeft: 8, 
+    fontSize: 13, 
+    color: '#030303' 
+  },
   modalContainer: {
     flex: 1,
     justifyContent: 'center',

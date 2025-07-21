@@ -5,12 +5,12 @@ import { FontAwesome5 } from '@expo/vector-icons';
 import EditTaskModal from '../manager/EditTaskModal';
 import AddTaskModal from '../manager/AddTaskModal';
 import RemoveTaskModal from '../manager/RemoveTaskModal';
-import { useTaskList, useCreateTask, useUpdateTask, useDeleteTask } from '../../hooks/useTasks';
+import { useTaskList } from '../../hooks/useTasks';
 import { Task } from '../../models/Task';
 
 const TaskManagerScreen = () => {
   // Fetch tasks from database
-  const { tasks, loading: tasksLoading, error: tasksError, refreshTasks } = useTaskList();
+  const { tasks, refreshTasks } = useTaskList();
 
   const [taskId, setTaskId] = useState('');
   const [taskName, setTaskName] = useState('');
@@ -25,7 +25,7 @@ const TaskManagerScreen = () => {
   // Controls AddTaskModal visibility
   const [isAddModalVisible, setAddModalVisible] = useState(false);
 
-  // Controls whether the add task modal is shown
+ // Controls RemoveTaskModal visibility
   const [isRemoveModalVisible, setRemoveModalVisible] = useState(false);
 
   // Saves a new task to database and updates the UI
@@ -52,26 +52,6 @@ const TaskManagerScreen = () => {
     setEditModalVisible(true);
   };
 
-
-
-  if (tasksLoading) {
-    return (
-      <View style={styles.loadingContainer}>
-        <ActivityIndicator
-            size={48} 
-            color="#000"
-/>
-      </View>
-    );
-  }
-
-  if (tasksError) {
-    return (
-      <View style={styles.errorContainer}>
-        <Text style={styles.errorText}>{tasksError}</Text>
-      </View>
-    );
-  }
 
   
   return (

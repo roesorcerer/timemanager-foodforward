@@ -3,6 +3,7 @@ import React, { useState, useEffect } from 'react';
 import { Modal, View, Text, TextInput, StyleSheet, TouchableOpacity, ActivityIndicator } from 'react-native';
 import { FontAwesome5 } from '@expo/vector-icons';
 import { Task } from '../../models/Task';
+import taskService from '../../services/taskService';
 
 // Props that are passed to the modal
 interface EditTaskModalProps {
@@ -12,25 +13,61 @@ interface EditTaskModalProps {
   onSave: (updatedTask: Task) => void;
 }
 
-const EditTaskModal: React.FC<EditTaskModalProps> = ({ visible, onClose, task, onSave }) => {
+const EditTaskModal: React.FC<EditTaskModalProps> = ({ 
+  visible,
+  onClose, 
+  task, 
+  onSave 
+}) => {
   const [name, setName] = useState(task.name);
   const [description, setDescription] = useState(task.description);
-  const [loading, setLoading] = useState(false);
+  const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   // Update the name and description based on the task which was selected
   useEffect(() => {
+    if(visible) resetModal();
+  }, [visible]);
+
+  const resetModal = () => {
+    // Clear Name and Description
     setName(task.name);
     setDescription(task.description);
-  }, [task]);
+  }
 
-  const handleSave = async () => {
-    const updatedTask: Task = {
-      ...task,
-      name: name,
-      description: description,
-    };
-    onSave(updatedTask);
+  const validateAndUpdate = async () => {
+    setError('');
+
+    // Validate the required fields
+    if(!name || name.trim() === '') return setError('Please give the task a name.');
+    if(!description || description.trim() === '') return setError('Please describe the task.');
+
+    setIsLoading(true);
+
+    try {
+      const updatedTask = {
+        name: name,
+        description: description
+      };
+
+      const savedUpdatedTask = await taskService.updateTask(task.id, updatedTask);
+      onSave(savedUpdatedTask);
+
+      //Close the modal
+      onClose();
+
+      
+
+    } catch (e: any) {
+        console.error('Error in validateAndUpdate:', e);
+        setError(e.message || 'Failed to update a task');
+    } finally {
+        setIsLoading(false);
+    }
+
+
+
+
   };
 
   return (
@@ -80,14 +117,12 @@ const EditTaskModal: React.FC<EditTaskModalProps> = ({ visible, onClose, task, o
             
             <TouchableOpacity 
               style={styles.acceptButton} 
-              onPress={handleSave}
-              disabled={loading}
+              onPress={validateAndUpdate}
             >
-              {loading ? (
-                <ActivityIndicator color="#000" size={48}/>
-              ) : (
+                
+             
                 <Text style={styles.buttonText}>Save</Text>
-              )}
+             
             </TouchableOpacity>
           </View>
         </View>

@@ -11,8 +11,6 @@ import { Task } from '../../models/Task';
 const TaskManagerScreen = () => {
   // Fetch tasks from database
   const { tasks, loading: tasksLoading, error: tasksError, refreshTasks } = useTaskList();
-  const { updateTask, loading: updatingTask, error: updateError } = useUpdateTask();
-  const { deleteTask, loading: deletingTask, error: deleteError } = useDeleteTask();
 
   const [taskId, setTaskId] = useState('');
   const [taskName, setTaskName] = useState('');
@@ -30,13 +28,6 @@ const TaskManagerScreen = () => {
   // Controls whether the add task modal is shown
   const [isRemoveModalVisible, setRemoveModalVisible] = useState(false);
 
-
-  // Opens the edit modal with the selected task
-  const openEditModal = (task: Task) => {
-    setSelectedTask(task);
-    setEditModalVisible(true);
-  };
-
   // Saves a new task to database and updates the UI
   const handleSaveNewTask = async () => {
     refreshTasks();
@@ -44,24 +35,24 @@ const TaskManagerScreen = () => {
   };
 
   // Confirms task removal and updates the UI
-  const handleDeletedTask = async () => {
+  const handleSaveDeletedTask = async () => {
     refreshTasks(); // Refresh the task list
     setRemoveModalVisible(false);
   };
 
-
-  // Saves changes made to an existing task
-  const handleSaveEditedTask = async (updatedTask: Task) => {
-    const success = await updateTask(updatedTask.id.toString(), {
-      name: updatedTask.name,
-      description: updatedTask.description || '',
-    });
-
-    if (success) {
-      refreshTasks(); // Refresh the task list
-      setEditModalVisible(false);
-    } 
+  // Confirms task edit and updates the UI
+  const handleSaveEditedTask = async () => {
+    refreshTasks(); // Refresh the task list
+    setRemoveModalVisible(false);
   };
+
+  // Opens the edit modal with the selected task
+  const openEditModal = (task: Task) => {
+    setSelectedTask(task);
+    setEditModalVisible(true);
+  };
+
+
 
   if (tasksLoading) {
     return (
@@ -145,6 +136,7 @@ const TaskManagerScreen = () => {
       </ScrollView>
 
       {/* Show Edit Modal */}
+      {/* Conditionally Render Modal only once task has been selected */}
       {selectedTask && (
         <EditTaskModal
           visible={isEditModalVisible}
@@ -170,7 +162,7 @@ const TaskManagerScreen = () => {
       <RemoveTaskModal
         visible={isRemoveModalVisible}
         onClose={() => setRemoveModalVisible(false)}
-        onDelete={handleDeletedTask}
+        onDelete={handleSaveDeletedTask}
         tasks={tasks}
       />
     </View>

@@ -33,7 +33,6 @@ const AddTaskModal: React.FC<AddTaskModalProps> = ({
   // State for the task name input
   const [error, setError] = useState<string>('');
   const [isLoading, setIsLoading] = useState<boolean>(false);
-  //////////////////////////////////
 
 
   useEffect(() => {
@@ -62,8 +61,8 @@ const AddTaskModal: React.FC<AddTaskModalProps> = ({
     setError('');
 
     // Validate the required fields
-    if(!taskName) return setError('Please give the task a name.')
-    if(!taskDescription) return setError('Please describe the task.')
+    if(!taskName) return setError('Please give the task a name.');
+    if(!taskDescription) return setError('Please describe the task.');
     
     setIsLoading(true);
     

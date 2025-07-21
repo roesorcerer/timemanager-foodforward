@@ -32,7 +32,7 @@ class TimeEntryService {
     }
   }
 
-  async updateTimeEntry(id: string, timeEntry: Partial<TimeEntry>): Promise<TimeEntry> {
+  async updateTimeEntry(id: number, timeEntry: Partial<TimeEntry>): Promise<TimeEntry> {
     try {
       const response = await api.put(`/api/time-entries/${id}`, timeEntry);
       return response.data;
@@ -41,6 +41,20 @@ class TimeEntryService {
       throw error;
     }
   }
+
+  async determineTimeEntry(id: number, status: 'approved' | 'rejected'): Promise<TimeEntry> {
+    try {
+      const response = await api.post('/api/time/approve-shift', {
+        shiftId: id,
+        approvalStatus: status,
+      });
+      return response.data;
+    } catch (error) {
+      console.error('Error approving time entry:', error);
+      throw error;
+    }
+  }
+
 
   async deleteTimeEntry(id: string): Promise<void> {
     try {

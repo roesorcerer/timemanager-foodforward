@@ -90,8 +90,13 @@ export const useAdminDashboard = (userId: string) => {
         .filter(entry => entry.approvalStatus === 'rejected' && entry.clockOut)
         .sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime());
 
+      const sortedPendingEntries = entriesWithUserNames
+        .filter(entry => entry.approvalStatus === 'pending' && entry.clockOut)
+        .sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime());
+
       console.log('[useAdminDashboard] Sorted approved entries:', sortedApprovedEntries);
       console.log('[useAdminDashboard] Sorted rejected entries:', sortedRejectedEntries);
+      console.log('[useAdminDashboard] Sorted pendingentries:', sortedPendingEntries);
 
       setUsers(usersArray);
       setUserTimeEntries(sortedApprovedEntries);

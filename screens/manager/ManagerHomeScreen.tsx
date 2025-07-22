@@ -15,6 +15,10 @@ import { useAdminDashboard } from '../../hooks/useAdminDashboard';
 import { useHeaderUser } from '../../context/HeaderUserContext';
 import { useTaskList } from '../../hooks/useTasks';
 
+
+// FIX: USER TIME ENTRIES BEING APPROVED
+
+
 const ManagerHomeScreen = () => {
   const router = useRouter();
   const { user, loading: userLoading } = useHeaderUser();

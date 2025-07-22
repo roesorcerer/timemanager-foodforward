@@ -6,6 +6,7 @@ import { useTimeEntryList } from '../../hooks/useTimeEntry';
 import { TimeEntry } from 'models/TimeEntry';
 import { useTaskList } from '../../hooks/useTasks';
 import ApproveTimeEntryModal from '../manager/ApproveTimeEntryModal';
+import RejectTimeEntryModal from '../manager/RejectTimeEntryModal';
 
 
 // Temporary solution to determening the duration of the shift
@@ -101,7 +102,7 @@ return (
                   </TouchableOpacity>
                   <TouchableOpacity
                     style={styles.rejectButton}
-                    onPress={() => {}}
+                    onPress={() => openRejectModal(entry)}
                   > 
                     <Text style={styles.editButtonText}>Reject</Text>
                   </TouchableOpacity>
@@ -157,6 +158,15 @@ return (
           onClose={() => setApproveModalVisible(false)}
           time_entry={selectedTimeEntry}
           onApprove={handleSaveApprovedEntry}
+        />
+      )}
+
+      {selectedTimeEntry && (
+        <RejectTimeEntryModal
+          visible={isRejectModalVisible}
+          onClose={() => setRejectModalVisible(false)}
+          time_entry={selectedTimeEntry}
+          onReject={handleSaveApprovedEntry}
         />
       )}
     </View>

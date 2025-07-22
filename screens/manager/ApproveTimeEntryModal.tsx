@@ -1,4 +1,4 @@
-// screens/EditTaskModal.tsx
+// screens/ApproveTimeEntryModal.tsx
 import React, { useState, useEffect } from 'react';
 import { Modal, View, Text, TextInput, StyleSheet, TouchableOpacity, ActivityIndicator } from 'react-native';
 import { FontAwesome5 } from '@expo/vector-icons';
@@ -107,7 +107,7 @@ return (
               onPress={validateAndApprove}
             >
                 
-              <Text style={styles.buttonText}>Remove</Text>
+              <Text style={styles.buttonText}>Approve</Text>
              
             </TouchableOpacity>
           </View>

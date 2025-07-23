@@ -45,7 +45,7 @@ db.serialize(() => {
 
   db.run(`
     CREATE TABLE IF NOT EXISTS time_entries (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      entryId TEXT PRIMARY KEY,
       userId TEXT NOT NULL,
       clockIn TEXT NOT NULL,
       clockOut TEXT,
@@ -74,6 +74,21 @@ db.serialize(() => {
     if (err) console.error('Error creating tasks table:', err);
     else console.log('Tasks table created/verified');
   });
+
+  db.run(`
+    CREATE TABLE IF NOT EXISTS time_entry_performed_tasks (
+        timeEntryId INTEGER NOT NULL,
+        taskId TEXT NOT NULL,
+        PRIMARY KEY (timeEntryId, taskId),
+        FOREIGN KEY (timeEntryId) REFERENCES time_entries(id) ON DELETE CASCADE,
+        FOREIGN KEY (taskId) REFERENCES tasks(id)
+
+    );
+  `, (err) => {
+    if (err) console.error('Error creating entry tasks table:', err);
+    else console.log('Entry Tasks table created/verified');
+  });
+
 
   // Verify tables exist and show their contents
   db.all("SELECT name FROM sqlite_master WHERE type='table'", (err, tables) => {
@@ -140,6 +155,11 @@ const insertSqlTasks = `
     name = excluded.name;
 `;
 
+const insertSqlEntryTasks = `
+  INSERT INTO time_entry_performed_tasks (timeEntryId, taskId)
+  VALUES (?, ?)
+`;
+
 // map & run
 users.forEach(userRow => {
   db.run(insertSql, userRow, err => {
@@ -158,6 +178,7 @@ tasks.forEach(([id, name, description]) => {
 // Add more test entries with different times
 const testEntries = [
   {
+    entryId: '1',
     userId: 'JehM07AQAiNYk3aeEFjZGSqUVPy2',
     clockIn: new Date(Date.now() - 3600000).toISOString(), // 1 hour ago
     clockOut: new Date().toISOString(),
@@ -168,6 +189,7 @@ const testEntries = [
     updatedAt: new Date().toISOString()
   },
   {
+    entryId: '2',
     userId: 'u4plnAEc2VP3L2gzKQhIBlmgIvv1',
     clockIn: new Date(Date.now() - 7200000).toISOString(), // 2 hours ago
     clockOut: new Date(Date.now() - 3600000).toISOString(),
@@ -178,6 +200,7 @@ const testEntries = [
     updatedAt: new Date(Date.now() - 3600000).toISOString()
   },
   {
+    entryId: '3',
     userId: 'PHMOiH5MHhg74lWouJKfCi1IaKA2',
     clockIn: new Date(Date.now() - 10800000).toISOString(), // 3 hours ago
     clockOut: new Date(Date.now() - 7200000).toISOString(),
@@ -189,17 +212,34 @@ const testEntries = [
   }
 ];
 
+
+const testTaskEntry = [
+  {
+    timeEntryId: 1, 
+    taskId: '1w34few',
+  },
+  {
+    timeEntryId: 2, 
+    taskId: '3rurseu'
+  },
+  {
+    timeEntryId: 3, 
+    taskId: '145hell'
+  }
+];
+
 // Update the insert statement to handle conflicts properly
 const insertTimeEntry = `
   INSERT INTO time_entries (
-    userId, clockIn, clockOut, isClockedIn, taskId, 
+    entryId, userId, clockIn, clockOut, isClockedIn, taskId, 
     description, createdAt, updatedAt
-  ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+  ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
 `;
 
 // Insert test entries
 testEntries.forEach(entry => {
   db.run(insertTimeEntry, [
+    entry.entryId,
     entry.userId,
     entry.clockIn,
     entry.clockOut,
@@ -213,5 +253,19 @@ testEntries.forEach(entry => {
     else console.log('Inserted test time entry');
   });
 });
+
+testTaskEntry.forEach(entry => {
+  db.run(insertSqlEntryTasks, [
+    entry.timeEntryId,
+    entry.taskId,
+  ], (err) => {
+    if (err) console.error('Error inserting test time entry task:', err);
+    else console.log('Inserted test time entry task');
+  });
+});
+
+
+
+
 
 export { app, db };

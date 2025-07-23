@@ -1,7 +1,10 @@
+import 'react-native-get-random-values';
 import api from './api';
 import { API_URL } from '../config/env';
 import { TimeEntry } from '../models/TimeEntry';
 import { AxiosError } from 'axios';
+import { v4 as uuidv4 } from 'uuid';
+
 
 export class TimeService {
   /**
@@ -154,7 +157,9 @@ export class TimeService {
    */
   async createManualEntry(entry: Partial<TimeEntry>): Promise<TimeEntry> {
     try {
-      const response = await api.post('/api/time/createtime', entry);
+      const entryId = uuidv4();
+      const newEntry = {...entry, entryId};
+      const response = await api.post('/api/time/createtime', newEntry);
       return response.data;
     } catch (error) {
       console.error('Error creating manual entry:', error);

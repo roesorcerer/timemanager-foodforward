@@ -10,6 +10,7 @@ import {
   ScrollView,
   KeyboardAvoidingView,
   ActivityIndicator,
+  FlatList
 } from 'react-native';
 import { Picker } from '@react-native-picker/picker';
 import { FontAwesome5 } from '@expo/vector-icons';
@@ -51,6 +52,8 @@ const ManualEntryModal: React.FC<ManualEntryModalProps> = ({
   const [showCalendar, setShowCalendar] = useState<boolean>(false);
   const [showClockInPicker, setShowClockInPicker] = useState<boolean>(false);
   const [showClockOutPicker, setShowClockOutPicker] = useState<boolean>(false);
+  const [selectedTaskIds, setSelectedTaskIds] = useState<string[]>([]);
+
 
   const { tasks, loading: tasksLoading, error: tasksError } = useTaskList();
 
@@ -114,7 +117,7 @@ const ManualEntryModal: React.FC<ManualEntryModalProps> = ({
     // Validate required fields
     if (outDT <= inDT) return setError('Clock-out must be after clock-in.');
     if (!taskId) return setError('Please select a task.');
-    if (!description) return setError('Please enter a description.');
+   // if (!description) return setError('Please enter a description.'); // Shift Description can be empty
     
     setIsLoading(true);
     try {
@@ -214,7 +217,7 @@ const ManualEntryModal: React.FC<ManualEntryModalProps> = ({
               )}
             </View>
             {/* Description */}
-            <TextInput style={[styles.input, styles.textArea]} placeholder="Description..." value={description} onChangeText={setDescription} multiline numberOfLines={3} />
+            <TextInput style={[styles.input, styles.textArea]} placeholder="Shift Comments..." value={description} onChangeText={setDescription} multiline numberOfLines={3} />
             {/* Error */}
             {error ? <Text style={styles.error}>{error}</Text> : null}
           </ScrollView>
@@ -229,6 +232,32 @@ const ManualEntryModal: React.FC<ManualEntryModalProps> = ({
 };
 
 const styles = StyleSheet.create({
+  //user_refining:
+  checkboxItem: {
+  flexDirection: 'row',
+  alignItems: 'center',
+  marginBottom: 8,
+},
+
+checkbox: {
+  width: 20,
+  height: 20,
+  borderWidth: 1,
+  borderColor: '#ccc',
+  marginRight: 10,
+  justifyContent: 'center',
+  alignItems: 'center',
+},
+
+checked: {
+  width: 12,
+  height: 12,
+  backgroundColor: '#3b82f6',
+},
+
+checkboxLabel: {
+  fontSize: 16,
+},
   container: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', alignItems: 'center', padding: 16 },
   modal: { width: '100%', backgroundColor: '#fff', borderRadius: 12, overflow: 'hidden' },
   header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 12, backgroundColor: '#f3f4f6' },

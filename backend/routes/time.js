@@ -86,7 +86,7 @@ router.get('/entries', (req, res) => {
     console.log('Fetching all time entries...');
     const sql = `
         SELECT 
-            t.id,
+            t.entryId,
             t.userId,
             COALESCE(u.name, 'Unknown Employee') as userName,
             t.clockIn,
@@ -182,6 +182,7 @@ router.post('/createtime', (req, res) => {
     console.log('Raw request body:', JSON.stringify(req.body, null, 2));
 
     const timeEntry = {
+        entryId: req.body.entryId,
         userId: req.body.userId,
         clockIn: req.body.clockIn,
         clockOut: req.body.clockOut,
@@ -198,7 +199,7 @@ router.post('/createtime', (req, res) => {
     console.log('Processed time entry:', JSON.stringify(timeEntry, null, 2));
 
     // Validate all required fields
-    const requiredFields = ['userId', 'clockIn', 'duration', 'hours_worked', 'taskId', 'description'];
+    const requiredFields = ['entryId','userId', 'clockIn', 'duration', 'hours_worked', 'taskId', 'description'];
     const missingFields = requiredFields.filter(field => {
         // Special handling for numeric fields that can be 0
         if (field === 'duration' || field === 'hours_worked') {
@@ -217,6 +218,7 @@ router.post('/createtime', (req, res) => {
 
     const sql = `
         INSERT INTO time_entries (
+            entryId,
             userId,
             clockIn,
             clockOut,
@@ -228,10 +230,11 @@ router.post('/createtime', (req, res) => {
             approvalStatus,
             createdAt,
             updatedAt
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `;
 
     const params = [
+        timeEntry.entryId,
         timeEntry.userId,
         timeEntry.clockIn,
         timeEntry.clockOut,
@@ -254,11 +257,9 @@ router.post('/createtime', (req, res) => {
             return res.status(500).json({ error: 'Failed to create time entry', details: err.message });
         }
 
-        const entryId = this.lastID;
-        console.log('Created time entry with ID:', entryId);
 
         // Fetch and return the created entry
-        db.get('SELECT * FROM time_entries WHERE id = ?', [entryId], (err, row) => {
+        db.get('SELECT * FROM time_entries WHERE entryId = ?', [timeEntry.entryId], (err, row) => {
             if (err) {
                 console.error('Error fetching created time entry:', err);
                 return res.status(500).json({ error: 'Failed to fetch created time entry' });
@@ -267,7 +268,7 @@ router.post('/createtime', (req, res) => {
             console.log('=== END: Create Time Entry ===');
             return res.status(201).json({
                 message: 'Time entry created successfully',
-                timeEntryId: entryId,
+                timeEntryId: timeEntry.entryId,
                 entry: row
             });
         });
@@ -652,7 +653,7 @@ router.get('/latest-completed', (req, res) => {
     console.log('Fetching latest completed entries...');
     const sql = `
         SELECT 
-            t.id,
+            t.entryId,
             t.userId,
             COALESCE(u.name, 'Unknown Employee') as userName,
             t.clockIn,
@@ -711,7 +712,7 @@ router.get('/pending-shifts', (req, res) => {
     console.log('Fetching pending shifts...');
     const sql = `
         SELECT 
-            t.id,
+            t.entryId,
             t.userId,
             COALESCE(u.name, 'Unknown Employee') as userName,
             t.clockIn,
@@ -766,7 +767,7 @@ router.get('/recent-processed', (req, res) => {
     console.log('Fetching recent processed entries...');
     const sql = `
         SELECT 
-            t.id,
+            t.entryId,
             t.userId,
             COALESCE(u.name, 'Unknown Employee') as userName,
             t.clockIn,
@@ -933,8 +934,6 @@ router.post('/manualentry', (req, res) => {
             return res.status(500).json({ error: 'Failed to create manual time entry', details: err.message });
         }
 
-        const entryId = this.lastID;
-        console.log('Created manual time entry with ID:', entryId);
 
         // Fetch and return the created entry
         db.get('SELECT * FROM time_entries WHERE id = ?', [entryId], (err, row) => {

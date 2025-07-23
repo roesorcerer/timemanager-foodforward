@@ -4,6 +4,7 @@ import { API_URL } from '../config/env';
 import { Shift } from '../models/Shift';
 
 export const useTimeManagement = (userId: string) => {
+  const [userEntries, setUserEntries] = useState<TimeEntry[]>([]);
   const [currentShift, setCurrentShift] = useState<TimeEntry | null>(null);
   const [isClockedIn, setIsClockedIn] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -43,7 +44,7 @@ export const useTimeManagement = (userId: string) => {
       const activeShift = entries.find((entry: TimeEntry) => {
         const isActive = entry.isClockedIn === 1 && (!entry.clockOut || entry.clockOut === '');
         console.log('Checking entry for active status:', {
-          id: entry.id,
+          entryId: entry.entryId,
           isClockedIn: entry.isClockedIn,
           clockOut: entry.clockOut,
           isActive,
@@ -59,6 +60,7 @@ export const useTimeManagement = (userId: string) => {
       console.log('Setting isClockedIn state to:', isCurrentlyClocked);
       
       // Update states atomically
+      setUserEntries(entries);
       setCurrentShift(activeShift || null);
       setIsClockedIn(isCurrentlyClocked);
 
@@ -163,6 +165,7 @@ export const useTimeManagement = (userId: string) => {
   }, [fetchUserData]);
 
   return {
+    userEntries,
     currentShift,
     isClockedIn,
     setIsClockedIn,

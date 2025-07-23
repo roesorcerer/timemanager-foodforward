@@ -1,5 +1,5 @@
 export interface TimeEntry {
-  id: string;
+  entryId: string;
   userId: string;
   clockIn: string;
   clockOut: string | null;

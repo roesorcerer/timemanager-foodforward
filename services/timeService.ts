@@ -27,7 +27,7 @@ export class TimeService {
       console.log(`[TimeService] Found ${entries.length} entries`);
       
       return entries.map((entry: any) => ({
-        id: entry.id || 0,
+        entryId: entry.entryId || 0,
         userId: entry.userId || '',
         userName: entry.userName || '',
         clockIn: entry.clockIn || '',
@@ -53,6 +53,7 @@ export class TimeService {
     }
   }
 
+  
   /**
    * Fetches pending and approved shifts
    */
@@ -126,18 +127,38 @@ export class TimeService {
     }
   }
 
-  /**
-   * Creates a new clock-in entry
-   */
-  async clockIn(userId: string): Promise<TimeEntry> {
-    try {
-      const response = await api.post('/api/time/clockin', { userId });
-      return response.data;
-    } catch (error) {
-      console.error('Error clocking in:', error);
-      throw new Error('Failed to clock in');
-    }
+/**
+ * Creates a new clock-in entry
+ */
+async clockIn(userId: string): Promise<TimeEntry> {
+  try {
+    const now = new Date().toISOString();
+    const entryId = uuidv4();
+
+    const clockInEntry = {
+      entryId,
+      userId,
+      clockIn: now,
+      clockOut: null,
+      isClockedIn: 1,
+      duration: 0,
+      hours_worked: 0,
+      taskId: 'default',
+      description: 'Clocked in',
+      approvalStatus: 'pending',
+      createdAt: now,
+      updatedAt: now,
+    };
+
+    const response = await api.post('/api/time/clockin', clockInEntry);
+    return response.data.entry;
+  } catch (error) {
+    console.error('Error clocking in:', error);
+    throw new Error('Failed to clock in');
   }
+}
+
+
 
   /**
    * Creates a new clock-out entry
@@ -155,12 +176,12 @@ export class TimeService {
   /**
    * Creates a manual time entry
    */
-  async createManualEntry(entry: Partial<TimeEntry>): Promise<TimeEntry> {
+  async createManualEntry(entry: Partial<TimeEntry> & { selectedTaskIds?: string[] }): Promise<TimeEntry> {
     try {
       const entryId = uuidv4();
       const newEntry = {...entry, entryId};
       const response = await api.post('/api/time/createtime', newEntry);
-      return response.data;
+      return response.data.entry;
     } catch (error) {
       console.error('Error creating manual entry:', error);
       throw new Error('Failed to create manual time entry');
@@ -241,6 +262,8 @@ export class TimeService {
     }
   }
 }
+
+
 
 // Export a singleton instance
 export default new TimeService(); 

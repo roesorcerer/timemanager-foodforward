@@ -220,6 +220,8 @@ router.post('/createtime', (req, res) => {
         updatedAt: req.body.updatedAt || new Date().toISOString()
     };
 
+    const selectedTaskIds = req.body.selectedTaskIds || [];
+
     console.log('Processed time entry:', JSON.stringify(timeEntry, null, 2));
 
     // Validate all required fields
@@ -286,23 +288,169 @@ router.post('/createtime', (req, res) => {
             return res.status(500).json({ error: 'Failed to create time entry', details: err.message });
         }
 
+        if (Array.isArray(selectedTaskIds) && selectedTaskIds.length > 0) {
+            const sql = `
+                INSERT INTO time_entry_performed_tasks (timeEntryId, taskId)
+                VALUES (?, ?)
+            `;
+            const statement = db.prepare(sql);
 
-        // Fetch and return the created entry
+            let completed = 0;
+            let hasError = false;
+
+            selectedTaskIds.forEach((taskId) => {
+                statement.run(timeEntry.entryId, taskId, (err) => {
+                    if (err) {
+                        console.error(`Failed to insert performed task (${taskId}):`, err.message);
+                        hasError = true;
+                    }
+                    completed++;
+
+                    if (completed === selectedTaskIds.length) {
+                        statement.finalize((finalizeErr) => {
+                            if (finalizeErr) {
+                                console.error('Error finalizing time_entry_performed_tasks statement:', finalizeErr.message);
+                            }
+
+                            // Fetch and return the created entry
+                            db.get('SELECT * FROM time_entries WHERE entryId = ?', [timeEntry.entryId], (err, row) => {
+                                if (err) {
+                                    console.error('Error fetching created time entry:', err);
+                                    return res.status(500).json({ error: 'Failed to fetch created time entry' });
+                                }
+                                console.log('Retrieved created entry:', JSON.stringify(row, null, 2));
+                                console.log('=== END: Create Time Entry ===');
+                                return res.status(201).json({
+                                    message: 'Time entry created successfully',
+                                    timeEntryId: timeEntry.entryId,
+                                    entry: row
+                                });
+                            });
+                        });
+                    }
+        });
+    });
+} else {
+    // No performed tasks, just return the time entry
+    db.get('SELECT * FROM time_entries WHERE entryId = ?', [timeEntry.entryId], (err, row) => {
+        if (err) {
+            console.error('Error fetching created time entry:', err);
+            return res.status(500).json({ error: 'Failed to fetch created time entry' });
+        }
+        console.log('Retrieved created entry:', JSON.stringify(row, null, 2));
+        console.log('=== END: Create Time Entry ===');
+        return res.status(201).json({
+            message: 'Time entry created successfully',
+            timeEntryId: timeEntry.entryId,
+            entry: row
+        });
+    });
+}
+
+    });
+
+});
+
+
+router.post('/clockin', (req, res) => {
+    console.log('=== START: Clock In Entry ===');
+    console.log('Raw request body:', JSON.stringify(req.body, null, 2));
+
+    const timeEntry = {
+        entryId: req.body.entryId,
+        userId: req.body.userId,
+        clockIn: req.body.clockIn,
+        clockOut: req.body.clockOut || null,
+        isClockedIn: req.body.isClockedIn || 1,
+        hours_worked: req.body.hours_worked || 0,
+        duration: req.body.duration || 0,
+        taskId: req.body.taskId || 'default',
+        description: req.body.description || 'Clocked in',
+        approvalStatus: req.body.approvalStatus || 'pending',
+        createdAt: req.body.createdAt,
+        updatedAt: req.body.updatedAt,
+    };
+
+    console.log('Processed clock-in time entry:', JSON.stringify(timeEntry, null, 2));
+
+    const requiredFields = ['entryId', 'userId', 'clockIn', 'duration', 'hours_worked', 'taskId'];
+    const missingFields = requiredFields.filter(field => {
+        if (field === 'duration' || field === 'hours_worked') {
+            return timeEntry[field] === undefined || timeEntry[field] === null;
+        }
+        return !timeEntry[field];
+    });
+
+    if (missingFields.length > 0) {
+        console.error('Missing required fields:', missingFields);
+        return res.status(400).json({
+            error: 'Missing required fields',
+            missingFields
+        });
+    }
+
+    if (timeEntry.description === '') {
+        timeEntry.description = null;
+    }
+
+    const sql = `
+        INSERT INTO time_entries (
+            entryId,
+            userId,
+            clockIn,
+            clockOut,
+            isClockedIn,
+            hours_worked,
+            duration,
+            taskId,
+            description,
+            approvalStatus,
+            createdAt,
+            updatedAt
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `;
+
+    const params = [
+        timeEntry.entryId,
+        timeEntry.userId,
+        timeEntry.clockIn,
+        timeEntry.clockOut,
+        timeEntry.isClockedIn,
+        timeEntry.hours_worked,
+        timeEntry.duration,
+        timeEntry.taskId,
+        timeEntry.description,
+        timeEntry.approvalStatus,
+        timeEntry.createdAt,
+        timeEntry.updatedAt
+    ];
+
+    console.log('SQL query:', sql);
+    console.log('SQL parameters:', JSON.stringify(params, null, 2));
+
+    db.run(sql, params, function(err) {
+        if (err) {
+            console.error('Error creating clock-in entry:', err);
+            return res.status(500).json({ error: 'Failed to create clock-in entry', details: err.message });
+        }
+
         db.get('SELECT * FROM time_entries WHERE entryId = ?', [timeEntry.entryId], (err, row) => {
             if (err) {
-                console.error('Error fetching created time entry:', err);
-                return res.status(500).json({ error: 'Failed to fetch created time entry' });
+                console.error('Error fetching clock-in entry:', err);
+                return res.status(500).json({ error: 'Failed to fetch clock-in entry' });
             }
-            console.log('Retrieved created entry:', JSON.stringify(row, null, 2));
-            console.log('=== END: Create Time Entry ===');
+
+            console.log('Retrieved clock-in entry:', JSON.stringify(row, null, 2));
+            console.log('=== END: Clock In Entry ===');
             return res.status(201).json({
-                message: 'Time entry created successfully',
+                message: 'Clock-in entry created successfully',
                 timeEntryId: timeEntry.entryId,
                 entry: row
             });
         });
     });
 });
+
 
 /**
  * @swagger

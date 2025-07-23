@@ -5,6 +5,7 @@ import Button from '../../components/Button';
 import ManualEntryModal from '@/screens/employee/ManualEntryModal';
 import { Colors } from '../../constants/Theme';
 import { useClockShift } from '../../hooks/useClockShift';
+import timeService from '../../services/timeService';
 import { auth } from '../../config/firebase';
 import ClockOutModal from './ClockOutModal';
 import { router } from 'expo-router';
@@ -18,7 +19,7 @@ const UserHomeScreen = () => {
   const userId = user?.id || '';
   const maxWeeklyHours = user?.max_hours ?? 10;
 
-  const {
+ const {
     userEntries,
     currentShift,
     isClockedIn,
@@ -31,7 +32,7 @@ const UserHomeScreen = () => {
     refresh
   } = useTimeManagement(userId);
 
-  const {
+    const {
     timer,
     weeklyHours,
     clockIn,
@@ -42,12 +43,15 @@ const UserHomeScreen = () => {
 
   const loading = timeManagementLoading || clockShiftLoading;
 
+
   const [description, setDescription] = useState('');
   const [selectedTask, setSelectedTask] = useState('');
-  const [isModalVisible, setIsModalVisible] = useState(false);
+  const [isManualModalVisible, setIsManualModalVisible] = useState(false);
   const [isClockOutModalVisible, setIsClockOutModalVisible] = useState(false);
   const [taskOptions, setTaskOptions] = useState<Task[]>([]);
   const [loadingTasks, setLoadingTasks] = useState(false);
+
+
 
   useEffect(() => {
     if (userId) {
@@ -73,8 +77,8 @@ const UserHomeScreen = () => {
     }
   };
 
-  const handleSaveEntry = () => {
-    setIsModalVisible(false);
+  const handleSaveManualEntry = () => {
+    setIsManualModalVisible(false);
   };
 
   const handleClockButtonPress = async () => {
@@ -91,6 +95,7 @@ const UserHomeScreen = () => {
       }
     }
   };
+
 
   const handleConfirmClockOut = async () => {
     if (!selectedTask) {
@@ -225,7 +230,7 @@ const UserHomeScreen = () => {
 
           <Pressable
             style={styles.actionButton}
-            onPress={() => setIsModalVisible(true)}
+            onPress={() => setIsManualModalVisible(true)}
           >
             <FontAwesome5 name="calendar-plus" size={24} color="#4b5563" />
             <Text style={styles.actionButtonTitle}>Manual Entry</Text>
@@ -236,9 +241,9 @@ const UserHomeScreen = () => {
 
       {/* Modals */}
       <ManualEntryModal
-        visible={isModalVisible}
-        onClose={() => setIsModalVisible(false)}
-        onSave={handleSaveEntry}
+        visible={isManualModalVisible}
+        onClose={() => setIsManualModalVisible(false)}
+        onSave={handleSaveManualEntry}
         userId={userId}
         shiftId=""
         taskId={selectedTask}

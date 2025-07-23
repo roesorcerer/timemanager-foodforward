@@ -20,6 +20,8 @@ import { Calendar } from 'react-native-calendars';
 import { TimeEntry } from '../../models/TimeEntry';
 import timeService from '../../services/timeService';
 import { useTaskList } from '../../hooks/useTasks';
+import  MultiSelector  from '../../components/MultiSelector';
+
 
 interface ManualEntryModalProps {
   visible: boolean;
@@ -53,9 +55,12 @@ const ManualEntryModal: React.FC<ManualEntryModalProps> = ({
   const [showClockInPicker, setShowClockInPicker] = useState<boolean>(false);
   const [showClockOutPicker, setShowClockOutPicker] = useState<boolean>(false);
   const [selectedTaskIds, setSelectedTaskIds] = useState<string[]>([]);
+  
 
 
   const { tasks, loading: tasksLoading, error: tasksError } = useTaskList();
+
+  
 
   useEffect(() => {
     if (visible) resetForm();
@@ -78,11 +83,13 @@ const ManualEntryModal: React.FC<ManualEntryModalProps> = ({
     
     // Clear other fields
     setTaskId('');
+    setSelectedTaskIds([]);
     setDescription('');
     setError('');
     setShowCalendar(false);
     setShowClockInPicker(false);
     setShowClockOutPicker(false);
+    
   };
 
   const combineDateTime = (date: Date, time: Date): Date => {
@@ -109,6 +116,12 @@ const ManualEntryModal: React.FC<ManualEntryModalProps> = ({
     return Math.max(0, Math.floor((outDT.getTime() - inDT.getTime()) / 1000));
   };
 
+  // Remove whitespace
+  const trimDescription = (description: string): string => {
+  return description.trim();
+};
+
+
   const validateAndSave = async () => {
     setError('');
     const inDT = combineDateTime(selectedDate, clockInTime);
@@ -125,6 +138,9 @@ const ManualEntryModal: React.FC<ManualEntryModalProps> = ({
       const duration = calculateDuration();
       const hoursWorked = Number((duration / 3600).toFixed(2)); // Convert seconds to hours, rounded to 2 decimal places
 
+      
+      const trimmedDesc = trimDescription(description);
+
       // Create the complete time entry in one go
       const timeEntry = {
         userId,
@@ -134,10 +150,11 @@ const ManualEntryModal: React.FC<ManualEntryModalProps> = ({
         duration: duration,
         hours_worked: hoursWorked,
         taskId: taskId,
-        description: description,
+        description: trimmedDesc,
         approvalStatus: 'pending' as const,
         createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString()
+        updatedAt: new Date().toISOString(),
+        selectedTaskIds, // Send the tasks to the backend for time_entry_performed_tasks population
       };
 
       console.log('Sending time entry:', timeEntry);
@@ -167,7 +184,7 @@ const ManualEntryModal: React.FC<ManualEntryModalProps> = ({
             <Text style={styles.title}>Clock Out & Task</Text>
             <TouchableOpacity onPress={onClose}><FontAwesome5 name="times" size={20} /></TouchableOpacity>
           </View>
-          <ScrollView contentContainerStyle={styles.body}>
+          <View style={styles.body}>
             {/* Date */}
             <TouchableOpacity style={styles.input} onPress={() => setShowCalendar(!showCalendar)}>
               <Text style={styles.inputText}>{formatDate(selectedDate)}</Text>
@@ -216,11 +233,40 @@ const ManualEntryModal: React.FC<ManualEntryModalProps> = ({
                 </Picker>
               )}
             </View>
+            {/* Task Multi Selection */}
+            <View style={styles.input}>
+              <Text style={styles.label}>Task(s):</Text>
+              {tasksLoading ? (
+                <View style={styles.loadingContainer}>
+                  <ActivityIndicator size="small" color="#3b82f6" />
+                  <Text style={styles.loadingText}>Loading tasks...</Text>
+                </View>
+              ) : tasksError ? (
+                <View style={styles.errorContainer}>
+                  <Text style={styles.errorText}>{tasksError}</Text>
+                  <TouchableOpacity onPress={() => useTaskList().refreshTasks()} style={styles.retryButton}>
+                    <Text style={styles.retryButtonText}>Retry</Text>
+                  </TouchableOpacity>
+                </View>
+              ) : tasks.length === 0 ? (
+                <Text style={styles.noTasksText}>No tasks available</Text>
+              ) : (
+                <MultiSelector
+                  items={tasks}
+                  selectedIds={selectedTaskIds}
+                  setSelectedIds={setSelectedTaskIds}
+                  getId={(task) => task.id}
+                  getLabel={(task) => task.name}
+                />
+                  )}
+            </View>
+
+
             {/* Description */}
             <TextInput style={[styles.input, styles.textArea]} placeholder="Shift Comments..." value={description} onChangeText={setDescription} multiline numberOfLines={3} />
             {/* Error */}
             {error ? <Text style={styles.error}>{error}</Text> : null}
-          </ScrollView>
+          </View>
           <View style={styles.footer}>
             <Button title="Cancel" onPress={onClose} color="#6b7280" width="45%" />
             <Button title={isLoading ? 'Saving...' : 'Save'} onPress={validateAndSave} color="#3b82f6" width="45%" />
@@ -232,32 +278,6 @@ const ManualEntryModal: React.FC<ManualEntryModalProps> = ({
 };
 
 const styles = StyleSheet.create({
-  //user_refining:
-  checkboxItem: {
-  flexDirection: 'row',
-  alignItems: 'center',
-  marginBottom: 8,
-},
-
-checkbox: {
-  width: 20,
-  height: 20,
-  borderWidth: 1,
-  borderColor: '#ccc',
-  marginRight: 10,
-  justifyContent: 'center',
-  alignItems: 'center',
-},
-
-checked: {
-  width: 12,
-  height: 12,
-  backgroundColor: '#3b82f6',
-},
-
-checkboxLabel: {
-  fontSize: 16,
-},
   container: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', alignItems: 'center', padding: 16 },
   modal: { width: '100%', backgroundColor: '#fff', borderRadius: 12, overflow: 'hidden' },
   header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 12, backgroundColor: '#f3f4f6' },

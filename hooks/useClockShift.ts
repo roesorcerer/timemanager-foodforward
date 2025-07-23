@@ -105,7 +105,7 @@ export const useClockShift = (
       const entryDate = new Date(entry.clockIn);
       const inWeek = entryDate >= startOfWeek && entryDate <= endOfWeek;
       if (inWeek) {
-        console.log('  INCLUDED in week:', entry.id, entry.clockIn, 'duration:', entry.duration, 'status:', entry.approvalStatus);
+        console.log('  INCLUDED in week:', entry.entryId, entry.clockIn, 'duration:', entry.duration, 'status:', entry.approvalStatus);
       }
       return inWeek;
     });
@@ -116,7 +116,7 @@ export const useClockShift = (
       .filter(entry => entry.approvalStatus === 'approved' && entry.duration)
       .reduce((total, entry) => {
         const hours = (entry.duration || 0) / 3600;
-        console.log('Adding approved hours:', hours, 'from entry:', entry.id);
+        console.log('Adding approved hours:', hours, 'from entry:', entry.entryId);
         return total + hours;
       }, 0);
 
@@ -124,7 +124,7 @@ export const useClockShift = (
       .filter(entry => entry.approvalStatus === 'pending' && entry.duration)
       .reduce((total, entry) => {
         const hours = (entry.duration || 0) / 3600;
-        console.log('Adding pending hours:', hours, 'from entry:', entry.id);
+        console.log('Adding pending hours:', hours, 'from entry:', entry.entryId);
         return total + hours;
       }, 0);
 
@@ -337,13 +337,13 @@ export const useClockShift = (
       const duration = Math.floor((clockOutTime - clockInTime) / 1000);
 
       console.log('Attempting to clock out:', {
-        shiftId: currentShift.id,
+        shiftId: currentShift.entryId,
         clockOut: now,
         duration,
         isClockedIn: 0
       });
 
-      const res = await fetch(`${API_URL}/api/time/updatetime/${currentShift.id}`, {
+      const res = await fetch(`${API_URL}/api/time/updatetime/${currentShift.entryId}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -377,7 +377,7 @@ export const useClockShift = (
       // Update user entries
       setUserEntries(prevEntries => 
         prevEntries.map(entry => 
-          entry.id === currentShift.id ? updatedEntry : entry
+          entry.entryId === currentShift.entryId ? updatedEntry : entry
         )
       );
       
@@ -422,7 +422,7 @@ export const useClockShift = (
         now
       });
 
-      const res = await fetch(`${API_URL}/api/time/updatetime/${currentShift.id}`, {
+      const res = await fetch(`${API_URL}/api/time/updatetime/${currentShift.entryId}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -458,7 +458,7 @@ export const useClockShift = (
       
       // Update user entries
       const updatedEntries = userEntries.map(entry => 
-        entry.id === currentShift.id ? updatedEntry : entry
+        entry.entryId === currentShift.entryId ? updatedEntry : entry
       );
       setUserEntries(updatedEntries);
       
@@ -481,24 +481,6 @@ export const useClockShift = (
     }
   };
   
-  const fetchLatestShift = async () => {
-    if (!userId) {
-      console.log('No userId provided to fetchLatestShift');
-      return null;
-    }
-    try {
-      const res = await fetch(`${API_URL}/api/time/entries/user/${userId}/latest`);
-      if (!res.ok) {
-        console.error('Failed to fetch latest shift:', res.status, res.statusText);
-        return null;
-      }
-      const data = await res.json();
-      return data.entry || null;
-    } catch (err) {
-      console.error('Error fetching latest shift:', err);
-      return null;
-    }
-  };
 
   return {
     isClockedIn,

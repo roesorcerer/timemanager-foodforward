@@ -2,6 +2,7 @@ import express from 'express';
 import { v4 as uuidv4 } from 'uuid';
 import { db } from '../db.js';
 
+
 const router = express.Router();
 
 /**
@@ -128,6 +129,7 @@ router.get('/entries', (req, res) => {
  *           schema:
  *             type: object
  *             required:
+ *               - entryId
  *               - userId
  *               - clockIn
  *               - duration
@@ -135,29 +137,50 @@ router.get('/entries', (req, res) => {
  *               - taskId
  *               - description
  *             properties:
+ *               entryId:
+ *                 type: string
+ *                 description: Unique ID of the time entry
  *               userId:
  *                 type: string
+ *                 description: ID of the user associated with the entry
  *               clockIn:
  *                 type: string
  *                 format: date-time
+ *                 description: Clock-in time in ISO format
  *               clockOut:
  *                 type: string
  *                 format: date-time
+ *                 description: Clock-out time in ISO format (optional)
  *               isClockedIn:
  *                 type: integer
+ *                 enum: [0, 1]
  *                 default: 0
+ *                 description: Whether the user is currently clocked in
  *               hours_worked:
  *                 type: number
+ *                 description: Total number of hours worked
  *               duration:
  *                 type: number
+ *                 description: Total duration in minutes
  *               taskId:
  *                 type: string
+ *                 description: ID of the task associated with this entry
  *               description:
  *                 type: string
+ *                 description: Description of the work done
  *               approvalStatus:
  *                 type: string
- *                 enum: [pending, approved, rejected]
  *                 default: pending
+ *                 enum: [pending, approved, rejected]
+ *                 description: Approval status of the time entry
+ *               createdAt:
+ *                 type: string
+ *                 format: date-time
+ *                 description: Creation timestamp (optional; defaults to now)
+ *               updatedAt:
+ *                 type: string
+ *                 format: date-time
+ *                 description: Last update timestamp (optional; defaults to now)
  *     responses:
  *       201:
  *         description: Time entry created successfully
@@ -169,14 +192,15 @@ router.get('/entries', (req, res) => {
  *                 message:
  *                   type: string
  *                 timeEntryId:
- *                   type: integer
+ *                   type: string
  *                 entry:
  *                   type: object
  *       400:
  *         description: Missing required fields
  *       500:
- *         description: Server error
+ *         description: Failed to create or fetch the time entry
  */
+
 router.post('/createtime', (req, res) => {
     console.log('=== START: Create Time Entry ===');
     console.log('Raw request body:', JSON.stringify(req.body, null, 2));

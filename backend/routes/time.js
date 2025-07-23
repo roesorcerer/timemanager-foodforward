@@ -223,7 +223,7 @@ router.post('/createtime', (req, res) => {
     console.log('Processed time entry:', JSON.stringify(timeEntry, null, 2));
 
     // Validate all required fields
-    const requiredFields = ['entryId','userId', 'clockIn', 'duration', 'hours_worked', 'taskId', 'description'];
+    const requiredFields = ['entryId','userId', 'clockIn', 'duration', 'hours_worked', 'taskId'];
     const missingFields = requiredFields.filter(field => {
         // Special handling for numeric fields that can be 0
         if (field === 'duration' || field === 'hours_worked') {
@@ -238,6 +238,11 @@ router.post('/createtime', (req, res) => {
             error: 'Missing required fields', 
             missingFields 
         });
+    }
+
+    // Ensures description empty string is NULL
+    if (timeEntry.description === '') {
+    timeEntry.description = null;
     }
 
     const sql = `

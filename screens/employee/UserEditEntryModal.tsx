@@ -161,7 +161,7 @@ const EditEntryModal: React.FC<EditEntryModalProps> = ({
 
       console.log('Updating time entry:', updatedEntry);
 
-      const savedEntry = await timeService.updateEntry(entry.id, updatedEntry);
+      const savedEntry = await timeService.updateEntry(entry.entryId, updatedEntry);
       console.log('Updated entry:', savedEntry);
 
       // Call onSave to refresh the parent component

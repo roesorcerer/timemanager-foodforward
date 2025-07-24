@@ -494,10 +494,10 @@ router.post('/clockin', (req, res) => {
  *       500:
  *         description: Server error
  */
-router.put('/updatetime/:id', (req, res) => {
-    const { id } = req.params;
-    const { clockOut, duration, hours_worked, taskId, description, isClockedIn } = req.body;
-    console.log(`Updating time entry ${id} with:`, req.body);
+router.put('/updatetime/:entryId', (req, res) => {
+    const { entryId } = req.params;
+    const { clockOut, duration, hours_worked, taskId, description, isClockedIn, updatedAt } = req.body;
+    console.log(`Updating time entry ${entryId} with:`, req.body);
 
     const sql = `
         UPDATE time_entries 
@@ -507,11 +507,11 @@ router.put('/updatetime/:id', (req, res) => {
             taskId = ?,
             description = ?,
             isClockedIn = ?,
-            updatedAt = datetime('now')
-        WHERE id = ?
+            updatedAt = ?
+        WHERE entryId = ?
     `;
 
-    db.run(sql, [clockOut, duration, hours_worked, taskId, description, isClockedIn || 0, id], function(err) {
+    db.run(sql, [clockOut, duration, hours_worked, taskId, description, isClockedIn || 0, updatedAt, entryId], function(err) {
         if (err) {
             console.error('Error updating time entry:', err);
             return res.status(500).json({ error: 'Server error updating time entry' });
@@ -519,9 +519,9 @@ router.put('/updatetime/:id', (req, res) => {
         if (this.changes === 0) {
             return res.status(404).json({ error: 'Time entry not found' });
         }
-        console.log(`Updated time entry ${id}`);
+        console.log(`Updated time entry ${entryId}`);
         // Fetch and return the updated entry
-        db.get('SELECT * FROM time_entries WHERE id = ?', [id], (err, row) => {
+        db.get('SELECT * FROM time_entries WHERE entryId = ?', [entryId], (err, row) => {
             if (err) {
                 console.error('Error fetching updated time entry:', err);
                 return res.status(500).json({ error: 'Server error fetching updated entry' });
@@ -577,7 +577,7 @@ router.get('/get_one_time', (req, res) => {
     
     const sql = `
         SELECT * FROM time_entries 
-        WHERE userId = ? AND id = ?
+        WHERE userId = ? AND entryId = ?
     `;
     
     db.get(sql, [userId, shiftId], (err, row) => {
@@ -666,10 +666,10 @@ router.post('/updatetime', (req, res) => {
                 updatedAt = datetime('now'),
                 taskId = COALESCE(?, taskId),
                 description = COALESCE(?, description)
-            WHERE id = ?
+            WHERE entryId = ?
         `;
 
-        db.run(updateSql, [clockOutTime, duration, hours_worked, taskId, description, activeRow.id], function(err) {
+        db.run(updateSql, [clockOutTime, duration, hours_worked, taskId, description, activeRow.entryId], function(err) {
             if (err) {
                 console.error('Error updating time entry:', err);
                 return res.status(500).json({ error: 'Server error updating time entry' });
@@ -677,9 +677,9 @@ router.post('/updatetime', (req, res) => {
             if (this.changes === 0) {
                 return res.status(404).json({ error: 'Time entry not found' });
             }
-            console.log(`Updated time entry ${activeRow.id}`);
+            console.log(`Updated time entry ${activeRow.entryId}`);
             // Fetch and return the updated entry
-            db.get('SELECT * FROM time_entries WHERE id = ?', [activeRow.id], (err, row) => {
+            db.get('SELECT * FROM time_entries WHERE entryId = ?', [activeRow.entryId], (err, row) => {
                 if (err) {
                     console.error('Error fetching updated time entry:', err);
                     return res.status(500).json({ error: 'Server error fetching updated entry' });
@@ -733,7 +733,7 @@ router.post('/approve-shift', (req, res) => {
         UPDATE time_entries
         SET approvalStatus = ?,
             updatedAt = datetime('now')
-        WHERE id = ?
+        WHERE entryId = ?
     `;
 
     db.run(updateSql, [approvalStatus, shiftId], function(err) {
@@ -1113,7 +1113,7 @@ router.post('/manualentry', (req, res) => {
 
 
         // Fetch and return the created entry
-        db.get('SELECT * FROM time_entries WHERE id = ?', [entryId], (err, row) => {
+        db.get('SELECT * FROM time_entries WHERE entryId = ?', [entryId], (err, row) => {
             if (err) {
                 console.error('Error fetching created manual time entry:', err);
                 return res.status(500).json({ error: 'Failed to fetch created manual time entry' });

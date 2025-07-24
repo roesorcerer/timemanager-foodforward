@@ -27,7 +27,7 @@ export class TimeService {
       console.log(`[TimeService] Found ${entries.length} entries`);
       
       return entries.map((entry: any) => ({
-        entryId: entry.entryId || 0,
+        entryId: entry.entryId || '',
         userId: entry.userId || '',
         userName: entry.userName || '',
         clockIn: entry.clockIn || '',
@@ -68,15 +68,12 @@ export class TimeService {
       console.log('[TimeService] Pending response:', pendingResponse.data);
       console.log('[TimeService] Approved response:', approvedResponse.data);
 
-      // Ensure we always return arrays, even if the response is empty
-      const pending = Array.isArray(pendingResponse.data.entries) ? pendingResponse.data.entries : [];
-      const approved = Array.isArray(approvedResponse.data.entries) ? approvedResponse.data.entries : [];
+      const pendingRaw = Array.isArray(pendingResponse.data.entries) ? pendingResponse.data.entries : [];
+      const approvedRaw = Array.isArray(approvedResponse.data.entries) ? approvedResponse.data.entries : [];
 
-      // Map the entries to ensure they have all required fields
-      const mappedPending = pending.map((entry: any) => ({
-        id: entry.id || 0,
+      const mapEntry = (entry: Partial<TimeEntry>): TimeEntry => ({
+        entryId: entry.entryId || '',
         userId: entry.userId || '',
-        userName: entry.userName || '',
         clockIn: entry.clockIn || '',
         clockOut: entry.clockOut || null,
         isClockedIn: entry.clockOut ? 0 : 1,
@@ -84,53 +81,42 @@ export class TimeService {
         taskName: entry.taskName || '',
         description: entry.description || '',
         approvalStatus: entry.approvalStatus || 'pending',
-        duration: entry.duration || (entry.clockIn && entry.clockOut ? 
-          Math.floor((new Date(entry.clockOut).getTime() - new Date(entry.clockIn).getTime()) / 1000) : 0),
+        duration: entry.duration || (entry.clockIn && entry.clockOut
+          ? Math.floor((new Date(entry.clockOut).getTime() - new Date(entry.clockIn).getTime()) / 1000)
+          : 0),
         hours_worked: entry.hours_worked || 0,
         createdAt: entry.createdAt || new Date().toISOString(),
         updatedAt: entry.updatedAt || new Date().toISOString()
+      });
+
+      const mappedPending: TimeEntry[] = pendingRaw.map(mapEntry);
+      const mappedApproved: TimeEntry[] = approvedRaw.map((entry: Partial<TimeEntry>) => ({
+        ...mapEntry(entry),
+        approvalStatus: 'approved' // override status if needed
       }));
 
-      const mappedApproved = approved.map((entry: any) => ({
-        id: entry.id || 0,
-        userId: entry.userId || '',
-        userName: entry.userName || '',
-        clockIn: entry.clockIn || '',
-        clockOut: entry.clockOut || null,
-        isClockedIn: entry.clockOut ? 0 : 1,
-        taskId: entry.taskId || '',
-        taskName: entry.taskName || '',
-        description: entry.description || '',
-        approvalStatus: entry.approvalStatus || 'approved',
-        duration: entry.duration || (entry.clockIn && entry.clockOut ? 
-          Math.floor((new Date(entry.clockOut).getTime() - new Date(entry.clockIn).getTime()) / 1000) : 0),
-        hours_worked: entry.hours_worked || 0,
-        createdAt: entry.createdAt || new Date().toISOString(),
-        updatedAt: entry.updatedAt || new Date().toISOString()
-      }));
-
-      return {
-        pending: mappedPending,
-        approved: mappedApproved
-      };
-    } catch (error) {
-      console.error('[TimeService] Error fetching shifts:', error);
-      if (error instanceof AxiosError && error.response) {
-        console.error('[TimeService] Response status:', error.response.status);
-        console.error('[TimeService] Response data:', error.response.data);
-      }
-      // Return empty arrays on error
-      return {
-        pending: [],
-        approved: []
-      };
+    return {
+      pending: mappedPending,
+      approved: mappedApproved
+    };
+  } catch (error) {
+    console.error('[TimeService] Error fetching shifts:', error);
+    if (error instanceof AxiosError && error.response) {
+      console.error('[TimeService] Response status:', error.response.status);
+      console.error('[TimeService] Response data:', error.response.data);
     }
+    return {
+      pending: [],
+      approved: []
+    };
   }
+  }
+
 
 /**
  * Creates a new clock-in entry
  */
-async clockIn(userId: string): Promise<TimeEntry> {
+  async clockIn(userId: string): Promise<TimeEntry> {
   try {
     const now = new Date().toISOString();
     const entryId = uuidv4();
@@ -156,7 +142,7 @@ async clockIn(userId: string): Promise<TimeEntry> {
     console.error('Error clocking in:', error);
     throw new Error('Failed to clock in');
   }
-}
+  }
 
 
 
@@ -191,7 +177,7 @@ async clockIn(userId: string): Promise<TimeEntry> {
   /**
    * Updates an existing time entry
    */
-  async updateEntry(entryId: number, updates: Partial<TimeEntry>): Promise<TimeEntry> {
+  async updateEntry(entryId: string, updates: Partial<TimeEntry>): Promise<TimeEntry> {
     try {
       console.log(`[TimeService] Updating entry ${entryId} with:`, updates);
       
@@ -201,7 +187,9 @@ async clockIn(userId: string): Promise<TimeEntry> {
         duration: updates.duration,
         hours_worked: updates.hours_worked,
         taskId: updates.taskId,
-        description: updates.description
+        description: updates.description,
+        isClockedIn: updates.isClockedIn,
+        updatedAt: updates.updatedAt
       };
 
       const response = await api.put(`/api/time/updatetime/${entryId}`, formattedUpdates);
@@ -220,7 +208,7 @@ async clockIn(userId: string): Promise<TimeEntry> {
   /**
    * Deletes a time entry
    */
-  async deleteEntry(entryId: number): Promise<void> {
+  async deleteEntry(entryId: string): Promise<void> {
     try {
       await api.delete(`/api/time/entries/${entryId}`);
     } catch (error) {
@@ -232,7 +220,7 @@ async clockIn(userId: string): Promise<TimeEntry> {
   /**
    * Approves a time entry
    */
-  async approveEntry(entryId: number): Promise<TimeEntry> {
+  async approveEntry(entryId: string): Promise<TimeEntry> {
     try {
       const response = await api.post(`/api/time/approve-shift`, {
         shiftId: entryId,
@@ -248,7 +236,7 @@ async clockIn(userId: string): Promise<TimeEntry> {
   /**
    * Rejects a time entry
    */
-  async rejectEntry(entryId: number, reason?: string): Promise<TimeEntry> {
+  async rejectEntry(entryId: string, reason?: string): Promise<TimeEntry> {
     try {
       const response = await api.post(`/api/time/approve-shift`, {
         shiftId: entryId,

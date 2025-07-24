@@ -3,6 +3,8 @@ import { Alert } from 'react-native';
 import { API_URL } from '../config/env';
 import { TimeEntry } from '../models/TimeEntry';
 import {scheduleNotification, cancelAllNotifications} from '../utils/notifications'
+import TimeService from '../services/timeService';
+import { v4 as uuidv4 } from 'uuid';
 
 export const useClockShift = (
   userId: string, 
@@ -36,36 +38,26 @@ export const useClockShift = (
     setIntervalId(null);
   };
 
-  const fetchUserEntries = useCallback(async (): Promise<TimeEntry[]> => {
-    if (!userId) {
-      console.log('No userId provided to fetchUserEntries');
-      return [];
+const fetchUserEntries = useCallback(async (): Promise<TimeEntry[]> => {
+  if (!userId) {
+    console.warn('No userId provided to fetchUserEntries');
+    return [];
+  }
+  try {
+    const entries = await TimeService.fetchUserEntries(userId);
+    return entries.filter(entry => {
+    const isValid = entry.clockIn && entry.approvalStatus && entry.duration !== undefined;
+    if (!isValid) {
+      console.warn('Invalid entry:', entry);
     }
-    try {
-      console.log('Fetching entries for user:', userId);
-      const response = await fetch(`${API_URL}/api/time/entries/user/${userId}`);
-      if (!response.ok) {
-        throw new Error(`Failed to fetch entries: ${response.status}`);
-      }
-      const data = await response.json();
-      console.log('Fetched entries:', data);
-      
-      // Validate the entries
-      const validEntries = (data.entries || []).filter((entry: TimeEntry) => {
-        const isValid = entry.clockIn && entry.approvalStatus && entry.duration !== undefined;
-        if (!isValid) {
-          console.log('Invalid entry from API:', entry);
-        }
-        return isValid;
-      });
-      
-      console.log('Valid entries from API:', validEntries.length);
-      return validEntries;
-    } catch (error) {
-      console.error('Error fetching entries:', error);
-      return [];
-    }
-  }, [userId]);
+    return isValid;
+  });
+  } catch (error) {
+    console.error('Error fetching entries:', error);
+    return [];
+  }
+}, [userId]);
+
 
   const calculateWeeklyHours = (entries: TimeEntry[], weekDate: Date) => {
     // Debug: log week range and all entry dates
@@ -231,255 +223,199 @@ export const useClockShift = (
     }
   };
 
-  const clockIn = async () => {
-    setLoading(true);
+const clockIn = async () => {
+  setLoading(true);
+  try {
+    if (!userId) {
+      console.error('No userId available for clock in');
+      return;
+    }
+
+    console.log('Attempting to clock in user:', userId);
+    
+    // Call service to handle API logic (UUID generation, etc.)
+    const newEntry = await TimeService.clockIn(userId);
+    const now = newEntry.clockIn;
+
+    console.log('Clock in response:', newEntry);
+
+    // Update local state immediately
+    setCurrentShift(newEntry);
+    setIsClockedIn(true);
+    setClockInTime(now);
+    setElapsedTime(0);
+    
+    // Start the timer
+    const interval = setInterval(() => {
+      setElapsedTime(prev => prev + 1);
+    }, 1000);
+    setIntervalId(interval);
+    
+    // Refresh the state to get updated entries
+    await refreshState();
+
+    // Schedule notification 15 minutes before max time is reached
+    const workedSecs = weeklyHours * 3600;
+    const limitSecs = maxWeeklyHours * 3600;
+    const secsUntilLimit = limitSecs - workedSecs;
+    const notifyAt = new Date(Date.now() + (secsUntilLimit - 15 * 60) * 1000);
+
     try {
-      if (!userId) {
-        console.error('No userId available for clock in');
-        return;
-      }
-
-      console.log('Attempting to clock in user:', userId);
-      const now = new Date().toISOString();
-      const response = await fetch(`${API_URL}/api/time/createtime`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          userId: userId,
-          clockIn: now,
-          clockOut: null,
-          isClockedIn: 1,
-          duration: 0,  // Set initial duration to 0 for clock-in
-          hours_worked: 0,  // Set initial hours worked to 0 for clock-in
-          taskId: 'default',
-          description: 'Clocked in',
-          approvalStatus: 'pending',
-          createdAt: now,
-          updatedAt: now
-        }),
-      });
-
-      if (!response.ok) {
-        const errorData = await response.json();
-        console.error('Clock in error response:', errorData);
-        throw new Error(`Clock in failed: ${response.status} - ${errorData.error || 'Unknown error'}`);
-      }
-
-      const newEntry = await response.json();
-      console.log('Clock in response:', newEntry);
-
-      // Update local state immediately
-      setCurrentShift(newEntry);
-      setIsClockedIn(true);
-      setClockInTime(now);
-      setElapsedTime(0);
-      
-      // Start the timer
-      const interval = setInterval(() => {
-        setElapsedTime(prev => prev + 1);
-      }, 1000);
-      setIntervalId(interval);
-      
-      // Refresh the state to get updated entries
-      await refreshState();
-
-      // Schedule notification 15 minutes before max time is reached
-      const workedSecs = weeklyHours * 3600;
-      const limitSecs = maxWeeklyHours * 3600;
-      const secsUntilLimit = limitSecs - workedSecs;
-      const notifyAt = new Date(Date.now() + (secsUntilLimit - 15 * 60) * 1000);
-      try {
-        if (notifyAt > new Date()) {
-          await scheduleNotification(
-            'Weekly Limit Approaching',
-            'You will reach your weekly maximum hours in 15 minutes.',
-            notifyAt
-          );
-        }
-
-        // Schedule notification 1 hour after close time to clock out
-        const nowDate = new Date();
-        let closeNotify = new Date(now);
-        closeNotify.setHours(closeTimeHour + 1, 0, 0, 0);
-        if (closeNotify <= nowDate) {
-          closeNotify.setDate(closeNotify.getDate() + 1);
-        }
+      if (notifyAt > new Date()) {
         await scheduleNotification(
-          'Still Clock In after Close!',
-          'Close time was an hour ago, and you are still clocked in!',
-          closeNotify
+          'Weekly Limit Approaching',
+          'You will reach your weekly maximum hours in 15 minutes.',
+          notifyAt
         );
-      } catch (err) {
-        console.error('Error scheduling notifications:', err);
-      }
-    } catch (error) {
-      console.error('Error clocking in:', error);
-      Alert.alert('Error', 'Failed to clock in. Please try again.');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const clockOut = async () => {
-    if (!currentShift) {
-      Alert.alert('Error', 'No active shift found');
-      return;
-    }
-
-    setLoading(true);
-    try {
-      await cancelAllNotifications();
-      const now = new Date().toISOString();
-      const clockInTime = new Date(currentShift.clockIn).getTime();
-      const clockOutTime = new Date(now).getTime();
-      const duration = Math.floor((clockOutTime - clockInTime) / 1000);
-
-      console.log('Attempting to clock out:', {
-        shiftId: currentShift.entryId,
-        clockOut: now,
-        duration,
-        isClockedIn: 0
-      });
-
-      const res = await fetch(`${API_URL}/api/time/updatetime/${currentShift.entryId}`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          clockOut: now,
-          duration,
-          hours_worked: duration / 3600,
-          isClockedIn: 0
-        }),
-      });
-
-      if (!res.ok) {
-        const errorData = await res.json();
-        console.error('Clock out API error response:', errorData);
-        throw new Error(errorData.error || 'Clock-out failed');
       }
 
-      const updatedEntry = await res.json();
-      console.log('Clock out successful - Updated entry:', updatedEntry);
-      
-      // Clear the timer first
-      if (intervalId) {
-        clearInterval(intervalId);
-        setIntervalId(null);
+      // Schedule notification 1 hour after close time to clock out
+      const nowDate = new Date();
+      let closeNotify = new Date(now);
+      closeNotify.setHours(closeTimeHour + 1, 0, 0, 0);
+      if (closeNotify <= nowDate) {
+        closeNotify.setDate(closeNotify.getDate() + 1);
       }
-      
-      // Update all state atomically
-      setCurrentShift(null);
-      setIsClockedIn(false);
-      setElapsedTime(0);
-      
-      // Update user entries
-      setUserEntries(prevEntries => 
-        prevEntries.map(entry => 
-          entry.entryId === currentShift.entryId ? updatedEntry : entry
-        )
+      await scheduleNotification(
+        'Still Clock In after Close!',
+        'Close time was an hour ago, and you are still clocked in!',
+        closeNotify
       );
-      
-      // Refresh state to ensure everything is in sync
-      await refreshState();
-      
-      console.log('Clock out state updated:', {
-        currentShift: null,
-        isClockedIn: false,
-        elapsedTime: 0
-      });
-      
-    } catch (err: any) {
-      console.error('Clock out error:', err);
-      Alert.alert('Error', err.message || 'Clock-out failed.');
-    } finally {
-      setLoading(false);
+    } catch (err) {
+      console.error('Error scheduling notifications:', err);
     }
-  };
+  } catch (error) {
+    console.error('Error clocking in:', error);
+    Alert.alert('Error', 'Failed to clock in. Please try again.');
+  } finally {
+    setLoading(false);
+  }
+};
 
-  const clockOutWithDetails = async (taskId: string, description: string) => {
-    if (!currentShift) {
-      Alert.alert('Error', 'No active shift found');
-      return;
+
+const clockOut = async () => {
+  if (!currentShift) {
+    Alert.alert('Error', 'No active shift found');
+    return;
+  }
+
+  setLoading(true);
+  try {
+    await cancelAllNotifications();
+
+    // Call service to clock out (handles duration, time, etc.)
+    const updatedEntry = await TimeService.clockOut(userId);
+
+    console.log('Clock out successful - Updated entry:', updatedEntry);
+
+    // Clear the timer first
+    if (intervalId) {
+      clearInterval(intervalId);
+      setIntervalId(null);
     }
 
-    setLoading(true);
-    try {
-      // Cancel any pending notifications
-      await cancelAllNotifications();
-      
-      const now = new Date().toISOString();
-      const clockInTime = new Date(currentShift.clockIn).getTime();
-      const clockOutTime = new Date(now).getTime();
-      const duration = Math.floor((clockOutTime - clockInTime) / 1000);
+    // Update all state atomically
+    setCurrentShift(null);
+    setIsClockedIn(false);
+    setElapsedTime(0);
 
-      console.log('Clocking out with:', {
-        currentShift,
-        taskId,
-        description,
-        duration,
-        now
-      });
-
-      const res = await fetch(`${API_URL}/api/time/updatetime/${currentShift.entryId}`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          clockOut: now,
-          duration,
-          hours_worked: duration / 3600,
-          taskId,
-          description,
-          isClockedIn: 0,
-          updatedAt: now
-        }),
-      });
-
-      if (!res.ok) {
-        const errorData = await res.json();
-        console.error('Clock out API error:', errorData);
-        throw new Error(errorData.error || 'Clock-out failed');
-      }
-
-      const updatedEntry = await res.json();
-      console.log('Updated time entry:', updatedEntry);
-      
-      // Clear the timer
-      if (intervalId) {
-        clearInterval(intervalId);
-        setIntervalId(null);
-      }
-      
-      // Update local state
-      setCurrentShift(null);
-      setIsClockedIn(false);
-      setElapsedTime(0);
-      
-      // Update user entries
-      const updatedEntries = userEntries.map(entry => 
+    // Update user entries
+    setUserEntries(prevEntries =>
+      prevEntries.map(entry =>
         entry.entryId === currentShift.entryId ? updatedEntry : entry
-      );
-      setUserEntries(updatedEntries);
-      
-      // Calculate new weekly hours
-      const { total, approved, pending } = calculateWeeklyHours(updatedEntries, selectedWeek || new Date());
-      setWeeklyHours(total);
-      setApprovedHours(approved);
-      setPendingHours(pending);
+      )
+    );
 
-      // Refresh the state to ensure everything is in sync
-      await refreshState();
-      
-      return updatedEntry;
-    } catch (err: any) {
-      console.error('Clock out error:', err);
-      Alert.alert('Error', err.message || 'Clock-out failed.');
-      throw err;
-    } finally {
-      setLoading(false);
+    // Refresh state to ensure everything is in sync
+    await refreshState();
+
+    console.log('Clock out state updated:', {
+      currentShift: null,
+      isClockedIn: false,
+      elapsedTime: 0
+    });
+
+  } catch (err: any) {
+    console.error('Clock out error:', err);
+    Alert.alert('Error', err.message || 'Clock-out failed.');
+  } finally {
+    setLoading(false);
+  }
+};
+
+
+const clockOutWithDetails = async (taskId: string, description: string) => {
+  if (!currentShift) {
+    Alert.alert('Error', 'No active shift found');
+    return;
+  }
+
+  setLoading(true);
+  try {
+    // Cancel notifications
+    await cancelAllNotifications();
+
+    const now = new Date().toISOString();
+    const clockInTime = new Date(currentShift.clockIn).getTime();
+    const clockOutTime = new Date(now).getTime();
+    const duration = Math.floor((clockOutTime - clockInTime) / 1000);
+
+    console.log('Clocking out with:', {
+      currentShift,
+      taskId,
+      description,
+      duration,
+      now
+    });
+
+    // Call time service to update entry
+    const updatedEntry = await TimeService.updateEntry(currentShift.entryId, {
+      clockOut: now,
+      duration,
+      hours_worked: duration / 3600,
+      taskId,
+      description,
+      isClockedIn: 0,
+      updatedAt: now,
+    });
+
+    console.log('Updated time entry:', updatedEntry);
+
+    // Clear the timer
+    if (intervalId) {
+      clearInterval(intervalId);
+      setIntervalId(null);
     }
-  };
+
+    // Update local state
+    setCurrentShift(null);
+    setIsClockedIn(false);
+    setElapsedTime(0);
+
+    const updatedEntries = userEntries.map(entry =>
+      entry.entryId === currentShift.entryId ? updatedEntry : entry
+    );
+    setUserEntries(updatedEntries);
+
+    // Recalculate weekly hours
+    const { total, approved, pending } = calculateWeeklyHours(updatedEntries, selectedWeek || new Date());
+    setWeeklyHours(total);
+    setApprovedHours(approved);
+    setPendingHours(pending);
+
+    await refreshState();
+
+    return updatedEntry;
+  } catch (err: any) {
+    console.error('Clock out error:', err);
+    Alert.alert('Error', err.message || 'Clock-out failed.');
+    throw err;
+  } finally {
+    setLoading(false);
+  }
+};
+
+
   
 
   return {

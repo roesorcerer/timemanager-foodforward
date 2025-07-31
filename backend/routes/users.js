@@ -692,6 +692,11 @@ router.put('/:id', async (req, res) => {
       updates.push('profilePic = ?');
       values.push(updateData.profilePic || null);
     }
+
+    if (updateData.max_hours !== undefined) {
+      updates.push('max_hours = ?');
+      values.push(updateData.max_hours);
+    }
     
     updates.push('updatedAt = ?');
     values.push(now);

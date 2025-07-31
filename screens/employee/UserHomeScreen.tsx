@@ -5,6 +5,7 @@ import Button from '../../components/Button';
 import ManualEntryModal from '@/screens/employee/ManualEntryModal';
 import { Colors } from '../../constants/Theme';
 import { useClockShift } from '../../hooks/useClockShift';
+import { useUserInfo } from '../../hooks/useUserInfo';
 import timeService from '../../services/timeService';
 import { auth } from '../../config/firebase';
 import ClockOutModal from './ClockOutModal';
@@ -17,9 +18,17 @@ import { Task } from '../../models/Task';
 const UserHomeScreen = () => {
   const { user } = useHeaderUser();
   const userId = user?.id || '';
-  const maxWeeklyHours = user?.max_hours ?? 10;
 
- const {
+  const {
+    userInfo,
+    loading: userInfoLoading,
+    error: userInfoError,
+    refreshUserInfo,
+  } = useUserInfo(userId);
+  
+  const maxWeeklyHours = userInfo?.max_hours ?? 10;
+
+  const {
     userEntries,
     currentShift,
     isClockedIn,
@@ -30,8 +39,8 @@ const UserHomeScreen = () => {
     fetchUserData,
     refresh
   } = useTimeManagement(userId);
-
-    const {
+  
+  const {
     timer,
     weeklyHours,
     clockIn,

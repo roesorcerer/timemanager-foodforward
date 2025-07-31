@@ -123,7 +123,7 @@ const users = [
   ['PHMOiH5MHhg74lWouJKfCi1IaKA2', 'Rowan Stratton', 'strat238@d.umn.edu', '', 10, 'user', now, now],
 
   ['bYeEQVXTRwbnKKyn4P1yAsYwJZN2', 'Pavel Novikau', 'novik011@d.umn.edu', '', 10, 'admin', now, now],
-  ['bYPEQVZTRwb34KKyn4P1yAsYwJZ2', 'Pavlo Nazaranko', 'novikovpavel031@gmail.com', '', 10, 'user', now, now],
+  ['bYPEQVZTRwb34KKyn4P1yAsYwJZ2', 'Pavlo Nazaranko', 'novikovpavel031@gmail.com', '', 15, 'user', now, now],
 
   ['u4plnAEc2VP3L2gzKQhIBlmgIvv1', 'Test User', 'test@example.com', '', 10, 'user', now, now],
   

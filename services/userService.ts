@@ -79,6 +79,18 @@ class UserService {
       throw error;
     }
   }
+
+
+  async updateUserName(userId: string, name: string): Promise<User> {
+    try {
+      const response = await this.updateUser(userId, { name });
+      return response;
+    } catch (error) {
+      console.error('Error updating user name:', error);
+      throw error;
+    }
+  }
+
 }
 
 export default new UserService(); 

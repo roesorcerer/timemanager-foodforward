@@ -1,13 +1,14 @@
 import { useEffect, useState } from 'react';
 import { Alert } from 'react-native';
-import { API_URL } from '../config/env';
 import { User } from '../models/User';
+import userService from '../services/userService';
 
 export const useUserInfo = (userId: string | undefined) => {
   const [userInfo, setUserInfo] = useState<User | null>(null);
   const [loading, setLoading] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
 
+  // Update the user's name using userService
   const updateUserName = async (newName: string) => {
     if (!userId) {
       Alert.alert('Error', 'User ID is required');
@@ -20,16 +21,8 @@ export const useUserInfo = (userId: string | undefined) => {
     }
 
     try {
-      const res = await fetch(`${API_URL}/api/users/${userId}/name`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name: newName }),
-      });
-
-      if (!res.ok) throw new Error('Failed to update name');
-      
-      // Update local state
-      setUserInfo(prev => prev ? { ...prev, name: newName } : null);
+      const updatedUser = await userService.updateUserName(userId, newName);
+      setUserInfo(updatedUser);
       Alert.alert('Success', 'Name updated successfully');
       return true;
     } catch (error) {
@@ -39,6 +32,7 @@ export const useUserInfo = (userId: string | undefined) => {
     }
   };
 
+  // Fetch user info using userService
   const fetchUserInfo = async () => {
     if (!userId) {
       setUserInfo(null);
@@ -48,13 +42,8 @@ export const useUserInfo = (userId: string | undefined) => {
 
     try {
       setLoading(true);
-      const response = await fetch(`${API_URL}/api/users/${userId}`);
-      if (!response.ok) {
-        throw new Error('Failed to fetch user info');
-      }
-
-      const data = await response.json();
-      setUserInfo(data);
+      const user = await userService.getUserById(userId);
+      setUserInfo(user);
       setError(null);
     } catch (err: any) {
       console.error('User fetch failed:', err.message);

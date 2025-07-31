@@ -10,8 +10,8 @@ export const useTimeManagement = (userId: string) => {
   const [isClockedIn, setIsClockedIn] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [pendingShifts, setPendingShifts] = useState<TimeEntry[]>([]);
-  const [approvedShifts, setApprovedShifts] = useState<TimeEntry[]>([]);
+  const [weeklyShifts, setWeeklyShifts] = useState<TimeEntry[]>([]);
+
 
   const fetchUserData = useCallback(async () => {
     if (!userId) {
@@ -51,11 +51,8 @@ export const useTimeManagement = (userId: string) => {
       setCurrentShift(activeShift || null);
       setIsClockedIn(isCurrentlyClocked);
 
-      // Fetch shifts separately for admin functionality
-      const { pending, approved } = await TimeService.fetchShifts();
-
-      setPendingShifts(pending);
-      setApprovedShifts(approved);
+      const noRejectEntries = await TimeService.fetchNoRejectShifts();
+      setWeeklyShifts(noRejectEntries);
       
     } catch (err) {
       console.error('Error fetching user data:', err);
@@ -120,11 +117,10 @@ export const useTimeManagement = (userId: string) => {
     setIsClockedIn,
     loading,
     error,
-    pendingShifts,
-    approvedShifts,
     fetchUserData,
     approveShift,
     rejectShift,
+    weeklyShifts,
     refresh
   };
 }; 

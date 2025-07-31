@@ -26,8 +26,7 @@ const UserHomeScreen = () => {
     setIsClockedIn,
     loading: timeManagementLoading,
     error,
-    pendingShifts,
-    approvedShifts,
+    weeklyShifts,
     fetchUserData,
     refresh
   } = useTimeManagement(userId);
@@ -77,8 +76,9 @@ const UserHomeScreen = () => {
     }
   };
 
-  const handleSaveManualEntry = () => {
+  const handleSaveManualEntry = async () => {
     setIsManualModalVisible(false);
+    await fetchUserData();
   };
 
   const handleClockButtonPress = async () => {
@@ -133,11 +133,10 @@ const UserHomeScreen = () => {
   const weekRange = getWeekRangeString();
   const progressPercentage = Math.min((weeklyHours / maxWeeklyHours) * 100, 100);
 
-  // Calculate approved and pending hours from the time management data
-  const approvedHours = approvedShifts.reduce((total, shift) => total + (shift.duration || 0) / 3600, 0);
+  // Calculate non-rejected submitted hours from the time management data
+  const weeklySubmittedHours = weeklyShifts.reduce((total, shift) => total + (shift.duration || 0) / 3600, 0);
+  const weeklyPercentage = (weeklySubmittedHours / maxWeeklyHours) * 100;
 
-
-  const approvedPercentage = (approvedHours / maxWeeklyHours) * 100;
 
   const formatTime = (seconds: number) => {
     const h = Math.floor(seconds / 3600);
@@ -182,12 +181,12 @@ const UserHomeScreen = () => {
           <Text style={styles.cardSubtext}>{weekRange}</Text>
 
           <View style={styles.progressBar}>
-            <View style={[styles.progressBarFill, { width: `${approvedPercentage}%`, backgroundColor: '#16a34a' }]} />
+            <View style={[styles.progressBarFill, { width: `${weeklyPercentage}%`, backgroundColor: '#16a34a' }]} />
           </View>
 
           <View style={styles.progressTextContainer}>
             <Text style={styles.progressText}>
-              <Text style={{ color: '#16a34a' }}>{approvedHours.toFixed(1)}</Text>
+              <Text style={{ color: '#16a34a' }}>{weeklySubmittedHours.toFixed(1)}</Text>
               /{maxWeeklyHours} hours
             </Text>
           </View>

@@ -1129,4 +1129,41 @@ router.post('/manualentry', (req, res) => {
     });
 });
 
+
+
+router.get('/no-reject-shifts', (req, res) => {
+    console.log('Fetching non-rejected shifts...');
+    const sql = `
+        SELECT 
+            t.entryId,
+            t.userId,
+            COALESCE(u.name, 'Unknown Employee') as userName,
+            t.clockIn,
+            t.clockOut,
+            COALESCE(t.isClockedIn, 0) as isClockedIn,
+            t.duration,
+            COALESCE(t.hours_worked, 0) as hours_worked,
+            t.taskId,
+            COALESCE(t.description, '') as description,
+            COALESCE(t.approvalStatus, 'pending') as approvalStatus,
+            COALESCE(t.createdAt, CURRENT_TIMESTAMP) as createdAt,
+            COALESCE(t.updatedAt, CURRENT_TIMESTAMP) as updatedAt
+        FROM time_entries t
+        LEFT JOIN users u ON t.userId = u.id
+        WHERE t.approvalStatus IN ('pending', 'approved')
+        ORDER BY t.updatedAt DESC
+    `;
+
+    db.all(sql, [], (err, rows) => {
+        if (err) {
+            console.error('Error fetching shifts:', err);
+            return res.status(500).json({ error: 'Server error retrieving shifts' });
+        }
+    });
+});
+
+
+
+
+
 export default router;

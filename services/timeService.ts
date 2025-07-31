@@ -249,6 +249,44 @@ export class TimeService {
       throw new Error('Failed to reject time entry');
     }
   }
+
+
+async fetchNoRejectShifts(): Promise<TimeEntry[]> {
+  try {
+    console.log('[TimeService] Fetching non-rejected shifts...');
+
+    const response = await api.get('/api/time/no-reject-shifts');
+    const rawEntries = Array.isArray(response.data.entries) ? response.data.entries : [];
+
+    const mapEntry = (entry: Partial<TimeEntry>): TimeEntry => ({
+      entryId: entry.entryId || '',
+      userId: entry.userId || '',
+      clockIn: entry.clockIn || '',
+      clockOut: entry.clockOut || null,
+      isClockedIn: entry.clockOut ? 0 : 1,
+      taskId: entry.taskId || '',
+      taskName: entry.taskName || '',
+      description: entry.description || '',
+      approvalStatus: entry.approvalStatus || 'pending',
+      duration: entry.duration || 0,
+      hours_worked: entry.hours_worked || 0,
+      createdAt: entry.createdAt || new Date().toISOString(),
+      updatedAt: entry.updatedAt || new Date().toISOString()
+    });
+
+    const mapped: TimeEntry[] = rawEntries.map(mapEntry);
+    return mapped;
+  } catch (error) {
+    console.error('[TimeService] Error fetching non-rejected shifts:', error);
+    return []; // Return an empty array to prevent app crashes if the request fails
+  }
+}
+
+
+
+
+
+
 }
 
 

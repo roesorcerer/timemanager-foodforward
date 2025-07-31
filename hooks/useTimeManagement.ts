@@ -109,6 +109,24 @@ export const useTimeManagement = (userId: string) => {
     }
   }, [fetchUserData]);
 
+  const createManualEntry = useCallback(async (entry: Omit<TimeEntry, 'entryId'>) => {
+  try {
+    setLoading(true);
+    setError(null);
+    
+    const createdEntry = await TimeService.createManualEntry(entry);
+    
+
+    return createdEntry;
+  } catch (err) {
+    console.error('Error creating manual entry:', err);
+    setError(err instanceof Error ? err.message : 'Failed to create manual entry');
+    throw err;
+  } finally {
+    setLoading(false);
+  }
+}, [fetchUserData]);
+
   return {
     userEntries,
     currentShift,
@@ -120,6 +138,7 @@ export const useTimeManagement = (userId: string) => {
     approveShift,
     rejectShift,
     weeklyShifts,
+    createManualEntry,
     refresh
   };
 }; 

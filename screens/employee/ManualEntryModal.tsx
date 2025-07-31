@@ -19,8 +19,10 @@ import DateTimePicker from '@react-native-community/datetimepicker';
 import { Calendar } from 'react-native-calendars';
 import { TimeEntry } from '../../models/TimeEntry';
 import timeService from '../../services/timeService';
-import { useTaskList } from '../../hooks/useTasks';
+import { useTasks } from '../../hooks/useTasks';
+import { useTimeManagement } from '../../hooks/useTimeManagement';
 import  MultiSelector  from '../../components/MultiSelector';
+
 
 
 interface ManualEntryModalProps {
@@ -56,9 +58,11 @@ const ManualEntryModal: React.FC<ManualEntryModalProps> = ({
   const [showClockOutPicker, setShowClockOutPicker] = useState<boolean>(false);
   const [selectedTaskIds, setSelectedTaskIds] = useState<string[]>([]);
   
+  
 
 
-  const { tasks, loading: tasksLoading, error: tasksError } = useTaskList();
+  const { tasks, loading: tasksLoading, error: tasksError } = useTasks();
+  const { createManualEntry } = useTimeManagement(userId);
 
   
 
@@ -159,7 +163,7 @@ const ManualEntryModal: React.FC<ManualEntryModalProps> = ({
 
       console.log('Sending time entry:', timeEntry);
 
-      const savedEntry = await timeService.createManualEntry(timeEntry);
+      const savedEntry = await createManualEntry(timeEntry);
       console.log('Saved entry:', savedEntry);
 
       // Call onSave with the saved entry
@@ -214,7 +218,7 @@ const ManualEntryModal: React.FC<ManualEntryModalProps> = ({
               ) : tasksError ? (
                 <View style={styles.errorContainer}>
                   <Text style={styles.errorText}>{tasksError}</Text>
-                  <TouchableOpacity onPress={() => useTaskList().refreshTasks()} style={styles.retryButton}>
+                  <TouchableOpacity onPress={() => useTasks().refreshTasks()} style={styles.retryButton}>
                     <Text style={styles.retryButtonText}>Retry</Text>
                   </TouchableOpacity>
                 </View>
@@ -244,7 +248,7 @@ const ManualEntryModal: React.FC<ManualEntryModalProps> = ({
               ) : tasksError ? (
                 <View style={styles.errorContainer}>
                   <Text style={styles.errorText}>{tasksError}</Text>
-                  <TouchableOpacity onPress={() => useTaskList().refreshTasks()} style={styles.retryButton}>
+                  <TouchableOpacity onPress={() => useTasks().refreshTasks()} style={styles.retryButton}>
                     <Text style={styles.retryButtonText}>Retry</Text>
                   </TouchableOpacity>
                 </View>

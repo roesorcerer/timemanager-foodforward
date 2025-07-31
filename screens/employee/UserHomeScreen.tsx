@@ -7,8 +7,6 @@ import { Colors } from '../../constants/Theme';
 import { useClockShift } from '../../hooks/useClockShift';
 import { useUserInfo } from '../../hooks/useUserInfo';
 import { useTasks } from '../../hooks/useTasks';
-import timeService from '../../services/timeService';
-import { auth } from '../../config/firebase';
 import ClockOutModal from './ClockOutModal';
 import { router } from 'expo-router';
 import { useTimeManagement } from '../../hooks/useTimeManagement';

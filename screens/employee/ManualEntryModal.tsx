@@ -69,6 +69,7 @@ const ManualEntryModal: React.FC<ManualEntryModalProps> = ({
   useEffect(() => {
     if (visible) resetForm();
   }, [visible]);
+  
 
   const resetForm = () => {
     // Set date to today
@@ -102,7 +103,7 @@ const ManualEntryModal: React.FC<ManualEntryModalProps> = ({
     return combined;
   };
 
-  const formatDate = (date: Date) => date.toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' });
+  const formatDate = (date: Date) => date.toLocaleDateString('en-US', {month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC'}); // UTC to ensure proper calendar function
   const formatTime = (date: Date) => date.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', hour12: true });
 
   const handleClockInChange = (_: any, selected?: Date) => {
@@ -163,7 +164,7 @@ const ManualEntryModal: React.FC<ManualEntryModalProps> = ({
 
       console.log('Sending time entry:', timeEntry);
 
-      const savedEntry = await createManualEntry(timeEntry);
+      const savedEntry = await createManualEntry(timeEntry); 
       console.log('Saved entry:', savedEntry);
 
       // Call onSave with the saved entry

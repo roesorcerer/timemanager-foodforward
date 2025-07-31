@@ -34,6 +34,8 @@ const UserHomeScreen = () => {
     error,
     weeklyShifts,
     fetchUserData,
+    fetchWeeklyData,
+    weekRangeLabel,
     refresh
   } = useTimeManagement(userId);
   
@@ -67,13 +69,15 @@ const UserHomeScreen = () => {
   useEffect(() => {
     if (userId) {
       fetchUserData();
+      fetchWeeklyData();
     }
-  }, [userId, fetchUserData]);
+  }, [userId, fetchUserData, fetchWeeklyData]);
 
 
   const handleSaveManualEntry = async () => {
     setIsManualModalVisible(false);
     await fetchUserData();
+    await fetchWeeklyData();
   };
 
   const handleClockButtonPress = async () => {
@@ -106,26 +110,19 @@ const UserHomeScreen = () => {
       setDescription('');
       // Refresh the data after successful clock out
       await fetchUserData();
+      await fetchWeeklyData();
     } catch (error) {
       console.error('Error clocking out:', error);
       Alert.alert('Error', 'Failed to clock out. Please try again.');
     }
   };
 
-  const getWeekRangeString = () => {
-    const now = new Date();
-    const start = new Date(now);
-    start.setDate(start.getDate() - start.getDay() + 1);
-    const end = new Date(start);
-    end.setDate(start.getDate() + 6);
-    return `Week of ${start.toLocaleDateString('en-US', { month: 'long', day: 'numeric' })} to ${end.toLocaleDateString('en-US', { month: 'long', day: 'numeric' })}`;
-  };
 
   const clockInTime = currentShift?.clockIn ? new Date(currentShift.clockIn).toLocaleString('en-US', {
     month: '2-digit', day: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: true
   }) : '';
 
-  const weekRange = getWeekRangeString();
+  const weekRange = weekRangeLabel;
 
   // Calculate non-rejected submitted hours from the time management data
   const weeklySubmittedHours = weeklyShifts.reduce((total, shift) => total + (shift.duration || 0) / 3600, 0);

@@ -10,6 +10,7 @@ export const useTimeManagement = (userId: string) => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [weeklyShifts, setWeeklyShifts] = useState<TimeEntry[]>([]);
+  const [weekRangeLabel, setWeekRangeLabel] = useState<string>('');
 
 
   const fetchUserData = useCallback(async () => {
@@ -50,8 +51,6 @@ export const useTimeManagement = (userId: string) => {
       setCurrentShift(activeShift || null);
       setIsClockedIn(isCurrentlyClocked);
 
-      const noRejectEntries = await TimeService.fetchNoRejectShifts();
-      setWeeklyShifts(noRejectEntries);
       
     } catch (err) {
       console.error('Error fetching user data:', err);
@@ -127,6 +126,23 @@ export const useTimeManagement = (userId: string) => {
   }
 }, [fetchUserData]);
 
+const fetchWeeklyData = useCallback(async () => {
+  if (!userId) return;
+
+  try {
+    const { entries, weekLabel } = await TimeService.fetchWeeklyShifts(userId);
+    setWeeklyShifts(entries);
+    setWeekRangeLabel(weekLabel); 
+  } catch (err) {
+    console.error('Error fetching weekly shifts:', err);
+    setError(err instanceof Error ? err.message : 'Failed to fetch weekly shifts');
+  }
+}, [userId]);
+
+
+
+
+
   return {
     userEntries,
     currentShift,
@@ -135,10 +151,12 @@ export const useTimeManagement = (userId: string) => {
     loading,
     error,
     fetchUserData,
+    fetchWeeklyData,
     approveShift,
     rejectShift,
     weeklyShifts,
     createManualEntry,
+    weekRangeLabel,
     refresh
   };
 }; 

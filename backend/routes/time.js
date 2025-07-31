@@ -1131,8 +1131,15 @@ router.post('/manualentry', (req, res) => {
 
 
 
-router.get('/no-reject-shifts', (req, res) => {
-    console.log('Fetching non-rejected shifts...');
+router.get('/weekly-shifts', (req, res) => {
+    const { userId, startDate, endDate } = req.query;
+
+    if (!userId || !startDate || !endDate) {
+        return res.status(400).json({ error: 'Missing userId, startDate, or endDate' });
+    }
+
+    console.log(`Fetching non-rejected shifts for user ${userId} from ${startDate} to ${endDate}...`);
+
     const sql = `
         SELECT 
             t.entryId,
@@ -1150,11 +1157,13 @@ router.get('/no-reject-shifts', (req, res) => {
             COALESCE(t.updatedAt, CURRENT_TIMESTAMP) as updatedAt
         FROM time_entries t
         LEFT JOIN users u ON t.userId = u.id
-        WHERE t.approvalStatus IN ('pending', 'approved')
+        WHERE t.userId = ? 
+          AND t.approvalStatus IN ('pending', 'approved')
+          AND DATE(t.clockOut) BETWEEN DATE(?) AND DATE(?)
         ORDER BY t.updatedAt DESC
     `;
 
-    db.all(sql, [], (err, rows) => {
+    db.all(sql, [userId, startDate, endDate], (err, rows) => {
         if (err) {
             console.error('Error fetching shifts:', err);
             return res.status(500).json({ error: 'Server error retrieving shifts' });
@@ -1162,6 +1171,7 @@ router.get('/no-reject-shifts', (req, res) => {
         res.json({ entries: rows });
     });
 });
+
 
 
 

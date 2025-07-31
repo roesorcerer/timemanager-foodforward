@@ -4,9 +4,22 @@ import { API_URL } from '../config/env';
 import { TimeEntry } from '../models/TimeEntry';
 import { AxiosError } from 'axios';
 import { v4 as uuidv4 } from 'uuid';
+import { getCurrentWeekRange} from '../utils/weekRange';
+
+
+  const getWeekRangeString = () => {
+    const now = new Date();
+    const start = new Date(now);
+    start.setDate(start.getDate() - start.getDay() + 1);
+    const end = new Date(start);
+    end.setDate(start.getDate() + 6);
+    return `Week of ${start.toLocaleDateString('en-US', { month: 'long', day: 'numeric' })} to ${end.toLocaleDateString('en-US', { month: 'long', day: 'numeric' })}`;
+  };
 
 
 export class TimeService {
+
+  
   /**
    * Fetches all time entries for a specific user
    */
@@ -251,11 +264,16 @@ export class TimeService {
   }
 
 
-async fetchNoRejectShifts(): Promise<TimeEntry[]> {
-  try {
-    console.log('[TimeService] Fetching non-rejected shifts...');
+async fetchWeeklyShifts(userId: string): Promise<{ entries: TimeEntry[], weekLabel: string }> {
+  const { startDate, endDate, label } = getCurrentWeekRange();
 
-    const response = await api.get('/api/time/no-reject-shifts');
+  try {
+    console.log(`[TimeService] Fetching weekly shifts for ${startDate} to ${endDate}`);
+
+    const response = await api.get('/api/time/weekly-shifts', {
+      params: { userId, startDate, endDate },
+    });
+
     const rawEntries = Array.isArray(response.data.entries) ? response.data.entries : [];
 
     const mapEntry = (entry: Partial<TimeEntry>): TimeEntry => ({
@@ -274,11 +292,10 @@ async fetchNoRejectShifts(): Promise<TimeEntry[]> {
       updatedAt: entry.updatedAt || new Date().toISOString()
     });
 
-    const mapped: TimeEntry[] = rawEntries.map(mapEntry);
-    return mapped;
+    return { entries: rawEntries.map(mapEntry), weekLabel: label };
   } catch (error) {
-    console.error('[TimeService] Error fetching non-rejected shifts:', error);
-    return []; // Return an empty array to prevent app crashes if the request fails
+    console.error('[TimeService] Error fetching weekly shifts:', error);
+    return { entries: [], weekLabel: label };
   }
 }
 

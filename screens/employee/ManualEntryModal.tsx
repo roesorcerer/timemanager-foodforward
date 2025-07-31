@@ -70,15 +70,15 @@ const ManualEntryModal: React.FC<ManualEntryModalProps> = ({
     // Set date to today
     setSelectedDate(new Date());
     
-    // Set default clock-in time to 9:00 AM
+    // Set default clock-in time to 8:00 AM
     const now = new Date();
     const defaultIn = new Date(now);
-    defaultIn.setHours(9, 0, 0, 0);
+    defaultIn.setHours(8, 0, 0, 0);
     setClockInTime(defaultIn);
     
-    // Set default clock-out time to 5:00 PM (8 hours later)
+    // Set default clock-out time to 12:00 PM
     const defaultOut = new Date(defaultIn);
-    defaultOut.setHours(14, 0, 0, 0);
+    defaultOut.setHours(12, 0, 0, 0);
     setClockOutTime(defaultOut);
     
     // Clear other fields
@@ -99,7 +99,7 @@ const ManualEntryModal: React.FC<ManualEntryModalProps> = ({
   };
 
   const formatDate = (date: Date) => date.toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' });
-  const formatTime = (date: Date) => date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  const formatTime = (date: Date) => date.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', hour12: true });
 
   const handleClockInChange = (_: any, selected?: Date) => {
     if (Platform.OS === 'android') setShowClockInPicker(false);

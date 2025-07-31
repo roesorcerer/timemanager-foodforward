@@ -1,7 +1,6 @@
 import { useState, useCallback, useEffect } from 'react';
 import { TimeEntry } from '../models/TimeEntry';
 import { API_URL } from '../config/env';
-import { Shift } from '../models/Shift';
 import TimeService from '../services/timeService';
 
 export const useTimeManagement = (userId: string) => {

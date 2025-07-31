@@ -1159,6 +1159,7 @@ router.get('/no-reject-shifts', (req, res) => {
             console.error('Error fetching shifts:', err);
             return res.status(500).json({ error: 'Server error retrieving shifts' });
         }
+        res.json({ entries: rows });
     });
 });
 

@@ -131,7 +131,6 @@ const UserHomeScreen = () => {
   }) : '';
 
   const weekRange = getWeekRangeString();
-  const progressPercentage = Math.min((weeklyHours / maxWeeklyHours) * 100, 100);
 
   // Calculate non-rejected submitted hours from the time management data
   const weeklySubmittedHours = weeklyShifts.reduce((total, shift) => total + (shift.duration || 0) / 3600, 0);
@@ -179,14 +178,21 @@ const UserHomeScreen = () => {
         <View style={styles.card}>
           <Text style={styles.cardTitle}>Weekly Progress</Text>
           <Text style={styles.cardSubtext}>{weekRange}</Text>
+          
+          {/* Exceeded Hours Warning */}
+          {weeklySubmittedHours > maxWeeklyHours && (
+            <Text style={styles.exceededText}>You've exceeded maximum weekly hours</Text>
+          )}
 
+          {/* Progress Bar*/}
           <View style={styles.progressBar}>
-            <View style={[styles.progressBarFill, { width: `${weeklyPercentage}%`, backgroundColor: '#16a34a' }]} />
+            <View style={[styles.progressBarFill, {width: `${Math.min(weeklyPercentage, 100)}%`, backgroundColor: weeklySubmittedHours > maxWeeklyHours ? '#dc2626' : '#16a34a', }]} />
           </View>
 
+          {/* Hours Text */}
           <View style={styles.progressTextContainer}>
             <Text style={styles.progressText}>
-              <Text style={{ color: '#16a34a' }}>{weeklySubmittedHours.toFixed(1)}</Text>
+              <Text style={{ color:  weeklySubmittedHours > maxWeeklyHours ? '#dc2626' : '#16a34a' }}>{weeklySubmittedHours.toFixed(1)}</Text>
               /{maxWeeklyHours} hours
             </Text>
           </View>
@@ -291,6 +297,14 @@ const styles = StyleSheet.create({
     color: 'red',
     marginBottom: 20,
   },
+
+  exceededText: {
+    color: '#dc2626', 
+    fontSize: 14,
+    marginTop: 4,
+    fontWeight: '500',
+  },
+
   header: {
     marginBottom: 24,
   },

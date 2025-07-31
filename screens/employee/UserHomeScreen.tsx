@@ -6,14 +6,13 @@ import ManualEntryModal from '@/screens/employee/ManualEntryModal';
 import { Colors } from '../../constants/Theme';
 import { useClockShift } from '../../hooks/useClockShift';
 import { useUserInfo } from '../../hooks/useUserInfo';
+import { useTasks } from '../../hooks/useTasks';
 import timeService from '../../services/timeService';
 import { auth } from '../../config/firebase';
 import ClockOutModal from './ClockOutModal';
 import { router } from 'expo-router';
 import { useTimeManagement } from '../../hooks/useTimeManagement';
 import { useHeaderUser } from '../../context/HeaderUserContext';
-import { API_URL } from '../../config/env';
-import { Task } from '../../models/Task';
 
 const UserHomeScreen = () => {
   const { user } = useHeaderUser();
@@ -49,41 +48,30 @@ const UserHomeScreen = () => {
     loading: clockShiftLoading
   } = useClockShift(userId, maxWeeklyHours, undefined, isClockedIn, setIsClockedIn);
 
-  const loading = timeManagementLoading || clockShiftLoading;
+
+  const {
+    tasks: taskOptions,
+    loading: loadingTasks, 
+    error: tasksError 
+  } = useTasks();
+
+  const loading = timeManagementLoading || clockShiftLoading || loadingTasks;
 
 
   const [description, setDescription] = useState('');
   const [selectedTask, setSelectedTask] = useState('');
   const [isManualModalVisible, setIsManualModalVisible] = useState(false);
   const [isClockOutModalVisible, setIsClockOutModalVisible] = useState(false);
-  const [taskOptions, setTaskOptions] = useState<Task[]>([]);
-  const [loadingTasks, setLoadingTasks] = useState(false);
+
 
 
 
   useEffect(() => {
     if (userId) {
       fetchUserData();
-      fetchTasks();
     }
   }, [userId, fetchUserData]);
 
-  const fetchTasks = async () => {
-    try {
-      setLoadingTasks(true);
-      const response = await fetch(`${API_URL}/api/tasks`);
-      if (!response.ok) {
-        throw new Error('Failed to fetch tasks');
-      }
-      const data = await response.json();
-      setTaskOptions(data.tasks || []);
-    } catch (error) {
-      console.error('Error fetching tasks:', error);
-      Alert.alert('Error', 'Failed to load tasks. Please try again.');
-    } finally {
-      setLoadingTasks(false);
-    }
-  };
 
   const handleSaveManualEntry = async () => {
     setIsManualModalVisible(false);

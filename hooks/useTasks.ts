@@ -1,16 +1,9 @@
-import { useState, useEffect, useCallback } from 'react';
-import { API_URL } from '../config/env';
+import { useState, useEffect } from 'react';
 import { Task } from '../models/Task';
-import TaskService from '../services/taskService';
-import Constants from 'expo-constants';
-import { Platform } from 'react-native';
-
-// Check if we're running in Expo Go
-const isExpoGo = __DEV__ && Constants.executionEnvironment === 'storeClient';
-
+import taskService from '../services/taskService';
 
 /**
- * Fetch all tasks.
+ * Retrieve all tasks
  */
 export const useTaskList = () => {
   const [tasks, setTasks] = useState<Task[]>([]);
@@ -21,28 +14,18 @@ export const useTaskList = () => {
     setLoading(true);
     setError(null);
     try {
-      console.log('[useTaskList] Fetching tasks from:', `${API_URL}/api/tasks`);
-      const res = await fetch(`${API_URL}/api/tasks`);
-      console.log('[useTaskList] Response status:', res.status);
-      if (!res.ok) {
-        const errorText = await res.text();
-        console.error('[useTaskList] Error response:', errorText);
-        throw new Error(`Failed to fetch tasks: ${res.status} ${errorText}`);
-      }
-      const data = await res.json();
-      console.log('[useTaskList] Response data:', data);
-      if (!data || !Array.isArray(data.tasks)) {
-        console.error('[useTaskList] Invalid response format:', data);
-        throw new Error('Invalid response format from server');
-      }
-      setTasks(data.tasks);
+      const data = await taskService.getTasks();
+      setTasks(Array.isArray(data) ? data : []);
     } catch (err: any) {
       console.error('[useTaskList] Error fetching tasks:', err);
       setError(err.message || 'Failed to load tasks.');
+      setTasks([]); // fallback in case of an error
     } finally {
       setLoading(false);
     }
   };
+
+
 
   useEffect(() => {
     fetchTasks();
@@ -50,7 +33,6 @@ export const useTaskList = () => {
 
   return { tasks, loading, error, refreshTasks: fetchTasks };
 };
-
 
 /**
  * Main tasks hook that combines all task operations.
@@ -60,6 +42,8 @@ export const useTasks = () => {
 
   return {
     tasks,
+    loading,
+    error,
     refreshTasks,
   };
 };

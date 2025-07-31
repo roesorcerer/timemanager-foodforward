@@ -5,7 +5,9 @@ class TaskService {
   async getTasks(): Promise<Task[]> {
     try {
       const response = await api.get('/api/tasks');
-      return response.data;
+      console.log('[taskService] getTasks response:', response.data);
+    
+      return response.data.tasks;
     } catch (error) {
       console.error('Error fetching tasks:', error);
       throw error;

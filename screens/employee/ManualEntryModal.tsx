@@ -143,11 +143,16 @@ const fixCalendarDate = (timestamp: number): Date => {
     setError('');
     const inDT = combineDateTime(selectedDate, clockInTime);
     const outDT = combineDateTime(selectedDate, clockOutTime);
+
+    // Prevent selecting a date in the future
+    const currentDate = new Date();
+    if (inDT > currentDate) return setError('Future date selected.');
     
     // Validate required fields
     if (outDT <= inDT) return setError('Clock-out must be after clock-in.');
     if (!taskId) return setError('Please select a task.');
-   // if (!description) return setError('Please enter a description.'); // Shift Description can be empty
+
+
     
     setIsLoading(true);
     try {

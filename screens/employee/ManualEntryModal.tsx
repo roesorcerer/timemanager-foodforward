@@ -127,6 +127,18 @@ const ManualEntryModal: React.FC<ManualEntryModalProps> = ({
 };
 
 
+// Convert calendar's UTC timestamp to local date without shifting the day.
+const fixCalendarDate = (timestamp: number): Date => {
+  const utcDate = new Date(timestamp);
+  return new Date(
+    utcDate.getUTCFullYear(),
+    utcDate.getUTCMonth(),
+    utcDate.getUTCDate()
+  );
+};
+
+
+
   const validateAndSave = async () => {
     setError('');
     const inDT = combineDateTime(selectedDate, clockInTime);
@@ -196,8 +208,7 @@ const ManualEntryModal: React.FC<ManualEntryModalProps> = ({
               <FontAwesome5 name="calendar-alt" />
             </TouchableOpacity>
             {showCalendar && (
-              <Calendar onDayPress={(d: { timestamp: string | number | Date; }) => { setSelectedDate(new Date(d.timestamp)); setShowCalendar(false); }} markedDates={{ [selectedDate.toISOString().split('T')[0]]: { selected: true } }} />
-            )}
+              <Calendar onDayPress={(d: { timestamp: number  }) => { setSelectedDate(fixCalendarDate(d.timestamp)); setShowCalendar(false);}} markedDates={{ [selectedDate.toISOString().split('T')[0]]: { selected: true } }} />)}
             {/* Clock In */}
             <TouchableOpacity style={styles.input} onPress={() => setShowClockInPicker(true)}>
               <Text style={styles.inputText}>In: {formatTime(clockInTime)}</Text><FontAwesome5 name="clock" />

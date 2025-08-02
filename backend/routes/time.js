@@ -213,19 +213,22 @@ router.post('/createtime', (req, res) => {
         isClockedIn: req.body.isClockedIn || 0,
         hours_worked: req.body.hours_worked,
         duration: req.body.duration,
-        taskId: req.body.taskId,
         description: req.body.description,
         approvalStatus: req.body.approvalStatus || 'pending',
         createdAt: req.body.createdAt || new Date().toISOString(),
         updatedAt: req.body.updatedAt || new Date().toISOString()
     };
 
-    const selectedTaskIds = req.body.selectedTaskIds || [];
+    const selectedTasks = req.body.selectedTasks;
+
+    if (!Array.isArray(selectedTasks) || selectedTasks.length === 0) {
+    return res.status(400).json({ error: 'At least one task must be selected for a time entry.' });
+}
 
     console.log('Processed time entry:', JSON.stringify(timeEntry, null, 2));
 
     // Validate all required fields
-    const requiredFields = ['entryId','userId', 'clockIn', 'duration', 'hours_worked', 'taskId'];
+    const requiredFields = ['entryId','userId', 'clockIn', 'duration', 'hours_worked'];
     const missingFields = requiredFields.filter(field => {
         // Special handling for numeric fields that can be 0
         if (field === 'duration' || field === 'hours_worked') {
@@ -256,12 +259,11 @@ router.post('/createtime', (req, res) => {
             isClockedIn,
             hours_worked,
             duration,
-            taskId,
             description,
             approvalStatus,
             createdAt,
             updatedAt
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `;
 
     const params = [
@@ -272,7 +274,6 @@ router.post('/createtime', (req, res) => {
         timeEntry.isClockedIn,
         timeEntry.hours_worked,
         timeEntry.duration,
-        timeEntry.taskId,
         timeEntry.description,
         timeEntry.approvalStatus,
         timeEntry.createdAt,
@@ -288,7 +289,7 @@ router.post('/createtime', (req, res) => {
             return res.status(500).json({ error: 'Failed to create time entry', details: err.message });
         }
 
-        if (Array.isArray(selectedTaskIds) && selectedTaskIds.length > 0) {
+        if (Array.isArray(selectedTasks) && selectedTasks.length > 0) {
             const sql = `
                 INSERT INTO time_entry_performed_tasks (timeEntryId, taskId)
                 VALUES (?, ?)
@@ -298,7 +299,7 @@ router.post('/createtime', (req, res) => {
             let completed = 0;
             let hasError = false;
 
-            selectedTaskIds.forEach((taskId) => {
+            selectedTasks.forEach((taskId) => {
                 statement.run(timeEntry.entryId, taskId, (err) => {
                     if (err) {
                         console.error(`Failed to insert performed task (${taskId}):`, err.message);
@@ -306,7 +307,7 @@ router.post('/createtime', (req, res) => {
                     }
                     completed++;
 
-                    if (completed === selectedTaskIds.length) {
+                    if (completed === selectedTasks.length) {
                         statement.finalize((finalizeErr) => {
                             if (finalizeErr) {
                                 console.error('Error finalizing time_entry_performed_tasks statement:', finalizeErr.message);
@@ -364,7 +365,6 @@ router.post('/clockin', (req, res) => {
         isClockedIn: req.body.isClockedIn || 1,
         hours_worked: req.body.hours_worked || 0,
         duration: req.body.duration || 0,
-        taskId: req.body.taskId || 'default',
         description: req.body.description || 'Clocked in',
         approvalStatus: req.body.approvalStatus || 'pending',
         createdAt: req.body.createdAt,
@@ -373,7 +373,7 @@ router.post('/clockin', (req, res) => {
 
     console.log('Processed clock-in time entry:', JSON.stringify(timeEntry, null, 2));
 
-    const requiredFields = ['entryId', 'userId', 'clockIn', 'duration', 'hours_worked', 'taskId'];
+    const requiredFields = ['entryId', 'userId', 'clockIn', 'duration', 'hours_worked'];
     const missingFields = requiredFields.filter(field => {
         if (field === 'duration' || field === 'hours_worked') {
             return timeEntry[field] === undefined || timeEntry[field] === null;
@@ -402,12 +402,11 @@ router.post('/clockin', (req, res) => {
             isClockedIn,
             hours_worked,
             duration,
-            taskId,
             description,
             approvalStatus,
             createdAt,
             updatedAt
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `;
 
     const params = [
@@ -418,7 +417,6 @@ router.post('/clockin', (req, res) => {
         timeEntry.isClockedIn,
         timeEntry.hours_worked,
         timeEntry.duration,
-        timeEntry.taskId,
         timeEntry.description,
         timeEntry.approvalStatus,
         timeEntry.createdAt,
@@ -496,22 +494,24 @@ router.post('/clockin', (req, res) => {
  */
 router.put('/updatetime/:entryId', (req, res) => {
     const { entryId } = req.params;
-    const { clockOut, duration, hours_worked, taskId, description, isClockedIn, updatedAt } = req.body;
+    const { clockOut, duration, hours_worked, description: rawDescription, isClockedIn, updatedAt } = req.body;
     console.log(`Updating time entry ${entryId} with:`, req.body);
 
+    const description = rawDescription === '' ? null : rawDescription;
+
+    
     const sql = `
         UPDATE time_entries 
         SET clockOut = ?,
             duration = ?,
             hours_worked = ?,
-            taskId = ?,
             description = ?,
             isClockedIn = ?,
             updatedAt = ?
         WHERE entryId = ?
     `;
 
-    db.run(sql, [clockOut, duration, hours_worked, taskId, description, isClockedIn || 0, updatedAt, entryId], function(err) {
+    db.run(sql, [clockOut, duration, hours_worked, description, isClockedIn || 0, updatedAt, entryId], function(err) {
         if (err) {
             console.error('Error updating time entry:', err);
             return res.status(500).json({ error: 'Server error updating time entry' });
@@ -1150,7 +1150,6 @@ router.get('/weekly-shifts', (req, res) => {
             COALESCE(t.isClockedIn, 0) as isClockedIn,
             t.duration,
             COALESCE(t.hours_worked, 0) as hours_worked,
-            t.taskId,
             COALESCE(t.description, '') as description,
             COALESCE(t.approvalStatus, 'pending') as approvalStatus,
             COALESCE(t.createdAt, CURRENT_TIMESTAMP) as createdAt,
@@ -1172,6 +1171,30 @@ router.get('/weekly-shifts', (req, res) => {
     });
 });
 
+
+router.post('/:entryId/tasks', (req, res) => {
+  const { entryId } = req.params;
+  const { taskIds } = req.body;
+
+  if (!Array.isArray(taskIds) || taskIds.length === 0) {
+    return res.status(400).json({ error: 'taskIds must be a non-empty array' });
+  }
+
+  const insertSql = `
+    INSERT INTO time_entry_performed_tasks (timeEntryId, taskId)
+    VALUES ${taskIds.map(() => '(?, ?)').join(',')}
+  `;
+  const values = taskIds.flatMap(taskId => [entryId, taskId]);
+
+  db.run(insertSql, values, function(err) {
+    if (err) {
+      console.error('Error inserting performed tasks:', err);
+      return res.status(500).json({ error: 'Server error saving performed tasks' });
+    }
+
+    return res.status(200).json({ message: 'Performed tasks saved successfully' });
+  });
+});
 
 
 

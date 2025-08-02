@@ -45,23 +45,19 @@ const UserHomeScreen = () => {
     clockIn,
     clockOut,
     clockOutWithDetails,
-    loading: clockShiftLoading
+    loading: clockShiftLoading,
   } = useClockShift(userId, maxWeeklyHours, undefined, isClockedIn, setIsClockedIn);
 
 
-  const {
-    tasks: taskOptions,
-    loading: loadingTasks, 
-    error: tasksError 
-  } = useTasks();
+  
 
-  const loading = timeManagementLoading || clockShiftLoading || loadingTasks;
+  const loading = timeManagementLoading || clockShiftLoading;
 
 
   const [description, setDescription] = useState('');
-  const [selectedTask, setSelectedTask] = useState('');
   const [isManualModalVisible, setIsManualModalVisible] = useState(false);
   const [isClockOutModalVisible, setIsClockOutModalVisible] = useState(false);
+  const [selectedTasks, setSelectedTasks] = useState<string[]>([]);
 
 
 
@@ -80,7 +76,13 @@ const UserHomeScreen = () => {
     await fetchWeeklyData();
   };
 
-  const handleClockButtonPress = async () => {
+  const handleConfirmClockOut = async () => {
+    setIsClockOutModalVisible(false);
+    await fetchUserData();
+    await fetchWeeklyData();
+  }
+
+  const handleClockButtonPress = async () => {  
     if (isClockedIn) {
       setIsClockOutModalVisible(true);
     } else {
@@ -96,26 +98,6 @@ const UserHomeScreen = () => {
   };
 
 
-  const handleConfirmClockOut = async () => {
-    if (!selectedTask) {
-      Alert.alert('Error', 'Please select a task');
-      return;
-    }
-    
-    try {
-      console.log('Clocking out with task:', selectedTask, 'and description:', description);
-      await clockOutWithDetails(selectedTask, description);
-      setIsClockOutModalVisible(false);
-      setSelectedTask('');
-      setDescription('');
-      // Refresh the data after successful clock out
-      await fetchUserData();
-      await fetchWeeklyData();
-    } catch (error) {
-      console.error('Error clocking out:', error);
-      Alert.alert('Error', 'Failed to clock out. Please try again.');
-    }
-  };
 
 
   const clockInTime = currentShift?.clockIn ? new Date(currentShift.clockIn).toLocaleString('en-US', {
@@ -243,26 +225,22 @@ const UserHomeScreen = () => {
         onSave={handleSaveManualEntry}
         userId={userId}
         shiftId=""
-        taskId={selectedTask}
-        setTaskId={setSelectedTask}
         description={description}
         setDescription={setDescription}
       />
 
       <ClockOutModal
         visible={isClockOutModalVisible}
-        onClose={() => {
-          setIsClockOutModalVisible(false);
-          setSelectedTask('');
-          setDescription('');
-        }}
+        onClose={() => setIsClockOutModalVisible(false)}
         onConfirm={handleConfirmClockOut}
-        taskId={selectedTask}
-        setTaskId={setSelectedTask}
         description={description}
         setDescription={setDescription}
-        availableTasks={taskOptions}
-        loading={loadingTasks}
+        selectedTasks={selectedTasks}
+        setSelectedTasks={setSelectedTasks}
+        userId={userId}
+        maxWeeklyHours={maxWeeklyHours}
+        externalIsClockedIn={isClockedIn}
+        setExternalIsClockedIn={setIsClockedIn}
       />
     </View>
   );

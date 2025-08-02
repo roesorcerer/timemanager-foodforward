@@ -142,7 +142,6 @@ export class TimeService {
       isClockedIn: 1,
       duration: 0,
       hours_worked: 0,
-      taskId: 'default',
       description: 'Clocked in',
       approvalStatus: 'pending',
       createdAt: now,
@@ -175,7 +174,7 @@ export class TimeService {
   /**
    * Creates a manual time entry
    */
-  async createManualEntry(entry: Partial<TimeEntry> & { selectedTaskIds?: string[] }): Promise<TimeEntry> {
+  async createManualEntry(entry: Partial<TimeEntry> & { selectedTasks?: string[] }): Promise<TimeEntry> {
     try {
       const entryId = uuidv4();
       const newEntry = {...entry, entryId};
@@ -199,7 +198,6 @@ export class TimeService {
         clockOut: updates.clockOut,
         duration: updates.duration,
         hours_worked: updates.hours_worked,
-        taskId: updates.taskId,
         description: updates.description,
         isClockedIn: updates.isClockedIn,
         updatedAt: updates.updatedAt
@@ -264,42 +262,54 @@ export class TimeService {
   }
 
 
-async fetchWeeklyShifts(userId: string): Promise<{ entries: TimeEntry[], weekLabel: string }> {
-  const { startDate, endDate, label } = getCurrentWeekRange();
+  async fetchWeeklyShifts(userId: string): Promise<{ entries: TimeEntry[], weekLabel: string }> {
+    const { startDate, endDate, label } = getCurrentWeekRange();
 
-  try {
-    console.log(`[TimeService] Fetching weekly shifts for ${startDate} to ${endDate}`);
+    try {
+      console.log(`[TimeService] Fetching weekly shifts for ${startDate} to ${endDate}`);
 
-    const response = await api.get('/api/time/weekly-shifts', {
-      params: { userId, startDate, endDate },
-    });
+      const response = await api.get('/api/time/weekly-shifts', {
+        params: { userId, startDate, endDate },
+      });
 
-    const rawEntries = Array.isArray(response.data.entries) ? response.data.entries : [];
+      const rawEntries = Array.isArray(response.data.entries) ? response.data.entries : [];
 
-    const mapEntry = (entry: Partial<TimeEntry>): TimeEntry => ({
-      entryId: entry.entryId || '',
-      userId: entry.userId || '',
-      clockIn: entry.clockIn || '',
-      clockOut: entry.clockOut || null,
-      isClockedIn: entry.clockOut ? 0 : 1,
-      taskId: entry.taskId || '',
-      taskName: entry.taskName || '',
-      description: entry.description || '',
-      approvalStatus: entry.approvalStatus || 'pending',
-      duration: entry.duration || 0,
-      hours_worked: entry.hours_worked || 0,
-      createdAt: entry.createdAt || new Date().toISOString(),
-      updatedAt: entry.updatedAt || new Date().toISOString()
-    });
+      const mapEntry = (entry: Partial<TimeEntry>): TimeEntry => ({
+        entryId: entry.entryId || '',
+        userId: entry.userId || '',
+        clockIn: entry.clockIn || '',
+        clockOut: entry.clockOut || null,
+        isClockedIn: entry.clockOut ? 0 : 1,
+        description: entry.description || '',
+        approvalStatus: entry.approvalStatus || 'pending',
+        duration: entry.duration || 0,
+        hours_worked: entry.hours_worked || 0,
+        createdAt: entry.createdAt || new Date().toISOString(),
+        updatedAt: entry.updatedAt || new Date().toISOString()
+      });
 
-    return { entries: rawEntries.map(mapEntry), weekLabel: label };
-  } catch (error) {
-    console.error('[TimeService] Error fetching weekly shifts:', error);
-    return { entries: [], weekLabel: label };
+      return { entries: rawEntries.map(mapEntry), weekLabel: label };
+    } catch (error) {
+      console.error('[TimeService] Error fetching weekly shifts:', error);
+      return { entries: [], weekLabel: label };
+    } 
   }
-}
 
 
+  async savePerformedTasks(entryId: string, taskIds: string[]): Promise<void> {
+    if (!Array.isArray(taskIds) || taskIds.length === 0) {
+      console.warn('[TimeService] Skipping savePerformedTasks due to empty task list.');
+      return;
+    }
+    
+    try {
+      console.log(`[TimeService] Saving performed tasks for entry ${entryId}:`, taskIds);
+      await api.post(`/api/time/${entryId}/tasks`, { taskIds });
+    } catch (error) {
+      console.error('[TimeService] Failed to save performed tasks:', error);
+      throw new Error('Failed to save performed tasks');
+    }
+  }
 
 
 

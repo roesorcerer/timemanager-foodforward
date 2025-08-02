@@ -52,7 +52,6 @@ db.serialize(() => {
       isClockedIn INTEGER DEFAULT 0,
       hours_worked REAL,
       duration INTEGER,
-      taskId TEXT,
       description TEXT,
       approvalStatus TEXT DEFAULT 'pending',
       createdAt TEXT NOT NULL,
@@ -80,7 +79,7 @@ db.serialize(() => {
         timeEntryId INTEGER NOT NULL,
         taskId TEXT NOT NULL,
         PRIMARY KEY (timeEntryId, taskId),
-        FOREIGN KEY (timeEntryId) REFERENCES time_entries(id) ON DELETE CASCADE,
+        FOREIGN KEY (timeEntryId) REFERENCES time_entries(entryId) ON DELETE CASCADE,
         FOREIGN KEY (taskId) REFERENCES tasks(id)
 
     );
@@ -183,7 +182,6 @@ const testEntries = [
     clockIn: new Date(Date.now() - 3600000).toISOString(), // 1 hour ago
     clockOut: new Date().toISOString(),
     isClockedIn: 0,
-    taskId: '1w34few',
     description: 'Latest entry',
     createdAt: new Date().toISOString(),
     updatedAt: new Date().toISOString()
@@ -194,7 +192,6 @@ const testEntries = [
     clockIn: new Date(Date.now() - 7200000).toISOString(), // 2 hours ago
     clockOut: new Date(Date.now() - 3600000).toISOString(),
     isClockedIn: 0,
-    taskId: '3rurseu',
     description: 'Previous entry',
     createdAt: new Date(Date.now() - 7200000).toISOString(),
     updatedAt: new Date(Date.now() - 3600000).toISOString()
@@ -205,7 +202,6 @@ const testEntries = [
     clockIn: new Date(Date.now() - 10800000).toISOString(), // 3 hours ago
     clockOut: new Date(Date.now() - 7200000).toISOString(),
     isClockedIn: 0,
-    taskId: '1w34few',
     description: 'Earlier entry',
     createdAt: new Date(Date.now() - 10800000).toISOString(),
     updatedAt: new Date(Date.now() - 7200000).toISOString()
@@ -231,9 +227,9 @@ const testTaskEntry = [
 // Update the insert statement to handle conflicts properly
 const insertTimeEntry = `
   INSERT INTO time_entries (
-    entryId, userId, clockIn, clockOut, isClockedIn, taskId, 
+    entryId, userId, clockIn, clockOut, isClockedIn,
     description, createdAt, updatedAt
-  ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+  ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
 `;
 
 // Insert test entries
@@ -244,7 +240,6 @@ testEntries.forEach(entry => {
     entry.clockIn,
     entry.clockOut,
     entry.isClockedIn,
-    entry.taskId,
     entry.description,
     entry.createdAt,
     entry.updatedAt

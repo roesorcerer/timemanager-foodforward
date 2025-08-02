@@ -1,31 +1,94 @@
-import React, { useState } from 'react';
-import { Modal, View, Text, StyleSheet, Pressable, TextInput, ActivityIndicator } from 'react-native';
-import { Picker } from '@react-native-picker/picker';
-import { Task } from '../../models/Task';
+import React, { useState, useEffect } from 'react';
+import {
+  Modal, 
+  View,
+  Text,
+  StyleSheet, 
+  Pressable, 
+  TextInput, 
+  ActivityIndicator ,
+  TouchableOpacity,
+  Alert
+
+} from 'react-native';
+import { useTasks } from '../../hooks/useTasks';
+import  MultiSelector  from '../../components/MultiSelector';
+import { useClockShift } from '../../hooks/useClockShift';
+
 
 interface ClockOutModalProps {
   visible: boolean;
   onClose: () => void;
   onConfirm: () => void;
-  taskId: string;
-  setTaskId: (taskId: string) => void;
   description: string;
   setDescription: (desc: string) => void;
-  availableTasks: Task[];
   loading?: boolean;
+  selectedTasks: string[];
+  setSelectedTasks: (ids: string[]) => void;
+  userId: string;
+  maxWeeklyHours: number;
+  externalIsClockedIn?: boolean;
+  setExternalIsClockedIn?: (value: boolean) => void;
 }
 
 const ClockOutModal: React.FC<ClockOutModalProps> = ({
   visible,
   onClose,
   onConfirm,
-  taskId,
-  setTaskId,
   description,
   setDescription,
-  availableTasks,
-  loading = false
+  selectedTasks,
+  setSelectedTasks,
+  userId,
+  maxWeeklyHours,
+  externalIsClockedIn,
+  setExternalIsClockedIn,
 }) => {
+  const [error, setError] = useState<string>('');
+  const [isLoading, setIsLoading] = useState<boolean>(false);
+
+  
+  const { tasks, loading: tasksLoading, error: tasksError } = useTasks();
+  const { clockOutWithDetails } = useClockShift(
+  userId,
+  maxWeeklyHours,
+  undefined,
+  externalIsClockedIn,
+  setExternalIsClockedIn
+);
+
+  const validateAndSave = async () => {
+    setError('');
+
+    // Task validation
+    if (!selectedTasks || selectedTasks.length === 0) {
+      setError('Please select at least one task.');
+      return;
+    }
+
+    
+
+    setIsLoading(true);
+
+    try {
+      const trimmedDesc = description.trim();
+      await clockOutWithDetails(selectedTasks, trimmedDesc); 
+      setSelectedTasks([]);
+      setDescription('');
+
+
+      // Call onConfirm with the saved entry
+      onConfirm();
+      
+    } catch (e: any) {
+      console.error('Error in validateAndSave:', e);
+      setError(e.message || 'Failed to clock out');
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+
   return (
     <Modal
       transparent
@@ -37,23 +100,33 @@ const ClockOutModal: React.FC<ClockOutModalProps> = ({
         <View style={styles.modalContainer}>
           <Text style={styles.title}>Clock Out</Text>
 
-          <Text style={styles.label}>Select Task</Text>
-          <View style={styles.pickerWrapper}>
-            {loading ? (
-              <ActivityIndicator size="large" color="#3b82f6" />
-            ) : (
-              <Picker
-                selectedValue={taskId}
-                onValueChange={(itemValue) => setTaskId(itemValue)}
-                style={styles.picker}
-              >
-                <Picker.Item label="Select a task" value="" />
-                {availableTasks.map((task) => (
-                  <Picker.Item key={task.id} label={task.name} value={task.id} />
-                ))}
-              </Picker>
-            )}
-          </View>
+            {/* Task Multi Selection */}
+            <View style={styles.input}>
+              <Text style={styles.label}>Task(s):</Text>
+              {tasksLoading ? (
+                <View style={styles.loadingContainer}>
+                  <ActivityIndicator size="small" color="#3b82f6" />
+                  <Text style={styles.loadingText}>Loading tasks...</Text>
+                </View>
+              ) : tasksError ? (
+                <View style={styles.errorContainer}>
+                  <Text style={styles.errorText}>{tasksError}</Text>
+                  <TouchableOpacity onPress={() => useTasks().refreshTasks()} style={styles.retryButton}>
+                    <Text style={styles.retryButtonText}>Retry</Text>
+                  </TouchableOpacity>
+                </View>
+              ) : tasks.length === 0 ? (
+                <Text style={styles.noTasksText}>No tasks available</Text>
+              ) : (
+                <MultiSelector
+                  items={tasks}
+                  selectedIds={selectedTasks}
+                  setSelectedIds={setSelectedTasks}
+                  getId={(task) => task.id}
+                  getLabel={(task) => task.name}
+                />
+                  )}
+            </View>
 
           <Text style={styles.label}>Description</Text>
           <TextInput
@@ -64,6 +137,9 @@ const ClockOutModal: React.FC<ClockOutModalProps> = ({
             multiline
           />
 
+          {/* Error */}
+          {error ? <Text style={styles.error}>{error}</Text> : null}
+
           <View style={styles.buttonContainer}>
             <Pressable style={[styles.button, styles.cancelButton]} onPress={onClose}>
               <Text style={styles.buttonText}>Cancel</Text>
@@ -71,8 +147,8 @@ const ClockOutModal: React.FC<ClockOutModalProps> = ({
 
             <Pressable 
               style={[styles.button, styles.confirmButton]} 
-              onPress={onConfirm}
-              disabled={loading || !taskId}
+              onPress={validateAndSave}
+              disabled={ tasksLoading || isLoading}
             >
               <Text style={styles.buttonText}>Yes, Clock Out</Text>
             </Pressable>
@@ -84,6 +160,40 @@ const ClockOutModal: React.FC<ClockOutModalProps> = ({
 };
 
 const styles = StyleSheet.create({
+  error: { color: '#ef4444', marginBottom: 12 },
+  loadingContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: 8,
+  },
+  loadingText: {
+    marginLeft: 8,
+    color: '#6b7280',
+  },
+
+  errorContainer: {
+    padding: 8,
+  },
+  errorText: {
+    color: '#ef4444',
+    marginBottom: 8,
+  },
+
+  retryButton: {
+    backgroundColor: '#3b82f6',
+    padding: 8,
+    borderRadius: 4,
+    alignItems: 'center',
+  },
+  retryButtonText: {
+    color: 'white',
+    fontWeight: '500',
+  },
+  noTasksText: {
+    color: '#6b7280',
+    padding: 8,
+  },
+
   overlay: {
     flex: 1,
     backgroundColor: 'rgba(0,0,0,0.4)',

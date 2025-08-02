@@ -28,8 +28,6 @@ import  MultiSelector  from '../../components/MultiSelector';
 interface ManualEntryModalProps {
   visible: boolean;
   onClose: () => void;
-  taskId: string;
-  setTaskId: (taskId: string) => void;
   onSave: (entry: TimeEntry) => void;
   userId: string;
   shiftId: string;
@@ -42,9 +40,6 @@ const ManualEntryModal: React.FC<ManualEntryModalProps> = ({
   onClose,
   onSave,
   userId,
-  shiftId,
-  taskId,
-  setTaskId,
   description,
   setDescription,
 }) => {
@@ -56,7 +51,7 @@ const ManualEntryModal: React.FC<ManualEntryModalProps> = ({
   const [showCalendar, setShowCalendar] = useState<boolean>(false);
   const [showClockInPicker, setShowClockInPicker] = useState<boolean>(false);
   const [showClockOutPicker, setShowClockOutPicker] = useState<boolean>(false);
-  const [selectedTaskIds, setSelectedTaskIds] = useState<string[]>([]);
+  const [selectedTasks, setSelectedTasks] = useState<string[]>([]);
   
   
 
@@ -87,8 +82,7 @@ const ManualEntryModal: React.FC<ManualEntryModalProps> = ({
     setClockOutTime(defaultOut);
     
     // Clear other fields
-    setTaskId('');
-    setSelectedTaskIds([]);
+    setSelectedTasks([]);
     setDescription('');
     setError('');
     setShowCalendar(false);
@@ -128,14 +122,14 @@ const ManualEntryModal: React.FC<ManualEntryModalProps> = ({
 
 
 // Convert calendar's UTC timestamp to local date without shifting the day.
-const fixCalendarDate = (timestamp: number): Date => {
-  const utcDate = new Date(timestamp);
-  return new Date(
-    utcDate.getUTCFullYear(),
-    utcDate.getUTCMonth(),
-    utcDate.getUTCDate()
-  );
-};
+  const fixCalendarDate = (timestamp: number): Date => {
+    const utcDate = new Date(timestamp);
+    return new Date(
+      utcDate.getUTCFullYear(),
+      utcDate.getUTCMonth(),
+      utcDate.getUTCDate()
+    );
+  };
 
 
 
@@ -150,7 +144,7 @@ const fixCalendarDate = (timestamp: number): Date => {
     
     // Validate required fields
     if (outDT <= inDT) return setError('Clock-out must be after clock-in.');
-    if (!taskId) return setError('Please select a task.');
+    if (!selectedTasks) return setError('Please select at least one task.');
 
 
     
@@ -171,12 +165,11 @@ const fixCalendarDate = (timestamp: number): Date => {
         isClockedIn: 0,
         duration: duration,
         hours_worked: hoursWorked,
-        taskId: taskId,
         description: trimmedDesc,
         approvalStatus: 'pending' as const,
         createdAt: new Date().toISOString(),
         updatedAt: new Date().toISOString(),
-        selectedTaskIds, // Send the tasks to the backend for time_entry_performed_tasks population
+        selectedTasks, // Send the tasks to the backend for time_entry_performed_tasks population
       };
 
       console.log('Sending time entry:', timeEntry);
@@ -187,8 +180,6 @@ const fixCalendarDate = (timestamp: number): Date => {
       // Call onSave with the saved entry
       onSave(savedEntry);
       
-      // Close the modal
-      onClose();
       
     } catch (e: any) {
       console.error('Error in validateAndSave:', e);
@@ -224,36 +215,6 @@ const fixCalendarDate = (timestamp: number): Date => {
               <Text style={styles.inputText}>Out: {formatTime(clockOutTime)}</Text><FontAwesome5 name="clock" />
             </TouchableOpacity>
             {showClockOutPicker && <DateTimePicker value={clockOutTime} mode="time" display="default" onChange={handleClockOutChange} />}
-            {/* Task Picker */}
-            <View style={styles.input}>
-              <Text style={styles.label}>Task</Text>
-              {tasksLoading ? (
-                <View style={styles.loadingContainer}>
-                  <ActivityIndicator size="small" color="#3b82f6" />
-                  <Text style={styles.loadingText}>Loading tasks...</Text>
-                </View>
-              ) : tasksError ? (
-                <View style={styles.errorContainer}>
-                  <Text style={styles.errorText}>{tasksError}</Text>
-                  <TouchableOpacity onPress={() => useTasks().refreshTasks()} style={styles.retryButton}>
-                    <Text style={styles.retryButtonText}>Retry</Text>
-                  </TouchableOpacity>
-                </View>
-              ) : tasks.length === 0 ? (
-                <Text style={styles.noTasksText}>No tasks available</Text>
-              ) : (
-                <Picker
-                  selectedValue={taskId}
-                  onValueChange={(itemValue) => setTaskId(itemValue)}
-                  style={styles.picker}
-                >
-                  <Picker.Item label="Select Task..." value="" />
-                  {tasks.map(task => (
-                    <Picker.Item key={task.id} label={task.name} value={task.id} />
-                  ))}
-                </Picker>
-              )}
-            </View>
             {/* Task Multi Selection */}
             <View style={styles.input}>
               <Text style={styles.label}>Task(s):</Text>
@@ -274,8 +235,8 @@ const fixCalendarDate = (timestamp: number): Date => {
               ) : (
                 <MultiSelector
                   items={tasks}
-                  selectedIds={selectedTaskIds}
-                  setSelectedIds={setSelectedTaskIds}
+                  selectedIds={selectedTasks}
+                  setSelectedIds={setSelectedTasks}
                   getId={(task) => task.id}
                   getLabel={(task) => task.name}
                 />

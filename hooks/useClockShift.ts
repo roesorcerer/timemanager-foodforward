@@ -30,6 +30,7 @@ export const useClockShift = (
 
   const [elapsedTime, setElapsedTime] = useState(0);
 
+
   const closeTimeHour = 11; // 11:00 AM 
 
 
@@ -177,19 +178,20 @@ const fetchUserEntries = useCallback(async (): Promise<TimeEntry[]> => {
   }, [userId, selectedWeek]);
 
   // Timer effect: update elapsedTime every second when clocked in
-  useEffect(() => {
-    if (!currentShift) {
-      setElapsedTime(0);
-      return;
-    }
-    const clockIn = new Date(currentShift.clockIn).getTime();
-    setElapsedTime(Math.floor((Date.now() - clockIn) / 1000));
-    const interval = setInterval(() => {
-      const now = Date.now();
-      setElapsedTime(Math.floor((now - clockIn) / 1000));
-    }, 1000);
-    return () => clearInterval(interval);
-  }, [currentShift]);
+useEffect(() => {
+  if (!currentShift) {
+    setElapsedTime(0);
+    return;
+  }
+  const clockIn = new Date(currentShift.clockIn).getTime();
+  setElapsedTime(Math.floor((Date.now() - clockIn) / 1000)); 
+  const interval = setInterval(() => {
+    const now = Date.now();
+    setElapsedTime(Math.floor((now - clockIn) / 1000)); 
+  }, 1000);
+  return () => clearInterval(interval);
+}, [currentShift]); 
+
 
   const loadInitialData = async () => {
     if (!userId) {
@@ -344,15 +346,20 @@ const clockOut = async () => {
 };
 
 
-const clockOutWithDetails = async (taskId: string, description: string) => {
+const clockOutWithDetails = async (taskIds: string[], description: string) => {
   if (!currentShift) {
     Alert.alert('Error', 'No active shift found');
     return;
   }
 
+  if (!taskIds || taskIds.length === 0) {
+    console.warn('User attempted to clock out without selecting tasks.');
+    Alert.alert('Missing Tasks', 'Please select at least one task before clocking out.');
+    return;
+  }
+
   setLoading(true);
   try {
-    // Cancel notifications
     await cancelAllNotifications();
 
     const now = new Date().toISOString();
@@ -362,7 +369,6 @@ const clockOutWithDetails = async (taskId: string, description: string) => {
 
     console.log('Clocking out with:', {
       currentShift,
-      taskId,
       description,
       duration,
       now
@@ -373,21 +379,20 @@ const clockOutWithDetails = async (taskId: string, description: string) => {
       clockOut: now,
       duration,
       hours_worked: duration / 3600,
-      taskId,
       description,
       isClockedIn: 0,
       updatedAt: now,
     });
 
-    console.log('Updated time entry:', updatedEntry);
+    // Store performed tasks in a separate table
+    await TimeService.savePerformedTasks(currentShift.entryId, taskIds);
 
     // Clear the timer
     if (intervalId) {
       clearInterval(intervalId);
       setIntervalId(null);
     }
-
-    // Update local state
+    // Update all state atomically
     setCurrentShift(null);
     setIsClockedIn(false);
     setElapsedTime(0);
@@ -414,6 +419,7 @@ const clockOutWithDetails = async (taskId: string, description: string) => {
     setLoading(false);
   }
 };
+
 
 
   

@@ -780,26 +780,25 @@ router.post('/approve-shift', (req, res) => {
  *         description: Server error
  */
 router.get('/entries/user/:userId', (req, res) => {
-    const userId = req.params.userId;
-    console.log(`[Time Route] Fetching entries for user ${userId}`);
-    
-    const selectSql = `
-        SELECT * FROM time_entries 
-        WHERE userId = ?
-        ORDER BY createdAt DESC
-    `;
-    
-    console.log(`[Time Route] Executing SQL: ${selectSql} with userId: ${userId}`);
-    
-    db.all(selectSql, [userId], (err, rows) => {
-        if (err) {
-            console.error('[Time Route] Error fetching user time entries:', err);
-            return res.status(500).json({ error: 'Server error retrieving user entries' });
-        }
-        console.log(`[Time Route] Found ${rows.length} entries for user ${userId}`);
-        return res.json({ entries: rows });
-    });
+  const userId = req.params.userId;
+  console.log(`[Time Route] Fetching entries for user ${userId}`);
+  
+  const selectSql = `
+      SELECT * FROM time_entries 
+      WHERE userId = ?
+      ORDER BY createdAt DESC
+  `;
+  
+  db.all(selectSql, [userId], (err, rows) => {
+      if (err) {
+          console.error('[Time Route] Error fetching user time entries:', err);
+          return res.status(500).json({ error: 'Server error retrieving user entries' });
+      }
+      console.log(`[Time Route] Found ${rows.length} entries for user ${userId}`);
+      return res.json({ entries: rows });
+  });
 });
+
 
 /**
  * @swagger
@@ -1193,6 +1192,33 @@ router.post('/:entryId/tasks', (req, res) => {
     }
 
     return res.status(200).json({ message: 'Performed tasks saved successfully' });
+  });
+});
+
+router.get('/entries/user/:userId/active', (req, res) => {
+  const userId = req.params.userId;
+  console.log(`[Time Route] Fetching active entry for user ${userId}`);
+
+  const sql = `
+    SELECT * FROM time_entries
+    WHERE userId = ? AND isClockedIn = 1 AND clockOut IS NULL
+    ORDER BY createdAt DESC
+    LIMIT 1
+  `;
+
+  db.get(sql, [userId], (err, row) => {
+    if (err) {
+      console.error('[Time Route] Error fetching active shift:', err);
+      return res.status(500).json({ error: 'Server error retrieving active shift' });
+    }
+
+    if (!row) {
+      console.log(`[Time Route] No active shift found for user ${userId}`);
+      return res.json({ entry: null });
+    }
+
+    console.log(`[Time Route] Active shift found for user ${userId}:`, row.entryId);
+    return res.json({ entry: row });
   });
 });
 

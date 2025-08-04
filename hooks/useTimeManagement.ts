@@ -18,40 +18,16 @@ export const useTimeManagement = (userId: string) => {
       console.warn('No user ID provided to fetchUserData');
       return;
     }
-    
+
     try {
       setLoading(true);
       setError(null);
       console.log('Fetching data for user:', userId);
-      
-      // Fetch only user entries (using a service)
-      const entries = await TimeService.fetchUserEntries(userId);
-      
-      // Find active shift - check both isClockedIn and clockOut fields
-      const activeShift = entries.find((entry: TimeEntry) => {
-        const isActive = entry.isClockedIn === 1 && (!entry.clockOut || entry.clockOut === '');
-        console.log('Checking entry for active status:', {
-          entryId: entry.entryId,
-          isClockedIn: entry.isClockedIn,
-          clockOut: entry.clockOut,
-          isActive,
-          clockIn: entry.clockIn,
-          userId: entry.userId
-        });
-        return isActive;
-      });
-      
-      console.log('Active shift found:', activeShift);
-      
-      const isCurrentlyClocked = Boolean(activeShift);
-      console.log('Setting isClockedIn state to:', isCurrentlyClocked);
-      
-      // Update states atomically
-      setUserEntries(entries);
-      setCurrentShift(activeShift || null);
-      setIsClockedIn(isCurrentlyClocked);
 
-      
+      const entries = await TimeService.fetchUserEntries(userId);
+
+      console.log(`Fetched ${entries.length} entries`);
+      setUserEntries(entries);
     } catch (err) {
       console.error('Error fetching user data:', err);
       setError(err instanceof Error ? err.message : 'Failed to fetch user data');
@@ -59,6 +35,7 @@ export const useTimeManagement = (userId: string) => {
       setLoading(false);
     }
   }, [userId]);
+
 
   useEffect(() => {
     if (userId) {
@@ -140,6 +117,27 @@ const fetchWeeklyData = useCallback(async () => {
 }, [userId]);
 
 
+const fetchActiveShift = useCallback(async () => {
+    if (!userId) return;
+
+    setLoading(true);
+    setError(null);
+
+    try {
+      const shift = await TimeService.fetchActiveShift(userId);
+      setCurrentShift(shift);
+      setIsClockedIn(!!shift);
+    } catch (err) {
+      console.error('[useCurrentShift] Error:', err);
+      setError(err instanceof Error ? err.message : 'Failed to fetch shift');
+    } finally {
+      setLoading(false);
+    }
+  }, [userId]);
+
+  useEffect(() => {
+    fetchActiveShift();
+  }, [fetchActiveShift]);
 
 
 
@@ -152,6 +150,7 @@ const fetchWeeklyData = useCallback(async () => {
     error,
     fetchUserData,
     fetchWeeklyData,
+    fetchActiveShift,
     approveShift,
     rejectShift,
     weeklyShifts,

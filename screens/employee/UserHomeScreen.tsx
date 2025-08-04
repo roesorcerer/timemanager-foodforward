@@ -6,7 +6,6 @@ import ManualEntryModal from '@/screens/employee/ManualEntryModal';
 import { Colors } from '../../constants/Theme';
 import { useClockShift } from '../../hooks/useClockShift';
 import { useUserInfo } from '../../hooks/useUserInfo';
-import { useTasks } from '../../hooks/useTasks';
 import ClockOutModal from './ClockOutModal';
 import { router } from 'expo-router';
 import { useTimeManagement } from '../../hooks/useTimeManagement';
@@ -35,6 +34,7 @@ const UserHomeScreen = () => {
     weeklyShifts,
     fetchUserData,
     fetchWeeklyData,
+    fetchActiveShift,
     weekRangeLabel,
     refresh
   } = useTimeManagement(userId);
@@ -43,7 +43,6 @@ const UserHomeScreen = () => {
     timer,
     weeklyHours,
     clockIn,
-    clockOut,
     clockOutWithDetails,
     loading: clockShiftLoading,
   } = useClockShift(userId, maxWeeklyHours, undefined, isClockedIn, setIsClockedIn);
@@ -52,6 +51,12 @@ const UserHomeScreen = () => {
   
 
   const loading = timeManagementLoading || clockShiftLoading;
+
+    useEffect(() => {
+    if (userId) {
+      fetchWeeklyData();
+    }
+  }, [userId, fetchWeeklyData]);
 
 
   const [description, setDescription] = useState('');
@@ -62,23 +67,14 @@ const UserHomeScreen = () => {
 
 
 
-  useEffect(() => {
-    if (userId) {
-      fetchUserData();
-      fetchWeeklyData();
-    }
-  }, [userId, fetchUserData, fetchWeeklyData]);
-
-
   const handleSaveManualEntry = async () => {
     setIsManualModalVisible(false);
-    await fetchUserData();
     await fetchWeeklyData();
   };
 
   const handleConfirmClockOut = async () => {
     setIsClockOutModalVisible(false);
-    await fetchUserData();
+    await fetchActiveShift();
     await fetchWeeklyData();
   }
 
@@ -89,7 +85,7 @@ const UserHomeScreen = () => {
       try {
         await clockIn();
         // Refresh data after clock in
-        await fetchUserData();
+        await fetchActiveShift();
       } catch (error) {
         console.error('Error handling clock in:', error);
         Alert.alert('Error', 'Failed to clock in. Please try again.');

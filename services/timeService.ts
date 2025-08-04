@@ -30,32 +30,13 @@ export class TimeService {
     }
 
     try {
-      console.log(`[TimeService] Fetching entries for user ${userId}`);
-      console.log(`[TimeService] API URL: ${API_URL}/api/time/entries/user/${userId}`);
-      
+     console.log(`[TimeService] Fetching entries for user ${userId}`);
+    
       const response = await api.get(`/api/time/entries/user/${userId}`);
-      console.log('[TimeService] Response:', response.data);
-      
       const entries = response.data.entries || [];
+
       console.log(`[TimeService] Found ${entries.length} entries`);
-      
-      return entries.map((entry: any) => ({
-        entryId: entry.entryId || '',
-        userId: entry.userId || '',
-        userName: entry.userName || '',
-        clockIn: entry.clockIn || '',
-        clockOut: entry.clockOut || null,
-        isClockedIn: entry.clockOut ? 0 : 1,
-        taskId: entry.taskId || '',
-        taskName: entry.taskName || '',
-        description: entry.description || '',
-        approvalStatus: entry.approvalStatus || 'pending',
-        duration: entry.duration || (entry.clockIn && entry.clockOut ? 
-          Math.floor((new Date(entry.clockOut).getTime() - new Date(entry.clockIn).getTime()) / 1000) : 0),
-        hours_worked: entry.hours_worked || 0,
-        createdAt: entry.createdAt || new Date().toISOString(),
-        updatedAt: entry.updatedAt || new Date().toISOString()
-      }));
+      return entries;
     } catch (error) {
       console.error('[TimeService] Error fetching user entries:', error);
       if (error instanceof AxiosError && error.response) {
@@ -65,6 +46,7 @@ export class TimeService {
       throw new Error('Failed to fetch user time entries');
     }
   }
+
 
   
   /**
@@ -310,6 +292,42 @@ export class TimeService {
       throw new Error('Failed to save performed tasks');
     }
   }
+
+
+  async fetchActiveShift(userId: string): Promise<TimeEntry | null> {
+  try {
+    if (!userId) {
+      console.warn('[TimeService] No user ID provided to fetchActiveShift');
+      return null;
+    }
+
+    console.log(`[TimeService] Fetching current shift for user ${userId}`);
+    const response = await api.get(`/api/time/entries/user/${userId}/active`);
+    const entry = response.data.entry;
+
+    if (!entry) return null;
+
+    return {
+      entryId: entry.entryId || '',
+      userId: entry.userId || '',
+      clockIn: entry.clockIn || '',
+      clockOut: entry.clockOut || null,
+      isClockedIn: 1,
+      taskId: entry.taskId || '',
+      taskName: entry.taskName || '',
+      description: entry.description || '',
+      approvalStatus: entry.approvalStatus || 'pending',
+      duration: entry.duration || 0,
+      hours_worked: entry.hours_worked || 0,
+      createdAt: entry.createdAt || new Date().toISOString(),
+      updatedAt: entry.updatedAt || new Date().toISOString()
+    };
+  } catch (error) {
+    console.error('[TimeService] Error fetching current shift:', error);
+    throw new Error('Failed to fetch current shift');
+  }
+}
+
 
 
 

@@ -295,55 +295,7 @@ const clockIn = async () => {
 };
 
 
-const clockOut = async () => {
-  if (!currentShift) {
-    Alert.alert('Error', 'No active shift found');
-    return;
-  }
 
-  setLoading(true);
-  try {
-    await cancelAllNotifications();
-
-    // Call service to clock out (handles duration, time, etc.)
-    const updatedEntry = await TimeService.clockOut(userId);
-
-    console.log('Clock out successful - Updated entry:', updatedEntry);
-
-    // Clear the timer first
-    if (intervalId) {
-      clearInterval(intervalId);
-      setIntervalId(null);
-    }
-
-    // Update all state atomically
-    setCurrentShift(null);
-    setIsClockedIn(false);
-    setElapsedTime(0);
-
-    // Update user entries
-    setUserEntries(prevEntries =>
-      prevEntries.map(entry =>
-        entry.entryId === currentShift.entryId ? updatedEntry : entry
-      )
-    );
-
-    // Refresh state to ensure everything is in sync
-    await refreshState();
-
-    console.log('Clock out state updated:', {
-      currentShift: null,
-      isClockedIn: false,
-      elapsedTime: 0
-    });
-
-  } catch (err: any) {
-    console.error('Clock out error:', err);
-    Alert.alert('Error', err.message || 'Clock-out failed.');
-  } finally {
-    setLoading(false);
-  }
-};
 
 
 const clockOutWithDetails = async (taskIds: string[], description: string) => {
@@ -434,7 +386,6 @@ const clockOutWithDetails = async (taskIds: string[], description: string) => {
     loading,
     clockInTime,
     clockIn,
-    clockOut,
     clockOutWithDetails,
     refreshState
   };

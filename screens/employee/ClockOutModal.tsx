@@ -13,7 +13,7 @@ import {
 } from 'react-native';
 import { useTasks } from '../../hooks/useTasks';
 import  MultiSelector  from '../../components/MultiSelector';
-import { useClockShift } from '../../hooks/useClockShift';
+import { useTimeManagement } from '../../hooks/useTimeManagement';
 
 
 interface ClockOutModalProps {
@@ -27,8 +27,7 @@ interface ClockOutModalProps {
   setSelectedTasks: (ids: string[]) => void;
   userId: string;
   maxWeeklyHours: number;
-  externalIsClockedIn?: boolean;
-  setExternalIsClockedIn?: (value: boolean) => void;
+  clockOutWithDetails: (taskIds: string[], description: string) => Promise<void>;
 }
 
 const ClockOutModal: React.FC<ClockOutModalProps> = ({
@@ -39,23 +38,25 @@ const ClockOutModal: React.FC<ClockOutModalProps> = ({
   setDescription,
   selectedTasks,
   setSelectedTasks,
-  userId,
-  maxWeeklyHours,
-  externalIsClockedIn,
-  setExternalIsClockedIn,
+  clockOutWithDetails,
 }) => {
   const [error, setError] = useState<string>('');
   const [isLoading, setIsLoading] = useState<boolean>(false);
 
   
   const { tasks, loading: tasksLoading, error: tasksError } = useTasks();
-  const { clockOutWithDetails } = useClockShift(
-  userId,
-  maxWeeklyHours,
-  undefined,
-  externalIsClockedIn,
-  setExternalIsClockedIn
-);
+
+  // Reset the modal everytime it appears
+  useEffect(() => {
+    if (visible) resetForm();
+  }, [visible]);
+    
+  
+  const resetForm = () => { 
+    setSelectedTasks([]);
+    setDescription('');
+    setError('');
+  };
 
   const validateAndSave = async () => {
     setError('');
@@ -67,7 +68,6 @@ const ClockOutModal: React.FC<ClockOutModalProps> = ({
     }
 
     
-
     setIsLoading(true);
 
     try {

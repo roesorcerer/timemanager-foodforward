@@ -4,7 +4,6 @@ import { FontAwesome5 } from '@expo/vector-icons';
 import Button from '../../components/Button';
 import ManualEntryModal from '@/screens/employee/ManualEntryModal';
 import { Colors } from '../../constants/Theme';
-import { useClockShift } from '../../hooks/useClockShift';
 import { useUserInfo } from '../../hooks/useUserInfo';
 import ClockOutModal from './ClockOutModal';
 import { router } from 'expo-router';
@@ -17,42 +16,27 @@ const UserHomeScreen = () => {
 
   const {
     userInfo,
-    loading: userInfoLoading,
-    error: userInfoError,
-    refreshUserInfo,
   } = useUserInfo(userId);
   
   const maxWeeklyHours = userInfo?.max_hours ?? 10;
 
   const {
-    userEntries,
-    currentShift,
     isClockedIn,
-    setIsClockedIn,
     loading: timeManagementLoading,
     error,
     weeklyShifts,
-    fetchUserData,
     fetchWeeklyData,
-    fetchActiveShift,
     weekRangeLabel,
-    refresh
-  } = useTimeManagement(userId);
-  
-  const {
-    timer,
-    weeklyHours,
+    refresh,
     clockIn,
-    clockOutWithDetails,
-    loading: clockShiftLoading,
-  } = useClockShift(userId, maxWeeklyHours, undefined, isClockedIn, setIsClockedIn);
+    elapsedTime,
+    clockInTime,
+    clockOutWithDetails
+  } = useTimeManagement(userId);
 
+  const loading = timeManagementLoading;
 
-  
-
-  const loading = timeManagementLoading || clockShiftLoading;
-
-    useEffect(() => {
+  useEffect(() => {
     if (userId) {
       fetchWeeklyData();
     }
@@ -74,7 +58,6 @@ const UserHomeScreen = () => {
 
   const handleConfirmClockOut = async () => {
     setIsClockOutModalVisible(false);
-    await fetchActiveShift();
     await fetchWeeklyData();
   }
 
@@ -84,8 +67,6 @@ const UserHomeScreen = () => {
     } else {
       try {
         await clockIn();
-        // Refresh data after clock in
-        await fetchActiveShift();
       } catch (error) {
         console.error('Error handling clock in:', error);
         Alert.alert('Error', 'Failed to clock in. Please try again.');
@@ -95,11 +76,9 @@ const UserHomeScreen = () => {
 
 
 
-
-  const clockInTime = currentShift?.clockIn ? new Date(currentShift.clockIn).toLocaleString('en-US', {
-    month: '2-digit', day: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: true
-  }) : '';
-
+  const formattedClockIn = clockInTime? new Date(clockInTime).toLocaleString('en-US', 
+    { month: '2-digit', day: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: true,}) : '';
+  
   const weekRange = weekRangeLabel;
 
   // Calculate non-rejected submitted hours from the time management data
@@ -174,8 +153,8 @@ const UserHomeScreen = () => {
 
           {isClockedIn && (
             <View style={styles.activeTracking}>
-              <Text style={styles.activeTrackingText}>Currently Working: {formatTime(timer)}</Text>
-              <Text style={styles.clockedInTime}>Clocked in at: {clockInTime}</Text>
+              <Text style={styles.activeTrackingText}>Currently Working: {formatTime(elapsedTime)}</Text>
+              <Text style={styles.clockedInTime}>Clocked in at: {formattedClockIn}</Text>
             </View>
           )}
 
@@ -235,8 +214,7 @@ const UserHomeScreen = () => {
         setSelectedTasks={setSelectedTasks}
         userId={userId}
         maxWeeklyHours={maxWeeklyHours}
-        externalIsClockedIn={isClockedIn}
-        setExternalIsClockedIn={setIsClockedIn}
+        clockOutWithDetails={clockOutWithDetails}
       />
     </View>
   );

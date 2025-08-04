@@ -2,6 +2,7 @@ import { useState, useCallback, useEffect } from 'react';
 import { TimeEntry } from '../models/TimeEntry';
 import { API_URL } from '../config/env';
 import TimeService from '../services/timeService';
+import { Alert } from 'react-native';
 
 export const useTimeManagement = (userId: string) => {
   const [userEntries, setUserEntries] = useState<TimeEntry[]>([]);
@@ -11,7 +12,44 @@ export const useTimeManagement = (userId: string) => {
   const [error, setError] = useState<string | null>(null);
   const [weeklyShifts, setWeeklyShifts] = useState<TimeEntry[]>([]);
   const [weekRangeLabel, setWeekRangeLabel] = useState<string>('');
+  const [clockInTime, setClockInTime] = useState<string | null>(null);
+  const [elapsedTime, setElapsedTime] = useState(0);
+  const [intervalId, setIntervalId] = useState<NodeJS.Timeout | null>(null);
 
+
+  const startTimer = (startTime: string) => {
+   if (intervalId) {
+      clearInterval(intervalId);
+    }
+
+    setClockInTime(startTime);
+
+    // Immediately calculate elapsed time
+    const startTimestamp = new Date(startTime).getTime();
+
+    setElapsedTime(() => {
+      const secondsElapsed = Math.floor((Date.now() - startTimestamp) / 1000);
+      return secondsElapsed;
+    });
+
+    const interval = setInterval(() => {
+      const secondsElapsed = Math.floor((Date.now() - startTimestamp) / 1000);
+      setElapsedTime(secondsElapsed);
+    }, 1000);
+
+    setIntervalId(interval);
+    };
+
+
+
+  const stopTimer = () => {
+    if (intervalId) {
+      clearInterval(intervalId);
+      setIntervalId(null);
+    }
+    setElapsedTime(0);
+    setClockInTime(null);
+  };
 
   const fetchUserData = useCallback(async () => {
     if (!userId) {
@@ -50,15 +88,15 @@ export const useTimeManagement = (userId: string) => {
     }
   }, [userId, fetchUserData]);
 
- const approveShift = useCallback(async (shiftId: string) => {
-  try {
-    await TimeService.approveEntry(shiftId);
+  const approveShift = useCallback(async (shiftId: string) => {
+    try {
+      await TimeService.approveEntry(shiftId);
     await fetchUserData();
-  } catch (err) {
-    console.error('Error approving shift:', err);
-    setError(err instanceof Error ? err.message : 'Failed to approve shift');
-  }
-}, [fetchUserData]);
+    } catch (err) {
+      console.error('Error approving shift:', err);
+      setError(err instanceof Error ? err.message : 'Failed to approve shift');
+    }
+  }, [fetchUserData]);
 
 
   const rejectShift = useCallback(async (shiftId: string) => {
@@ -86,59 +124,90 @@ export const useTimeManagement = (userId: string) => {
   }, [fetchUserData]);
 
   const createManualEntry = useCallback(async (entry: Omit<TimeEntry, 'entryId'>) => {
-  try {
-    setLoading(true);
-    setError(null);
-    
-    const createdEntry = await TimeService.createManualEntry(entry);
-    
-
-    return createdEntry;
-  } catch (err) {
-    console.error('Error creating manual entry:', err);
-    setError(err instanceof Error ? err.message : 'Failed to create manual entry');
-    throw err;
-  } finally {
-    setLoading(false);
-  }
-}, [fetchUserData]);
-
-const fetchWeeklyData = useCallback(async () => {
-  if (!userId) return;
-
-  try {
-    const { entries, weekLabel } = await TimeService.fetchWeeklyShifts(userId);
-    setWeeklyShifts(entries);
-    setWeekRangeLabel(weekLabel); 
-  } catch (err) {
-    console.error('Error fetching weekly shifts:', err);
-    setError(err instanceof Error ? err.message : 'Failed to fetch weekly shifts');
-  }
-}, [userId]);
-
-
-const fetchActiveShift = useCallback(async () => {
-    if (!userId) return;
-
-    setLoading(true);
-    setError(null);
-
     try {
-      const shift = await TimeService.fetchActiveShift(userId);
-      setCurrentShift(shift);
-      setIsClockedIn(!!shift);
+      setLoading(true);
+      setError(null);
+      const createdEntry = await TimeService.createManualEntry(entry);
+      return createdEntry;
     } catch (err) {
-      console.error('[useCurrentShift] Error:', err);
-      setError(err instanceof Error ? err.message : 'Failed to fetch shift');
+      console.error('Error creating manual entry:', err);
+      setError(err instanceof Error ? err.message : 'Failed to create manual entry');
+      throw err;
     } finally {
       setLoading(false);
     }
-  }, [userId]);
+  }, [fetchUserData]);
 
-  useEffect(() => {
-    fetchActiveShift();
-  }, [fetchActiveShift]);
+  const fetchWeeklyData = useCallback(async () => {
+    if (!userId) return;
 
+    try {
+      const { entries, weekLabel } = await TimeService.fetchWeeklyShifts(userId);
+      setWeeklyShifts(entries);
+      setWeekRangeLabel(weekLabel); 
+    } catch (err) {
+      console.error('Error fetching weekly shifts:', err);
+      setError(err instanceof Error ? err.message : 'Failed to fetch weekly shifts');
+    }
+    }, [userId]);
+    
+
+  const clockIn = async () => {
+    if (!userId) return;
+
+    setLoading(true);
+    try {
+      const newEntry = await TimeService.clockIn(userId);
+      setCurrentShift(newEntry);
+      setIsClockedIn(true);
+      startTimer(newEntry.clockIn);
+
+    } catch (err) {
+      console.error('[useTimeManagement] clockIn error:', err);
+      Alert.alert('Error', 'Failed to clock in');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+
+  const clockOutWithDetails = async (taskIds: string[], description: string) => {
+    if (!currentShift || !userId) return;
+
+    setLoading(true);
+
+    try {
+      const now = new Date().toISOString();
+      const clockInTime = new Date(currentShift.clockIn).getTime();
+      const clockOutTime = new Date(now).getTime();
+      const duration = Math.floor((clockOutTime - clockInTime) / 1000);
+
+      const updatedEntry = await TimeService.updateEntry(currentShift.entryId, {
+        clockOut: now,
+        duration,
+        hours_worked: duration / 3600,
+        description,
+        isClockedIn: 0,
+        updatedAt: now,
+      });
+
+      await TimeService.savePerformedTasks(currentShift.entryId, taskIds);
+
+      stopTimer();
+      setCurrentShift(null);
+      setIsClockedIn(false);
+
+      const updatedEntries = userEntries.map(entry =>
+        entry.entryId === currentShift.entryId ? updatedEntry : entry
+      );
+      setUserEntries(updatedEntries);
+    } catch (err: any) {
+      console.error('[useTimeManagement] clockOut error:', err);
+      Alert.alert('Error', err.message || 'Clock out failed.');
+    } finally {
+      setLoading(false);
+    }
+  };
 
 
   return {
@@ -150,12 +219,17 @@ const fetchActiveShift = useCallback(async () => {
     error,
     fetchUserData,
     fetchWeeklyData,
-    fetchActiveShift,
     approveShift,
     rejectShift,
     weeklyShifts,
     createManualEntry,
     weekRangeLabel,
-    refresh
+    refresh,
+    clockIn,
+    clockOutWithDetails,
+    elapsedTime,
+    clockInTime,
+
+
   };
 }; 

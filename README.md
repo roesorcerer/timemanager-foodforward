@@ -39,13 +39,13 @@ A cross-platform mobile & web timekeeping app built with Expo, React Native, Typ
 ## Tech Stack
 
 - **Frontend**  
-  - Expo SDK 52 & React Native 0.76 (Typescript)  
-  - Expo Router ~4.0 for typed, file-based navigation  
+  - Expo SDK 53 & React Native 0.76 (Typescript)  
+  - Expo Router ~5.1 for typed, file-based navigation  
   - Firebase Auth (Google Sign-In) & Firestore  
   - AsyncStorage for local caching  
   - `expo-notifications` for push alerts  
 - **Backend**  
-  - Node 18+, Express 5  
+  - Node 24+, Express 5  
   - SQLite 5 via `sqlite3`  
   - Firebase Admin for token verification  
   - UUIDs for entity IDs  

@@ -14,7 +14,7 @@ export const useTimeManagement = (userId: string) => {
   const [weekRangeLabel, setWeekRangeLabel] = useState<string>('');
   const [clockInTime, setClockInTime] = useState<string | null>(null);
   const [elapsedTime, setElapsedTime] = useState(0);
-  const [intervalId, setIntervalId] = useState<NodeJS.Timeout | null>(null);
+  const [intervalId, setIntervalId] = useState<number | null>(null);
 
 
   const startTimer = (startTime: string) => {

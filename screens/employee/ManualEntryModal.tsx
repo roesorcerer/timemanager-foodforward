@@ -60,6 +60,10 @@ const ManualEntryModal: React.FC<ManualEntryModalProps> = ({
   }, [visible]);
 
   const resetForm = () => {
+    //Reset Time Picker
+    setActivePicker(null);
+
+
     // Set date to today
     setSelectedDate(new Date());
 
@@ -241,16 +245,19 @@ const ManualEntryModal: React.FC<ManualEntryModalProps> = ({
           </View>
         </View>
       </KeyboardAvoidingView>
+      
+      {activePicker !==null && (
+        <TimePicker
+          visible={activePicker !== null}
+          value={activePicker === 'in' ? clockInTime : clockOutTime}
+          onChange={(date) => {
+            if (activePicker === 'in') setClockInTime(date);
+            else setClockOutTime(date);
+          }}
+          onClose={() => setActivePicker(null)}
+        />
+      )}
 
-      <TimePicker
-        visible={activePicker !== null}
-        value={activePicker === 'in' ? clockInTime : clockOutTime}
-        onChange={(date) => {
-          if (activePicker === 'in') setClockInTime(date);
-          else setClockOutTime(date);
-        }}
-        onClose={() => setActivePicker(null)}
-      />
    
     </Modal>
   );

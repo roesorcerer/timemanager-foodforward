@@ -83,7 +83,7 @@ export default function RootLayout() {
         router.replace('/(admin)/manager');
       } else {
         console.log('Routing user to home');
-        router.replace('/home');
+        router.replace('/(tabs)/home');
       }
     } catch (error) {
       console.error('Error checking auth:', error);

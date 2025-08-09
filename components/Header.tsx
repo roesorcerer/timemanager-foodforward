@@ -18,7 +18,7 @@ import { useHeaderUser } from '../context/HeaderUserContext';
 import { useUserInfo } from '../hooks/useUserInfo';
 import { Colors } from '../constants/Theme';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { tabTitles} from '../app/(tabs)/_layout';
+import { tabTitles } from '../app/(tabs)/_layout';
 
 export interface HeaderProps {
   isVisible: boolean;

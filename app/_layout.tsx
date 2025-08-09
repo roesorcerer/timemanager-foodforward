@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react';
 import Header from '@/components/Header';
 import * as SplashScreen from 'expo-splash-screen';
 import HeaderUserProvider from '@/context/HeaderUserContext';
+import  TimeManagementProvider  from '@/context/TimeManagementContext';
 import Constants from 'expo-constants';
 import { Colors } from '../constants/Theme';
 import { User } from '../models/User';
@@ -114,6 +115,7 @@ export default function RootLayout() {
 
   return (
     <HeaderUserProvider>
+      <TimeManagementProvider>
       <View style={styles.container}>
         {shouldShowHeader() && (
           <Header
@@ -124,6 +126,7 @@ export default function RootLayout() {
         )}
         <Slot />
       </View>
+      </TimeManagementProvider>
     </HeaderUserProvider>
   );
 }

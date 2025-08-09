@@ -5,7 +5,7 @@ import ManualEntryModal from '@/screens/employee/ManualEntryModal';
 import { Colors } from '../../constants/Theme';
 import { useUserInfo } from '../../hooks/useUserInfo';
 import ClockOutModal from './ClockOutModal';
-import { useTimeManagement } from '../../hooks/useTimeManagement';
+import { useTimeManagementContext } from '@/context/TimeManagementContext';
 import { useHeaderUser } from '../../context/HeaderUserContext';
 import { homeStyles } from '../../styles/homeStyles';
 
@@ -27,12 +27,12 @@ const UserHomeScreen = () => {
     weeklyShifts,
     fetchWeeklyData,
     weekRangeLabel,
-    refresh,
+    refreshAll,
     clockIn,
     elapsedTime,
     clockInTime,
     clockOutWithDetails
-  } = useTimeManagement(userId);
+  } = useTimeManagementContext();
 
   const loading = timeManagementLoading;
 
@@ -106,7 +106,7 @@ const UserHomeScreen = () => {
       <View style={homeStyles.errorContainer}>
         <Text style={homeStyles.errorText}>Error: {error}</Text>
         <Button
-          onPress={refresh}
+          onPress={refreshAll}
           title="Retry"
           color={Colors.light.buttonPrimary}
         />

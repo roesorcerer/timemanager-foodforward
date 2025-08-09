@@ -1,8 +1,10 @@
 import { Tabs } from 'expo-router';
-import { StyleSheet } from 'react-native';
-import { Colors } from '../../constants/Theme';
 import { Ionicons } from '@expo/vector-icons';
 
+export const tabTitles: Record<string, string> = {
+  '/home': 'Clock In',
+  '/userReports': 'Reports',
+};
 
 export default function AppLayout() {
   return (
@@ -13,6 +15,13 @@ export default function AppLayout() {
         options = {{
           title: 'Clock In',
           tabBarIcon: ({color, size}) => <Ionicons  name= "time" color = {color} size = {size} />
+        }}
+      />
+      <Tabs.Screen 
+        name = "timeEntries"
+        options = {{
+          title: 'Time Entries',
+          tabBarIcon: ({color, size}) => <Ionicons  name= "reorder-four" color = {color} size = {size} />
         }}
       />
       <Tabs.Screen 

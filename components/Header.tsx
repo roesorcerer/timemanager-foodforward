@@ -18,6 +18,7 @@ import { useHeaderUser } from '../context/HeaderUserContext';
 import { useUserInfo } from '../hooks/useUserInfo';
 import { Colors } from '../constants/Theme';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { tabTitles} from '../app/(tabs)/_layout';
 
 export interface HeaderProps {
   isVisible: boolean;
@@ -30,6 +31,7 @@ const Header: React.FC<HeaderProps> = ({ isVisible, onClose, onOpen }) => {
   const pathname = usePathname();
   const { user, loading: headerLoading, refreshUser } = useHeaderUser();
   const { userInfo, loading: userInfoLoading } = useUserInfo(user?.id || '');
+  const headerTitle = tabTitles[pathname] || 'Food Forward TimeManager⌚';
   
   // Hide header on auth screens or when no user
   const isAuthScreen = pathname.startsWith('/(auth)');
@@ -76,6 +78,12 @@ const Header: React.FC<HeaderProps> = ({ isVisible, onClose, onOpen }) => {
   const profilePicture = userInfo?.profilePic ? { uri: userInfo.profilePic } : defaultProfileIcon;
   const isAdmin = user?.role === 'admin';
 
+
+
+
+
+
+
   return (
     <>
       <SafeAreaView style={[styles.safeArea, isAdmin ? styles.adminSafeArea : styles.userSafeArea]}>
@@ -85,18 +93,8 @@ const Header: React.FC<HeaderProps> = ({ isVisible, onClose, onOpen }) => {
           </TouchableOpacity>
 
           <Text style={styles.headerTitle}>
-            Food Forward TimeManager⌚
+            {headerTitle}
           </Text>
-
-          <TouchableOpacity onPress={handleProfileNavigation} style={styles.profileButton}>
-            <View style={styles.profileImageContainer}>
-              <Image
-                source={profilePicture}
-                style={styles.profileImage}
-                resizeMode="cover"
-              />
-            </View>
-          </TouchableOpacity>
         </View>
       </SafeAreaView>
 

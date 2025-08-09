@@ -1,14 +1,14 @@
 import React, { useEffect, useState } from 'react';
 import { View, Text, Pressable, StyleSheet, ScrollView, Alert, TouchableOpacity } from 'react-native';
-import { FontAwesome5 } from '@expo/vector-icons';
 import Button from '../../components/Button';
 import ManualEntryModal from '@/screens/employee/ManualEntryModal';
 import { Colors } from '../../constants/Theme';
 import { useUserInfo } from '../../hooks/useUserInfo';
 import ClockOutModal from './ClockOutModal';
-import { router } from 'expo-router';
 import { useTimeManagement } from '../../hooks/useTimeManagement';
 import { useHeaderUser } from '../../context/HeaderUserContext';
+import { homeStyles } from '../../styles/homeStyles';
+
 
 const UserHomeScreen = () => {
   const { user } = useHeaderUser();
@@ -95,7 +95,7 @@ const UserHomeScreen = () => {
 
   if (loading) {
     return (
-      <View style={styles.loadingContainer}>
+      <View style={homeStyles.loadingContainer}>
         <Text>Loading...</Text>
       </View>
     );
@@ -103,8 +103,8 @@ const UserHomeScreen = () => {
 
   if (error) {
     return (
-      <View style={styles.errorContainer}>
-        <Text style={styles.errorText}>Error: {error}</Text>
+      <View style={homeStyles.errorContainer}>
+        <Text style={homeStyles.errorText}>Error: {error}</Text>
         <Button
           onPress={refresh}
           title="Retry"
@@ -115,83 +115,63 @@ const UserHomeScreen = () => {
   }
 
   return (
-    <View style={styles.container}>
-      <ScrollView>
-        {/* Header */}
-        <View style={styles.header}>
-          <Text style={styles.headerTitle}>Welcome {user?.name}! 👋</Text>
-          <Text style={styles.headerSubtitle}>Today is {new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}</Text>
-        </View>
-
+    <View style={homeStyles.container}>
         {/* Weekly Progress Card */}
-        <View style={styles.card}>
-          <Text style={styles.cardTitle}>Weekly Progress</Text>
-          <Text style={styles.cardSubtext}>{weekRange}</Text>
+        <View style={homeStyles.progressCard}>
+          <Text style={homeStyles.cardTitle}>Weekly Progress</Text>
+          <Text style={homeStyles.cardSubtext}>{weekRange}</Text>
           
           {/* Exceeded Hours Warning */}
           {weeklySubmittedHours > maxWeeklyHours && (
-            <Text style={styles.exceededText}>You've exceeded maximum weekly hours</Text>
+            <Text style={homeStyles.exceededText}>You've exceeded maximum weekly hours</Text>
           )}
 
           {/* Progress Bar*/}
-          <View style={styles.progressBar}>
-            <View style={[styles.progressBarFill, {width: `${Math.min(weeklyPercentage, 100)}%`, backgroundColor: weeklySubmittedHours > maxWeeklyHours ? '#dc2626' : '#16a34a', }]} />
+          <View style={homeStyles.progressBar}>
+            <View style={[homeStyles.progressBarFill, {width: `${Math.min(weeklyPercentage, 100)}%`, backgroundColor: weeklySubmittedHours > maxWeeklyHours ? '#dc2626' : '#16a34a', }]} />
           </View>
 
           {/* Hours Text */}
-          <View style={styles.progressTextContainer}>
-            <Text style={styles.progressText}>
+          <View style={homeStyles.progressTextContainer}>
+            <Text style={homeStyles.progressText}>
               <Text style={{ color:  weeklySubmittedHours > maxWeeklyHours ? '#dc2626' : '#16a34a' }}>{weeklySubmittedHours.toFixed(1)}</Text>
               /{maxWeeklyHours} hours
             </Text>
           </View>
         </View>
 
-        {/* Clock In/Out Section */}
-        <View style={styles.card}>
-          <Text style={styles.cardTitle}>Time Tracking</Text>
-
-          {isClockedIn && (
-            <View style={styles.activeTracking}>
-              <Text style={styles.activeTrackingText}>Currently Working: {formatTime(elapsedTime)}</Text>
-              <Text style={styles.clockedInTime}>Clocked in at: {formattedClockIn}</Text>
+        {/* Main Clock In Section*/}
+        <View style={homeStyles.clockCard}>
+          <View style={homeStyles.clockCardContainer}>
+            {/* Timer */}
+            <View>
+              <Text style={homeStyles.progressTimer}>{formatTime(elapsedTime)}</Text>
             </View>
-          )}
 
-          <View style={styles.clockButtonContainer}>
+            {/* Clock In Information */}
+            {isClockedIn && (
+              <View>
+                <Text style={homeStyles.clockedInTime}>
+                  Clocked in at: {formattedClockIn}
+                </Text>
+              
+              </View>
+            )}
+            {/* Clock In/Out Button */}
             <Pressable
               disabled={loading}
-              style={[styles.clockButton, { backgroundColor: isClockedIn ? '#ef4444' : '#3b82f6', opacity: loading ? 0.7 : 1 }]}
+              style={[homeStyles.clockButton, { backgroundColor: isClockedIn ? '#ef4444' : '#3b82f6', opacity: loading ? 0.7 : 1 }]}
               onPress={handleClockButtonPress}
             >
-              <Text style={styles.clockButtonText}>
+              <Text style={homeStyles.clockButtonText}>
                 {isClockedIn ? 'Clock Out' : 'Clock In'}
               </Text>
             </Pressable>
           </View>
+        
+        
         </View>
 
-        {/* Manual Entry and Reports Buttons */}
-        <View style={styles.actionButtonsContainer}>
-          <Pressable
-            style={styles.actionButton}
-            onPress={() => router.push('/userReports')}
-          >
-            <FontAwesome5 name="chart-bar" size={24} color="#4b5563" />
-            <Text style={styles.actionButtonTitle}>Reports</Text>
-            <Text style={styles.actionButtonSubtext}>View time reports</Text>
-          </Pressable>
-
-          <Pressable
-            style={styles.actionButton}
-            onPress={() => setIsManualModalVisible(true)}
-          >
-            <FontAwesome5 name="calendar-plus" size={24} color="#4b5563" />
-            <Text style={styles.actionButtonTitle}>Manual Entry</Text>
-            <Text style={styles.actionButtonSubtext}>Add time manually</Text>
-          </Pressable>
-        </View>
-      </ScrollView>
 
       {/* Modals */}
       <ManualEntryModal
@@ -220,166 +200,6 @@ const UserHomeScreen = () => {
   );
 };
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#eef3f9',
-    padding: 24,
-  },
-  loadingContainer: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  errorContainer: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    padding: 20,
-  },
-  errorText: {
-    color: 'red',
-    marginBottom: 20,
-  },
 
-  exceededText: {
-    color: '#dc2626', 
-    fontSize: 14,
-    marginTop: 4,
-    fontWeight: '500',
-  },
-
-  header: {
-    marginBottom: 24,
-  },
-  headerTitle: {
-    fontSize: 24,
-    fontWeight: '600',
-    color: '#1f2937',
-    textAlign: 'center',
-  },
-  headerSubtitle: {
-    fontSize: 14,
-    color: '#6b7280',
-    textAlign: 'center',
-    marginTop: 4,
-  },
-  card: {
-    backgroundColor: 'white',
-    borderRadius: 12,
-    padding: 20,
-    marginBottom: 24,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
-    elevation: 2,
-  },
-  cardTitle: {
-    fontSize: 18,
-    fontWeight: '500',
-    color: '#1f2937',
-    marginBottom: 8,
-  },
-  cardSubtext: {
-    fontSize: 14,
-    color: '#6b7280',
-    marginBottom: 4,
-  },
-  progressBar: {
-    height: 10,
-    backgroundColor: '#e5e7eb',
-    borderRadius: 5,
-    marginVertical: 12,
-    flexDirection: 'row',
-    overflow: 'hidden',
-  },
-  progressBarFill: {
-    height: '100%',
-    borderRadius: 5,
-  },
-  progressTextContainer: {
-    flexDirection: 'row',
-    justifyContent: 'flex-end',
-  },
-  progressText: {
-    fontSize: 14,
-    color: '#6b7280',
-  },
-  activeTracking: {
-    marginBottom: 16,
-  },
-  activeTrackingText: {
-    textAlign: 'center',
-    backgroundColor: '#e0f9e7',
-    padding: 8,
-    borderRadius: 8,
-    fontWeight: '500',
-  },
-  clockedInTime: {
-    textAlign: 'center',
-    fontSize: 14,
-    color: '#6b7280',
-    marginTop: 4,
-  },
-  clockButtonContainer: {
-    alignItems: 'center',
-    marginVertical: 16,
-  },
-  clockButton: {
-    width: 160,
-    height: 160,
-    borderRadius: 80,
-    justifyContent: 'center',
-    alignItems: 'center',
-    shadowColor: '#000',
-    shadowOpacity: 0.25,
-    shadowRadius: 4,
-    elevation: 5,
-  },
-  clockButtonText: {
-    color: 'white',
-    fontSize: 20,
-    fontWeight: 'bold',
-  },
-  actionButtonsContainer: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    marginBottom: 24,
-  },
-  actionButton: {
-    flex: 1,
-    backgroundColor: 'white',
-    borderRadius: 12,
-    padding: 12,
-    marginHorizontal: 6,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 3,
-    elevation: 2,
-  },
-  actionButtonTitle: {
-    fontWeight: 'bold',
-    color: '#1f2937',
-    marginBottom: 4,
-  },
-  actionButtonSubtext: {
-    fontSize: 12,
-    color: '#6b7280',
-    marginBottom: 8,
-  },
-  button: {
-    backgroundColor: '#3b82f6',
-    padding: 12,
-    borderRadius: 12,
-    alignItems: 'center',
-  },
-  buttonText: {
-    color: 'white',
-    fontSize: 16,
-    fontWeight: 'bold',
-  },
-});
 
 export default UserHomeScreen;

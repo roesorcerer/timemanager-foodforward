@@ -81,6 +81,7 @@ const UserHomeScreen = () => {
   
   const weekRange = weekRangeLabel;
 
+
   // Calculate non-rejected submitted hours from the time management data
   const weeklySubmittedHours = weeklyShifts.reduce((total, shift) => total + (shift.duration || 0) / 3600, 0);
   const weeklyPercentage = (weeklySubmittedHours / maxWeeklyHours) * 100;

@@ -1131,44 +1131,53 @@ router.post('/manualentry', (req, res) => {
 
 
 router.get('/weekly-shifts', (req, res) => {
-    const { userId, startDate, endDate } = req.query;
+  const { userId, startDate, endDate } = req.query;
+  if (!userId || !startDate || !endDate) {
+    return res.status(400).json({ error: 'Missing userId, startDate, or endDate' });
+  }
 
-    if (!userId || !startDate || !endDate) {
-        return res.status(400).json({ error: 'Missing userId, startDate, or endDate' });
+  // Hardcoded central time offset 
+  const tzOffset = '-5 hours'; // CDT = -5, 
+
+  console.log(
+    `Fetching non-rejected shifts for user ${userId} from ${startDate} to ${endDate} (${tzOffset} offset)...`
+  );
+
+  const sql = `
+    SELECT 
+      t.entryId,
+      t.userId,
+      COALESCE(u.name, 'Unknown Employee') as userName,
+      t.clockIn,
+      t.clockOut,
+      COALESCE(t.isClockedIn, 0) as isClockedIn,
+      COALESCE(
+        t.duration,
+        (strftime('%s', t.clockOut) - strftime('%s', t.clockIn))
+      ) as duration,
+      COALESCE(t.hours_worked, 0) as hours_worked,
+      COALESCE(t.description, '') as description,
+      COALESCE(t.approvalStatus, 'pending') as approvalStatus,
+      COALESCE(t.createdAt, CURRENT_TIMESTAMP) as createdAt,
+      COALESCE(t.updatedAt, CURRENT_TIMESTAMP) as updatedAt
+    FROM time_entries t
+    LEFT JOIN users u ON t.userId = u.id
+    WHERE t.userId = ? 
+      AND t.approvalStatus IN ('pending', 'approved')
+      AND datetime(t.clockOut, '${tzOffset}') >= datetime(?, 'start of day', '${tzOffset}')
+      AND datetime(t.clockOut, '${tzOffset}') < datetime(?, '+1 day', 'start of day', '${tzOffset}')
+    ORDER BY t.updatedAt DESC
+  `;
+
+  db.all(sql, [userId, startDate, endDate], (err, rows) => {
+    if (err) {
+      console.error('Error fetching shifts:', err);
+      return res.status(500).json({ error: 'Server error retrieving shifts' });
     }
-
-    console.log(`Fetching non-rejected shifts for user ${userId} from ${startDate} to ${endDate}...`);
-
-    const sql = `
-        SELECT 
-            t.entryId,
-            t.userId,
-            COALESCE(u.name, 'Unknown Employee') as userName,
-            t.clockIn,
-            t.clockOut,
-            COALESCE(t.isClockedIn, 0) as isClockedIn,
-            t.duration,
-            COALESCE(t.hours_worked, 0) as hours_worked,
-            COALESCE(t.description, '') as description,
-            COALESCE(t.approvalStatus, 'pending') as approvalStatus,
-            COALESCE(t.createdAt, CURRENT_TIMESTAMP) as createdAt,
-            COALESCE(t.updatedAt, CURRENT_TIMESTAMP) as updatedAt
-        FROM time_entries t
-        LEFT JOIN users u ON t.userId = u.id
-        WHERE t.userId = ? 
-          AND t.approvalStatus IN ('pending', 'approved')
-          AND DATE(t.clockOut) BETWEEN DATE(?) AND DATE(?)
-        ORDER BY t.updatedAt DESC
-    `;
-
-    db.all(sql, [userId, startDate, endDate], (err, rows) => {
-        if (err) {
-            console.error('Error fetching shifts:', err);
-            return res.status(500).json({ error: 'Server error retrieving shifts' });
-        }
-        res.json({ entries: rows });
-    });
+    res.json({ entries: rows });
+  });
 });
+
 
 
 router.post('/:entryId/tasks', (req, res) => {

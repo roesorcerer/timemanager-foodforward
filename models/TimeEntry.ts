@@ -2,14 +2,14 @@ export interface TimeEntry {
   entryId: string;
   userId: string;
   clockIn: string;
-  clockOut: string | null;
+  clockOut: string;
   isClockedIn: number;
-  taskId?: string;
-  taskName?: string;
-  description?: string;
-  approvalStatus: 'pending' | 'approved' | 'rejected' | null;
-  duration?: number;
-  hours_worked?: number;
+  description: string;
+  approvalStatus: 'pending' | 'approved' | 'rejected';
+  duration: number;
+  hours_worked: number;
   createdAt: string;
   updatedAt: string;
+
+  
 }

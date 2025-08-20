@@ -3,12 +3,11 @@ import { StyleSheet, View, Platform } from 'react-native';
 import { useState, useEffect } from 'react';
 import Header from '@/components/Header';
 import * as SplashScreen from 'expo-splash-screen';
-import HeaderUserProvider from '@/context/HeaderUserContext';
-import  TimeManagementProvider  from '@/context/TimeManagementContext';
 import Constants from 'expo-constants';
-import { Colors } from '../constants/Theme';
-import { User } from '../models/User';
+import { Colors } from '@/constants/Theme';
+import { User } from '@/models/User';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { QueryProvider } from '@/providers/QueryProvider';
 
 // Keep the splash screen visible while we fetch resources
 SplashScreen.preventAutoHideAsync();
@@ -24,6 +23,8 @@ export default function RootLayout() {
   const router = useRouter();
   const segments = useSegments();
 
+  // Load user data from AsyncStorage
+  // Used by: Initial app load and authentication check
   const loadUserData = async () => {
     try {
       const [storedData, storedRole] = await Promise.all([
@@ -34,12 +35,12 @@ export default function RootLayout() {
       if (storedData && storedRole) {
         const data = JSON.parse(storedData);
         setUserData(data);
-        console.log('Loaded user data:', data);
+        console.log('[RootLayout] Loaded user data:', data);
         return true;
       }
       return false;
     } catch (e) {
-      console.warn('Error loading user data:', e);
+      console.warn('[RootLayout] Error loading user data:', e);
       return false;
     }
   };
@@ -51,7 +52,7 @@ export default function RootLayout() {
         await loadUserData();
         await new Promise(resolve => setTimeout(resolve, 500)); // Ensure minimum splash screen time
       } catch (e) {
-        console.warn('Error initializing app:', e);
+        console.warn('[RootLayout] Error initializing app:', e);
       } finally {
         setInitialized(true);
         setLoading(false);
@@ -62,32 +63,35 @@ export default function RootLayout() {
     init();
   }, []);
 
+  // Check authentication and redirect appropriately
+  // Called by: useEffect when initialized state changes
   const checkAuth = async () => {
     try {
       const hasUserData = await loadUserData();
       
       if (!hasUserData) {
-        console.log('No user data found, redirecting to login');
+        console.log('[RootLayout] No user data found, redirecting to login');
         router.replace('/');
         return;
       }
 
       const storedRole = await AsyncStorage.getItem('user_role');
       if (!storedRole) {
-        console.log('No role found, redirecting to login');
+        console.log('[RootLayout] No role found, redirecting to login');
         router.replace('/');
         return;
       }
 
+      // Route based on user role
       if (storedRole === 'admin') {
-        console.log('Routing admin to manager screen');
+        console.log('[RootLayout] Routing admin to manager screen');
         router.replace('/(admin)/manager');
       } else {
-        console.log('Routing user to home');
+        console.log('[RootLayout] Routing user to home');
         router.replace('/(tabs)/home');
       }
     } catch (error) {
-      console.error('Error checking auth:', error);
+      console.error('[RootLayout] Error checking auth:', error);
       router.replace('/');
     }
   };
@@ -106,16 +110,14 @@ export default function RootLayout() {
   const shouldShowHeader = () => {
     // Don't show header on auth screens
     if (segments[0] === '(auth)') return false;
-    // Don't show header on admin screens
-    if (segments[0] === '(admin)') return false;
+
     // Don't show header if no user data
     if (!userData) return false;
     return true;
   };
 
   return (
-    <HeaderUserProvider>
-      <TimeManagementProvider>
+    <QueryProvider>
       <View style={styles.container}>
         {shouldShowHeader() && (
           <Header
@@ -126,8 +128,7 @@ export default function RootLayout() {
         )}
         <Slot />
       </View>
-      </TimeManagementProvider>
-    </HeaderUserProvider>
+    </QueryProvider>
   );
 }
 

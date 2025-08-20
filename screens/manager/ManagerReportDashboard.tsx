@@ -15,7 +15,6 @@ import {
 } from 'react-native';
 import PieChart from 'react-native-expo-pie-chart';
 import { BarChart } from 'react-native-gifted-charts';
-import { useTimeManagement } from '../../hooks/useTimeManagement';
 import { useUserInfo } from '../../hooks/useUserInfo';
 import { Picker } from '@react-native-picker/picker';
 import { User } from '../../models/User';

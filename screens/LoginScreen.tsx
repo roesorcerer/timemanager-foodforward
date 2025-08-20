@@ -7,7 +7,6 @@ import { Colors } from '../constants/Theme';
 import { API_URL } from '../config/env';
 import { User } from '../models/User';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { useHeaderUser } from '../context/HeaderUserContext';
 
 // Define interface for verification response
 interface VerificationResponse {
@@ -23,7 +22,6 @@ const LoginScreen = (): JSX.Element => {
   const [email, setEmail] = useState<string>('');
   const [password, setPassword] = useState<string>('');
   const authInProgressRef = useRef<boolean>(false);
-  const { refreshUser } = useHeaderUser();
   
   // Function to verify user against the SQLite database
   const verifyUser = async (email: string, password: string): Promise<VerificationResponse> => {
@@ -32,12 +30,12 @@ const LoginScreen = (): JSX.Element => {
     
     while (retryCount < maxRetries) {
       try {
-        console.log(`Verifying user with email: ${email} (Attempt ${retryCount + 1}/${maxRetries})`);
-        console.log(`API URL: ${API_URL}`);
+        console.log(`[LoginScreen] Verifying user with email: ${email} (Attempt ${retryCount + 1}/${maxRetries})`);
+        console.log(`[LoginScreen] API URL: ${API_URL}`);
         
         // Normalize the email (trim and lowercase)
         const normalizedEmail = email.trim().toLowerCase();
-        console.log(`Normalized email for verification: ${normalizedEmail}`);
+        console.log(`[LoginScreen] Normalized email for verification: ${normalizedEmail}`);
         
         const response = await fetch(`${API_URL}/api/users/verify`, {
           method: 'POST',
@@ -51,30 +49,30 @@ const LoginScreen = (): JSX.Element => {
           })
         });
         
-        console.log('Verification response status:', response.status);
+        console.log('[LoginScreen] Verification response status:', response.status);
         
         if (!response.ok) {
           const errorData = await response.json();
-          console.error('Verification failed:', errorData);
+          console.error('[LoginScreen] Verification failed:', errorData);
           throw new Error(errorData.message || 'Invalid email or password');
         }
         
         const data = await response.json() as VerificationResponse;
-        console.log('Verification successful with role:', data.role);
+        console.log('[LoginScreen] Verification successful with role:', data.role);
         
         if (!data.role) {
-          console.error('No role returned from verification');
+          console.error('[LoginScreen] No role returned from verification');
           throw new Error('No role assigned to user');
         }
         
         return data;
       } catch (error) {
-        console.error(`Error verifying user (Attempt ${retryCount + 1}/${maxRetries}):`, error);
+        console.error(`[LoginScreen] Error verifying user (Attempt ${retryCount + 1}/${maxRetries}):`, error);
         
         if (error instanceof Error && error.message.includes('Unable to connect')) {
           if (retryCount < maxRetries - 1) {
             retryCount++;
-            console.log(`Retrying in 1 second... (${retryCount}/${maxRetries})`);
+            console.log(`[LoginScreen] Retrying in 1 second... (${retryCount}/${maxRetries})`);
             await new Promise(resolve => setTimeout(resolve, 1000));
             continue;
           }
@@ -87,10 +85,10 @@ const LoginScreen = (): JSX.Element => {
     throw new Error('Maximum retry attempts reached. Please try again later.');
   };
 
-  // Handle login
+  // Handle login authentication and navigation
   const handleLogin = async (): Promise<void> => {
     if (authInProgressRef.current) {
-      console.log('Auth already in progress, ignoring request');
+      console.log('[LoginScreen] Auth already in progress, ignoring request');
       return;
     }
     
@@ -103,9 +101,9 @@ const LoginScreen = (): JSX.Element => {
         throw new Error('Please enter both email and password');
       }
       
-      console.log('Attempting to verify user:', email);
+      console.log('[LoginScreen] Attempting to verify user:', email);
       const verification = await verifyUser(email, password);
-      console.log('Verification response:', verification);
+      console.log('[LoginScreen] Verification response:', verification);
       
       if (verification.allowed) {
         // Create a proper User object
@@ -115,12 +113,11 @@ const LoginScreen = (): JSX.Element => {
           name: verification.user.name,
           role: verification.role as 'user' | 'admin',
           password: '', // Not storing password
-          weeklyLimit: verification.user.weeklyLimit || 0,
           createdAt: verification.user.createdAt || new Date().toISOString(),
           updatedAt: verification.user.updatedAt || new Date().toISOString()
         };
         
-        console.log('Storing user data:', userData);
+        console.log('[LoginScreen] Storing user data:', userData);
         
         // Store user data and role in AsyncStorage
         try {
@@ -129,7 +126,7 @@ const LoginScreen = (): JSX.Element => {
             throw new Error('Invalid user data format');
           }
           
-          console.log('Storing user data in AsyncStorage:', userData);
+          console.log('[LoginScreen] Storing user data in AsyncStorage:', userData);
           await Promise.all([
             AsyncStorage.setItem('user_data', JSON.stringify(userData)),
             AsyncStorage.setItem('user_role', verification.role)
@@ -145,31 +142,28 @@ const LoginScreen = (): JSX.Element => {
             throw new Error('Failed to verify stored data');
           }
           
-          console.log('Successfully stored and verified user data');
+          console.log('[LoginScreen] Successfully stored and verified user data');
           
-          // Wait for AsyncStorage to complete and state to update
+          // Wait for AsyncStorage to complete and React Query to pick up changes
           await new Promise(resolve => setTimeout(resolve, 500));
-          
-          // Force a refresh of the user context
-          await refreshUser();
           
           // Redirect based on role
           if (verification.role === 'admin') {
-            console.log('Redirecting to admin dashboard');
+            console.log('[LoginScreen] Redirecting to admin dashboard');
             router.replace('/(admin)/manager');
           } else {
-            console.log('Redirecting to user dashboard');
+            console.log('[LoginScreen] Redirecting to user dashboard');
             router.replace('/home');
           }
         } catch (error) {
-          console.error('Error storing user data:', error);
+          console.error('[LoginScreen] Error storing user data:', error);
           throw new Error('Failed to store user data');
         }
       } else {
         throw new Error('Invalid email or password');
       }
     } catch (error) {
-      console.error('Login error:', error);
+      console.error('[LoginScreen] Login error:', error);
       if (error instanceof Error) {
         if (error.message.includes('Unable to connect')) {
           setError('Server connection error. Please make sure the backend server is running and accessible.');
@@ -185,6 +179,7 @@ const LoginScreen = (): JSX.Element => {
     }
   };
 
+  // Handle account request
   const handleRequestAccount = (): void => {
     Alert.alert(
       'Request New Account',
@@ -260,6 +255,7 @@ const LoginScreen = (): JSX.Element => {
   );
 };
 
+// Styles remain the same as original
 const styles = StyleSheet.create({
   screen: {
     backgroundColor: '#1a1a1a',

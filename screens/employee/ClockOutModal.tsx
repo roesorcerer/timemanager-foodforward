@@ -1,20 +1,9 @@
 import React, { useState, useEffect } from 'react';
-import {
-  Modal, 
-  View,
-  Text,
-  StyleSheet, 
-  Pressable, 
-  TextInput, 
-  ActivityIndicator ,
-  TouchableOpacity,
-  Alert
-
-} from 'react-native';
-import { useTasks } from '../../hooks/useTasks';
-import  MultiSelector  from '../../components/MultiSelector';
-import { useTimeManagement } from '../../hooks/useTimeManagement';
-
+import { Modal, View, Text, StyleSheet, Pressable, TextInput, ActivityIndicator, TouchableOpacity, Alert, } from 'react-native';
+import MultiSelector from '@/components/MultiSelector';
+import { TimeEntry } from '@/models/TimeEntry';
+import { Task } from '@/models/Task';
+import { useTasks, useClockOut } from '@/hooks/useTimeEntry';
 
 interface ClockOutModalProps {
   visible: boolean;
@@ -22,12 +11,11 @@ interface ClockOutModalProps {
   onConfirm: () => void;
   description: string;
   setDescription: (desc: string) => void;
-  loading?: boolean;
   selectedTasks: string[];
   setSelectedTasks: (ids: string[]) => void;
   userId: string;
   maxWeeklyHours: number;
-  clockOutWithDetails: (taskIds: string[], description: string) => Promise<void>;
+  activeShift: TimeEntry | null; 
 }
 
 const ClockOutModal: React.FC<ClockOutModalProps> = ({
@@ -38,96 +26,122 @@ const ClockOutModal: React.FC<ClockOutModalProps> = ({
   setDescription,
   selectedTasks,
   setSelectedTasks,
-  clockOutWithDetails,
+  activeShift, // Active shift passed from UserHomeScreen
 }) => {
-  const [error, setError] = useState<string>('');
-  const [isLoading, setIsLoading] = useState<boolean>(false);
+  const [error, setError] = useState('');
 
-  
-  const { tasks, loading: tasksLoading, error: tasksError } = useTasks();
+  // Fetch available tasks using React Query
+  const { data: tasks = [], isLoading: tasksLoading, error: tasksError } = useTasks();
+
+  // Clock out mutation using React Query
+  const clockOutMutation = useClockOut();
 
   // Reset the modal everytime it appears
   useEffect(() => {
-    if (visible) resetForm();
+    if (visible) {
+      console.log('[ClockOutModal] Modal opened, resetting form to initial state');
+      resetForm();
+    }
   }, [visible]);
-    
-  
-  const resetForm = () => { 
-    setSelectedTasks([]);
-    setDescription('');
-    setError('');
+
+  // Reset all form fields and error state to initial values
+  const resetForm = () => {
+    setSelectedTasks([]); 
+    setDescription(''); 
+    setError(''); 
+    console.log('[ClockOutModal] Form reset');
   };
 
+  // Validate form inputs and perform clock out operation
   const validateAndSave = async () => {
+    console.log('[ClockOutModal] Starting clock out validation and save process');
     setError('');
 
-    // Task validation
+    // Validate that at least one task is selected
     if (!selectedTasks || selectedTasks.length === 0) {
+      console.error('[ClockOutModal] Validation failed: No tasks selected');
       setError('Please select at least one task.');
       return;
     }
 
-    
-    setIsLoading(true);
+    // Validate that there is an active shift to clock out
+    if (!activeShift) {
+      console.error('[ClockOutModal] Validation failed: No active shift found');
+      setError('No active shift found.');
+      return;
+    }
+
+    // Validate that active shift has required entryId
+    if (!activeShift.entryId) {
+      console.error('[ClockOutModal] Validation failed: Active shift missing entryId');
+      setError('Invalid shift data. Please try again.');
+      return;
+    }
 
     try {
-      const trimmedDesc = description.trim();
-      await clockOutWithDetails(selectedTasks, trimmedDesc); 
-      setSelectedTasks([]);
-      setDescription('');
+      const trimmedDescription = description.trim();
+      console.log(`[ClockOutModal] Validation passed: Attempting to clock out entry: ${activeShift.entryId} with ${selectedTasks.length} tasks`);
 
+      // Perform clock out mutation with entry ID, selected tasks, and description
+      await clockOutMutation.mutateAsync({
+        entryId: activeShift.entryId,
+        taskIds: selectedTasks,
+        description: trimmedDescription,
+      });
 
-      // Call onConfirm with the saved entry
-      onConfirm();
+      console.log('[ClockOutModal] Clock out successful');
       
-    } catch (e: any) {
-      console.error('Error in validateAndSave:', e);
-      setError(e.message || 'Failed to clock out');
-    } finally {
-      setIsLoading(false);
+      // Reset form on success and close modal
+      resetForm(); 
+      onConfirm(); 
+    } catch (error: any) {
+      console.error('[ClockOutModal] Clock out error:', error);
+
+      setError(error.message || 'Failed to clock out. Please try again.');
     }
   };
 
-
   return (
-    <Modal
-      transparent
-      animationType="fade"
-      visible={visible}
-      onRequestClose={onClose}
-    >
+    <Modal visible={visible} transparent animationType="fade">
       <View style={styles.overlay}>
         <View style={styles.modalContainer}>
           <Text style={styles.title}>Clock Out</Text>
 
-            {/* Task Multi Selection */}
-            <View style={styles.input}>
-              <Text style={styles.label}>Task(s):</Text>
-              {tasksLoading ? (
-                <View style={styles.loadingContainer}>
-                  <ActivityIndicator size="small" color="#3b82f6" />
-                  <Text style={styles.loadingText}>Loading tasks...</Text>
-                </View>
-              ) : tasksError ? (
-                <View style={styles.errorContainer}>
-                  <Text style={styles.errorText}>{tasksError}</Text>
-                  <TouchableOpacity onPress={() => useTasks().refreshTasks()} style={styles.retryButton}>
-                    <Text style={styles.retryButtonText}>Retry</Text>
-                  </TouchableOpacity>
-                </View>
-              ) : tasks.length === 0 ? (
-                <Text style={styles.noTasksText}>No tasks available</Text>
-              ) : (
-                <MultiSelector
-                  items={tasks}
-                  selectedIds={selectedTasks}
-                  setSelectedIds={setSelectedTasks}
-                  getId={(task) => task.id}
-                  getLabel={(task) => task.name}
-                />
-                  )}
-            </View>
+          {/* Task Multi Selection */}
+          <Text style={styles.label}>Task(s):</Text>
 
+          {/* Loading while fetching tasks from backend */}
+          {tasksLoading ? (
+            <View style={styles.loadingContainer}>
+              <ActivityIndicator size="small" color="#0000ff" />
+              <Text style={styles.loadingText}>Loading tasks...</Text>
+            </View>
+          ) : tasksError ? (
+            <View style={styles.errorContainer}>
+              <Text style={styles.errorText}>Failed to load tasks</Text>
+              <TouchableOpacity
+                onPress={() => {
+                  console.log('[ClockOutModal] Manual retry requested');
+                }}
+                style={styles.retryButton}
+              >
+                <Text style={styles.retryButtonText}>Retry</Text>
+              </TouchableOpacity>
+            </View>
+          ) : (tasks as Task[]).length === 0 ? (
+            <Text style={styles.noTasksText}>No tasks available</Text>
+          ) : (
+            <MultiSelector<Task>
+              items={tasks}
+              selectedIds={selectedTasks} 
+              setSelectedIds={setSelectedTasks} 
+              getId={(item: Task) => item.id} 
+              getLabel={(item: Task) => item.name} 
+              label="Select tasks you worked on" 
+            />
+          )}
+
+          {/* Description */}
           <Text style={styles.label}>Description</Text>
           <TextInput
             style={styles.input}
@@ -140,17 +154,39 @@ const ClockOutModal: React.FC<ClockOutModalProps> = ({
           {/* Error */}
           {error ? <Text style={styles.error}>{error}</Text> : null}
 
+          {/* Action Buttons */}
           <View style={styles.buttonContainer}>
-            <Pressable style={[styles.button, styles.cancelButton]} onPress={onClose}>
+            <Pressable
+              style={[styles.button, styles.cancelButton]}
+              onPress={() => {
+                console.log('[ClockOutModal] Clock out cancelled by user');
+                resetForm(); 
+                onClose(); 
+              }}
+            >
               <Text style={styles.buttonText}>Cancel</Text>
             </Pressable>
 
-            <Pressable 
-              style={[styles.button, styles.confirmButton]} 
+            <Pressable
+              style={[
+                styles.button, 
+                styles.confirmButton,
+                clockOutMutation.isPending && styles.disabledButton
+              ]}
               onPress={validateAndSave}
-              disabled={ tasksLoading || isLoading}
+              disabled={clockOutMutation.isPending}
             >
-              <Text style={styles.buttonText}>Yes, Clock Out</Text>
+              {/* Loading indicator */}
+              {clockOutMutation.isPending ? (
+                <View style={styles.loadingButtonContent}>
+                  <ActivityIndicator size="small" color="white" />
+                  <Text style={[styles.buttonText, styles.loadingButtonText]}>
+                    Clocking Out...
+                  </Text>
+                </View>
+              ) : (
+                <Text style={styles.buttonText}>Yes, Clock Out</Text>
+              )}
             </Pressable>
           </View>
         </View>
@@ -160,6 +196,19 @@ const ClockOutModal: React.FC<ClockOutModalProps> = ({
 };
 
 const styles = StyleSheet.create({
+  disabledButton: {
+    backgroundColor: '#9ca3af', 
+    opacity: 0.7,
+  },
+  loadingButtonContent: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+
+  loadingButtonText: {
+    marginLeft: 8,
+  },
+
   error: { color: '#ef4444', marginBottom: 12 },
   loadingContainer: {
     flexDirection: 'row',

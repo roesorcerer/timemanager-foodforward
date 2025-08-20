@@ -1,99 +1,83 @@
-import React, { useEffect, useState } from 'react';
-import { View, Text, Pressable, StyleSheet, ScrollView, Alert, TouchableOpacity } from 'react-native';
-import Button from '../../components/Button';
-import ManualEntryModal from '@/screens/employee/ManualEntryModal';
-import { Colors } from '../../constants/Theme';
-import { useUserInfo } from '../../hooks/useUserInfo';
+import React, { useState } from 'react';
+import { View, Text, Pressable, Alert } from 'react-native';
 import ClockOutModal from './ClockOutModal';
-import { useTimeManagementContext } from '@/context/TimeManagementContext';
-import { useHeaderUser } from '../../context/HeaderUserContext';
-import { homeStyles } from '../../styles/homeStyles';
-
+import { homeStyles } from '@/styles/homeStyles';
+import { useAuthenticatedUser, useUser, useWeeklyData, useActiveShift, useClockIn } from '../../hooks/useTimeEntry';
+import { useTimer } from '@/hooks/useTimer';
+import { TimeEntry } from '@/models/TimeEntry';
+import { User } from '@/models/User';
 
 const UserHomeScreen = () => {
-  const { user } = useHeaderUser();
-  const userId = user?.id || '';
+  // Get authenticated user from AsyncStorage
+  const { data: authenticatedUser, isLoading: authLoading, error: authError } = useAuthenticatedUser();
+  const userId = (authenticatedUser as User | null)?.id || null;
 
-  const {
-    userInfo,
-  } = useUserInfo(userId);
+  // Fetch user profile data for max_hours
+  const { data: userProfile, isLoading: userLoading } = useUser(userId);
   
-  const maxWeeklyHours = userInfo?.max_hours ?? 10;
+  // Fetch weekly data for progress bar
+  const { data: weeklyData, isLoading: weeklyLoading } = useWeeklyData(userId);
+  
+  // Fetch active shift for timer and clock button state
+  const { data: activeShift, isLoading: activeShiftLoading } = useActiveShift(userId);
+  
+ 
+  const clockInMutation = useClockIn();
 
-  const {
-    isClockedIn,
-    loading: timeManagementLoading,
-    error,
-    weeklyShifts,
-    fetchWeeklyData,
-    weekRangeLabel,
-    refreshAll,
-    clockIn,
-    elapsedTime,
-    clockInTime,
-    clockOutWithDetails
-  } = useTimeManagementContext();
-
-  const loading = timeManagementLoading;
-
-  useEffect(() => {
-    if (userId) {
-      fetchWeeklyData();
-    }
-  }, [userId, fetchWeeklyData]);
-
+  // Timer hook for elapsed time display
+  const { formattedTime } = useTimer({
+    isActive: !!activeShift,
+    startTime: (activeShift as TimeEntry | null)?.clockIn,
+  });
 
   const [description, setDescription] = useState('');
-  const [isManualModalVisible, setIsManualModalVisible] = useState(false);
   const [isClockOutModalVisible, setIsClockOutModalVisible] = useState(false);
   const [selectedTasks, setSelectedTasks] = useState<string[]>([]);
+  const maxWeeklyHours = (userProfile as User | null)?.max_hours || 10;
+  const isClockedIn = !!activeShift && (activeShift as TimeEntry).isClockedIn === 1;
+  const weeklySubmittedHours = weeklyData?.totalHours || 0;
+  const weeklyPercentage = (weeklySubmittedHours / maxWeeklyHours) * 100;
+  const weekRangeLabel = weeklyData?.weekLabel || '';
+  const loading = authLoading || userLoading || weeklyLoading || activeShiftLoading;
+
+  // Format clock in time for display
+  const formattedClockIn = (activeShift as TimeEntry | null)?.clockIn 
+    ? new Date((activeShift as TimeEntry).clockIn).toLocaleString('en-US', {
+        month: '2-digit',
+        day: '2-digit',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: true,
+      })
+    : '';
 
 
-
-
-  const handleSaveManualEntry = async () => {
-    setIsManualModalVisible(false);
-    await fetchWeeklyData();
-  };
-
+  // Handle clock out modal confirmation
   const handleConfirmClockOut = async () => {
     setIsClockOutModalVisible(false);
-    await fetchWeeklyData();
-  }
+  };
 
-  const handleClockButtonPress = async () => {  
+  // Handle clock button press (clock in or show clock out modal)
+  const handleClockButtonPress = async () => {
     if (isClockedIn) {
       setIsClockOutModalVisible(true);
     } else {
+      if (!userId) {
+        Alert.alert('Error', 'User not found. Please log in again.');
+        return;
+      }
+
       try {
-        await clockIn();
+        await clockInMutation.mutateAsync(userId);
       } catch (error) {
-        console.error('Error handling clock in:', error);
+        console.error('[UserHomeScreen] Clock in error:', error);
         Alert.alert('Error', 'Failed to clock in. Please try again.');
       }
     }
   };
 
-
-
-  const formattedClockIn = clockInTime? new Date(clockInTime).toLocaleString('en-US', 
-    { month: '2-digit', day: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: true,}) : '';
-  
-  const weekRange = weekRangeLabel;
-
-
-  // Calculate non-rejected submitted hours from the time management data
-  const weeklySubmittedHours = weeklyShifts.reduce((total, shift) => total + (shift.duration || 0) / 3600, 0);
-  const weeklyPercentage = (weeklySubmittedHours / maxWeeklyHours) * 100;
-
-
-  const formatTime = (seconds: number) => {
-    const h = Math.floor(seconds / 3600);
-    const m = Math.floor((seconds % 3600) / 60);
-    const s = seconds % 60;
-    return `${h.toString().padStart(2, '0')}:${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
-  };
-
+  // Show loading state while data is being fetched
   if (loading) {
     return (
       <View style={homeStyles.loadingContainer}>
@@ -102,89 +86,103 @@ const UserHomeScreen = () => {
     );
   }
 
-  if (error) {
+  // Show error state if authentication fails
+  if (authError) {
     return (
       <View style={homeStyles.errorContainer}>
-        <Text style={homeStyles.errorText}>Error: {error}</Text>
-        <Button
-          onPress={refreshAll}
-          title="Retry"
-          color={Colors.light.buttonPrimary}
-        />
+        <Text style={homeStyles.errorText}>
+          Authentication Error: Please log in again
+        </Text>
+      </View>
+    );
+  }
+
+  // Show error if no user is found
+  if (!userId) {
+    return (
+      <View style={homeStyles.errorContainer}>
+        <Text style={homeStyles.errorText}>No user found. Please log in.</Text>
       </View>
     );
   }
 
   return (
     <View style={homeStyles.container}>
-        {/* Weekly Progress Card */}
-        <View style={homeStyles.progressCard}>
-          <Text style={homeStyles.cardTitle}>Weekly Progress</Text>
-          <Text style={homeStyles.cardSubtext}>{weekRange}</Text>
-          
-          {/* Exceeded Hours Warning */}
-          {weeklySubmittedHours > maxWeeklyHours && (
-            <Text style={homeStyles.exceededText}>You've exceeded maximum weekly hours</Text>
+      {/* Weekly Progress Card */}
+      <View style={homeStyles.progressCard}>
+        <Text style={homeStyles.cardTitle}>Weekly Progress</Text>
+        <Text style={homeStyles.cardSubtext}>{weekRangeLabel}</Text>
+        
+        {/* Max Hours Warning */}
+        {weeklySubmittedHours > maxWeeklyHours && (
+          <Text style={homeStyles.exceededText}>
+            You've exceeded maximum weekly hours
+          </Text>
+        )}
+
+        {/* Progress Bar */}
+        <View style={homeStyles.progressBar}>
+          <View 
+            style={[
+              homeStyles.progressBarFill, 
+              {
+                width: `${Math.min(weeklyPercentage, 100)}%`,
+                backgroundColor: weeklySubmittedHours > maxWeeklyHours ? '#dc2626' : '#16a34a',
+              }
+            ]} 
+          />
+        </View>
+
+        {/* Hours Text  */}
+        <View style={homeStyles.progressTextContainer}>
+          <Text style={homeStyles.progressText}>
+            <Text style={{ 
+              color: weeklySubmittedHours > maxWeeklyHours ? '#dc2626' : '#16a34a' 
+            }}>
+              {weeklySubmittedHours.toFixed(1)}
+            </Text>
+            /{maxWeeklyHours} hours
+          </Text>
+        </View>
+      </View>
+
+      {/* Main Clock In Section */}
+      <View style={homeStyles.clockCard}>
+        <View style={homeStyles.clockCardContainer}>
+          {/* Timer */}
+          <View>
+            <Text style={homeStyles.progressTimer}>{formattedTime}</Text>
+          </View>
+
+          {/* Clock in date information */}
+          {isClockedIn && (
+            <View>
+              <Text style={homeStyles.clockedInTime}>
+                Clocked in at: {formattedClockIn}
+              </Text>
+            </View>
           )}
 
-          {/* Progress Bar*/}
-          <View style={homeStyles.progressBar}>
-            <View style={[homeStyles.progressBarFill, {width: `${Math.min(weeklyPercentage, 100)}%`, backgroundColor: weeklySubmittedHours > maxWeeklyHours ? '#dc2626' : '#16a34a', }]} />
-          </View>
-
-          {/* Hours Text */}
-          <View style={homeStyles.progressTextContainer}>
-            <Text style={homeStyles.progressText}>
-              <Text style={{ color:  weeklySubmittedHours > maxWeeklyHours ? '#dc2626' : '#16a34a' }}>{weeklySubmittedHours.toFixed(1)}</Text>
-              /{maxWeeklyHours} hours
+          {/* Clock In/Out Button */}
+          <Pressable
+            disabled={clockInMutation.isPending}
+            style={[
+              homeStyles.clockButton,
+              {
+                backgroundColor: isClockedIn ? '#ef4444' : '#3b82f6',
+                opacity: clockInMutation.isPending ? 0.7 : 1,
+              }
+            ]}
+            onPress={handleClockButtonPress}
+          >
+            <Text style={homeStyles.clockButtonText}>
+              {isClockedIn ? 'Clock Out' : 'Clock In'}
             </Text>
-          </View>
+          </Pressable>
         </View>
-
-        {/* Main Clock In Section*/}
-        <View style={homeStyles.clockCard}>
-          <View style={homeStyles.clockCardContainer}>
-            {/* Timer */}
-            <View>
-              <Text style={homeStyles.progressTimer}>{formatTime(elapsedTime)}</Text>
-            </View>
-
-            {/* Clock In Information */}
-            {isClockedIn && (
-              <View>
-                <Text style={homeStyles.clockedInTime}>
-                  Clocked in at: {formattedClockIn}
-                </Text>
-              
-              </View>
-            )}
-            {/* Clock In/Out Button */}
-            <Pressable
-              disabled={loading}
-              style={[homeStyles.clockButton, { backgroundColor: isClockedIn ? '#ef4444' : '#3b82f6', opacity: loading ? 0.7 : 1 }]}
-              onPress={handleClockButtonPress}
-            >
-              <Text style={homeStyles.clockButtonText}>
-                {isClockedIn ? 'Clock Out' : 'Clock In'}
-              </Text>
-            </Pressable>
-          </View>
-        
-        
-        </View>
-
+      </View>
 
       {/* Modals */}
-      <ManualEntryModal
-        visible={isManualModalVisible}
-        onClose={() => setIsManualModalVisible(false)}
-        onSave={handleSaveManualEntry}
-        userId={userId}
-        shiftId=""
-        description={description}
-        setDescription={setDescription}
-      />
-
       <ClockOutModal
         visible={isClockOutModalVisible}
         onClose={() => setIsClockOutModalVisible(false)}
@@ -195,12 +193,10 @@ const UserHomeScreen = () => {
         setSelectedTasks={setSelectedTasks}
         userId={userId}
         maxWeeklyHours={maxWeeklyHours}
-        clockOutWithDetails={clockOutWithDetails}
+        activeShift={activeShift as TimeEntry | null}
       />
     </View>
   );
 };
-
-
 
 export default UserHomeScreen;

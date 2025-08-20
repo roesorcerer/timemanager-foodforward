@@ -14,11 +14,10 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter, usePathname } from 'expo-router';
-import { useHeaderUser } from '../context/HeaderUserContext';
-import { useUserInfo } from '../hooks/useUserInfo';
-import { Colors } from '../constants/Theme';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { tabTitles } from '../app/(tabs)/_layout';
+import { tabTitles } from '@/app/(tabs)/_layout';
+import { useAuthenticatedUser, useUser } from '@/hooks/useTimeEntry';
+import { User } from '@/models/User';
 
 export interface HeaderProps {
   isVisible: boolean;
@@ -29,8 +28,14 @@ export interface HeaderProps {
 const Header: React.FC<HeaderProps> = ({ isVisible, onClose, onOpen }) => {
   const router = useRouter();
   const pathname = usePathname();
-  const { user, loading: headerLoading, refreshUser } = useHeaderUser();
-  const { userInfo, loading: userInfoLoading } = useUserInfo(user?.id || '');
+  
+  // Fetches user data from AsyncStorage with caching
+  const { data: authenticatedUser, isLoading: authLoading, error: authError } = useAuthenticatedUser();
+  const userId = (authenticatedUser as User | null)?.id || null;
+  
+  // Fetches extended user profile data including max_hours
+  const { data: userProfile, isLoading: userLoading } = useUser(userId);
+  
   const headerTitle = tabTitles[pathname] || 'Food Forward TimeManager⌚';
   
   // Hide header on auth screens or when no user
@@ -40,9 +45,12 @@ const Header: React.FC<HeaderProps> = ({ isVisible, onClose, onOpen }) => {
   }
 
   // Show loading indicator while checking user state
-  if (headerLoading || userInfoLoading) {
+  if (authLoading || userLoading) {
     return (
-      <SafeAreaView style={[styles.safeArea, user?.role === 'admin' ? styles.adminSafeArea : styles.userSafeArea]}>
+      <SafeAreaView style={[
+        styles.safeArea, 
+        (authenticatedUser as User | null)?.role === 'admin' ? styles.adminSafeArea : styles.userSafeArea
+      ]}>
         <View style={styles.headerContainer}>
           <ActivityIndicator color="#ffffff" />
         </View>
@@ -50,12 +58,14 @@ const Header: React.FC<HeaderProps> = ({ isVisible, onClose, onOpen }) => {
     );
   }
 
-  // If no user, hide header
-  if (!user) {
+  // If no user or auth error, hide header
+  if (!authenticatedUser || authError) {
     return null;
   }
 
+  // Handle profile navigation based on user role
   const handleProfileNavigation = () => {
+    const user = authenticatedUser as User;
     if (user?.role === 'admin') {
       router.push('/(admin)/user');
     } else {
@@ -63,10 +73,11 @@ const Header: React.FC<HeaderProps> = ({ isVisible, onClose, onOpen }) => {
     }
   };
 
+  // Handle user logout
   const handleLogoutPress = async () => {
     try {
+      // Clear AsyncStorage data
       await AsyncStorage.multiRemove(['user_data', 'user_role']);
-      await refreshUser();
       router.replace('/');
       onClose();
     } catch (error) {
@@ -74,15 +85,10 @@ const Header: React.FC<HeaderProps> = ({ isVisible, onClose, onOpen }) => {
     }
   };
 
+  // Use userProfile data for profile picture, fallback to default
   const defaultProfileIcon = { uri: 'https://cdn.pixabay.com/photo/2015/10/05/22/37/blank-profile-picture-973460_1280.png' };
-  const profilePicture = userInfo?.profilePic ? { uri: userInfo.profilePic } : defaultProfileIcon;
-  const isAdmin = user?.role === 'admin';
-
-
-
-
-
-
+  const profilePicture = userProfile?.profilePic ? { uri: userProfile.profilePic } : defaultProfileIcon;
+  const isAdmin = (authenticatedUser as User)?.role === 'admin';
 
   return (
     <>
@@ -131,6 +137,45 @@ const Header: React.FC<HeaderProps> = ({ isVisible, onClose, onOpen }) => {
           </Pressable>
         </Pressable>
       </Modal>
+    </>
+  );
+};
+
+// Admin menu items component
+const AdminHeaderView = ({ onClose }: { onClose: () => void }) => {
+  const router = useRouter();
+  return (
+    <>
+      <TouchableOpacity onPress={() => { router.push('/(admin)/manager'); onClose(); }}>
+        <Text style={styles.menuItem}>Home Screen</Text>
+      </TouchableOpacity>
+      <TouchableOpacity onPress={() => { router.push('/(admin)/pending'); onClose(); }}>
+        <Text style={styles.menuItem}>Approve Shifts</Text>
+      </TouchableOpacity>
+      <TouchableOpacity onPress={() => { router.push('/(admin)/tasks'); onClose(); }}>
+        <Text style={styles.menuItem}>Manage Tasks</Text>
+      </TouchableOpacity>
+      <TouchableOpacity onPress={() => { router.push('/(admin)/listemployee'); onClose(); }}>
+        <Text style={styles.menuItem}>Manage Employees</Text>
+      </TouchableOpacity>
+      <TouchableOpacity onPress={() => { router.push('/(admin)/dashboard'); onClose(); }}>
+        <Text style={styles.menuItem}>Admin Reports</Text>
+      </TouchableOpacity>
+    </>
+  );
+};
+
+// Employee menu items component  
+const EmployeeHeaderView = ({ onClose }: { onClose: () => void }) => {
+  const router = useRouter();
+  return (
+    <>
+      <TouchableOpacity onPress={() => { router.push('/home'); onClose(); }}>
+        <Text style={styles.menuItem}>Home</Text>
+      </TouchableOpacity>
+      <TouchableOpacity onPress={() => { router.push('/userReports'); onClose(); }}>
+        <Text style={styles.menuItem}>My Reports</Text>
+      </TouchableOpacity>
     </>
   );
 };
@@ -243,42 +288,5 @@ const styles = StyleSheet.create({
     padding: 4,
   },
 });
-
-const AdminHeaderView = ({ onClose }: { onClose: () => void }) => {
-  const router = useRouter();
-  return (
-    <>
-      <TouchableOpacity onPress={() => { router.push('/(admin)/manager'); onClose(); }}>
-        <Text style={styles.menuItem}>Home Screen</Text>
-      </TouchableOpacity>
-      <TouchableOpacity onPress={() => { router.push('/(admin)/pending'); onClose(); }}>
-        <Text style={styles.menuItem}>Approve Shifts</Text>
-      </TouchableOpacity>
-      <TouchableOpacity onPress={() => { router.push('/(admin)/tasks'); onClose(); }}>
-        <Text style={styles.menuItem}>Manage Tasks</Text>
-      </TouchableOpacity>
-      <TouchableOpacity onPress={() => { router.push('/(admin)/listemployee'); onClose(); }}>
-        <Text style={styles.menuItem}>Manage Employees</Text>
-      </TouchableOpacity>
-      <TouchableOpacity onPress={() => { router.push('/(admin)/dashboard'); onClose(); }}>
-        <Text style={styles.menuItem}>Admin Reports</Text>
-      </TouchableOpacity>
-    </>
-  );
-};
-
-const EmployeeHeaderView = ({ onClose }: { onClose: () => void }) => {
-  const router = useRouter();
-  return (
-    <>
-      <TouchableOpacity onPress={() => { router.push('/home'); onClose(); }}>
-        <Text style={styles.menuItem}>Home</Text>
-      </TouchableOpacity>
-      <TouchableOpacity onPress={() => { router.push('/userReports'); onClose(); }}>
-        <Text style={styles.menuItem}>My Reports</Text>
-      </TouchableOpacity>
-    </>
-  );
-};
 
 export default Header;

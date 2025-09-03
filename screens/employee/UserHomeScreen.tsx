@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { View, Text, Pressable, Alert } from 'react-native';
 import ClockOutModal from './ClockOutModal';
 import { homeStyles } from '@/styles/homeStyles';
-import { useAuthenticatedUser, useUser, useWeeklyData, useActiveShift, useClockIn } from '../../hooks/useTimeEntry';
+import { useAuthenticatedUser, useUser, useWeeklyData, useActiveShift, useClockIn } from '@/hooks/useTimeEntry';
 import { useTimer } from '@/hooks/useTimer';
 import { TimeEntry } from '@/models/TimeEntry';
 import { User } from '@/models/User';

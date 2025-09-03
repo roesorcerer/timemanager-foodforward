@@ -368,6 +368,126 @@ export class TimeEntryService {
       endDate: endOfWeek.toISOString(),
     };
   }
+// Fetch performed tasks for a specific time entry
+// Used by: usePerformedTasks hook to get tasks associated with a time entry
+async fetchPerformedTasks(entryId: string): Promise<Task[]> {
+  if (!entryId) {
+    console.error('[TimeEntryService] fetchPerformedTasks: entryId is required');
+    throw new Error('Entry ID is required');
+  }
+
+  try {
+    console.log(`[TimeEntryService] Fetching performed tasks for entry ${entryId}`);
+    // Ensure apiService is properly initialized before making requests
+    this.ensureApiService();
+    
+    const response = await apiService.get<{ tasks: Task[] }>(`/api/time/${entryId}/performed-tasks`);
+    
+    // Handle different response formats from backend
+    if (response && Array.isArray(response.tasks)) {
+      console.log(`[TimeEntryService] Retrieved ${response.tasks.length} performed tasks for entry ${entryId}`);
+      return response.tasks;
+    } else if (Array.isArray(response)) {
+      console.log(`[TimeEntryService] Retrieved ${response.length} performed tasks for entry ${entryId} (direct array)`);
+      return response as Task[];
+    } else {
+      console.warn('[TimeEntryService] Unexpected performed tasks response format:', response);
+      return [];
+    }
+  } catch (error) {
+    console.error('[TimeEntryService] Error fetching performed tasks:', error);
+    // Return empty array instead of throwing to prevent UI breakdown
+    return [];
+  }
 }
+
+// Fetch performed tasks for multiple time entries at once
+// Used by: useMultiplePerformedTasks hook to efficiently load tasks for multiple entries
+async fetchMultiplePerformedTasks(entryIds: string[]): Promise<Record<string, Task[]>> {
+  if (!entryIds || entryIds.length === 0) {
+    console.log('[TimeEntryService] fetchMultiplePerformedTasks: No entryIds provided');
+    return {};
+  }
+
+  try {
+    console.log(`[TimeEntryService] Fetching performed tasks for ${entryIds.length} entries`);
+    // Ensure apiService is properly initialized before making requests
+    this.ensureApiService();
+    
+    const response = await apiService.post<{ entryTasks: Record<string, Task[]> }>('/api/time/performed-tasks/bulk', {
+      entryIds
+    });
+    
+    if (response && response.entryTasks) {
+      console.log(`[TimeEntryService] Retrieved performed tasks for ${Object.keys(response.entryTasks).length} entries`);
+      return response.entryTasks;
+    } else {
+      console.warn('[TimeEntryService] Unexpected bulk performed tasks response format:', response);
+      return {};
+    }
+  } catch (error) {
+    console.error('[TimeEntryService] Error fetching multiple performed tasks:', error);
+    // Return empty object instead of throwing to prevent UI breakdown
+    return {};
+  }
+}
+
+
+// Edit an existing time entry
+// Used by: EditEntryModal to update pending time entries with new data and tasks
+async editEntry(entryId: string, data: {
+  clockIn: string;
+  clockOut: string;
+  selectedTasks: string[];
+  description: string;
+}): Promise<TimeEntry> {
+  if (!entryId) {
+    console.error('[TimeEntryService] editEntry: entryId is required');
+    throw new Error('Entry ID is required');
+  }
+
+  if (!data.clockIn || !data.clockOut) {
+    console.error('[TimeEntryService] editEntry: clockIn and clockOut are required');
+    throw new Error('Clock in and clock out times are required');
+  }
+
+  if (!data.selectedTasks || data.selectedTasks.length === 0) {
+    console.error('[TimeEntryService] editEntry: at least one task is required');
+    throw new Error('At least one task is required');
+  }
+
+  try {
+    console.log(`[TimeEntryService] Editing entry: ${entryId}`);
+    
+    // Ensure apiService is properly initialized before making requests
+    this.ensureApiService();
+
+    const editData = {
+      clockIn: data.clockIn,
+      clockOut: data.clockOut,
+      description: data.description.trim(),
+      selectedTasks: data.selectedTasks,
+    };
+
+    console.log(`[TimeEntryService] Sending edit data for entry ${entryId}:`, editData);
+
+    const response = await apiService.put<{ entry: TimeEntry }>(`/api/time/edit/${entryId}`, editData);
+    
+    if (response && response.entry) {
+      console.log(`[TimeEntryService] Entry edited successfully: ${entryId}`);
+      return response.entry;
+    } else {
+      console.error('[TimeEntryService] Unexpected edit response format:', response);
+      throw new Error('Unexpected response format from edit endpoint');
+    }
+  } catch (error) {
+    console.error('[TimeEntryService] Error editing entry:', error);
+    throw new Error('Failed to edit time entry');
+  }
+}
+
+}
+
+
 
 export const timeEntryService = new TimeEntryService();

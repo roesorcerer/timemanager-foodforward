@@ -4,6 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 export const tabTitles: Record<string, string> = {
   '/home': 'Clock In',
   '/userReports': 'Reports',
+  '/timeEntries' : 'Time Cards',
 };
 
 export default function AppLayout() {

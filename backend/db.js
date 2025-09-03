@@ -76,7 +76,7 @@ db.serialize(() => {
 
   db.run(`
     CREATE TABLE IF NOT EXISTS time_entry_performed_tasks (
-        timeEntryId INTEGER NOT NULL,
+        timeEntryId TEXT NOT NULL,
         taskId TEXT NOT NULL,
         PRIMARY KEY (timeEntryId, taskId),
         FOREIGN KEY (timeEntryId) REFERENCES time_entries(entryId) ON DELETE CASCADE,

@@ -10,29 +10,30 @@ import {
   ScrollView,
   KeyboardAvoidingView,
   ActivityIndicator,
-  FlatList
+  Pressable
 } from 'react-native';
 import { FontAwesome5 } from '@expo/vector-icons';
-import Button from '../../components/Button';
+import Button from '@/components/Button';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { Calendar } from 'react-native-calendars';
-import { TimeEntry } from '../../models/TimeEntry';
-import { useTasks } from '../../hooks/useTasks';
-import MultiSelector  from '../../components/MultiSelector';
-import TimePicker from '../../components/TimePicker';
-
-
+import MultiSelector from '@/components/MultiSelector';
+import TimePicker from '@/components/TimePicker';
+import { useTasks, useCreateManualEntry } from '@/hooks/useTimeEntry';
+import { Task } from '@/models/Task';
 
 interface ManualEntryModalProps {
   visible: boolean;
   onClose: () => void;
-  onSave: (entry: TimeEntry) => void;
+  onSave: () => void;
   userId: string;
-  shiftId: string;
   description: string;
   setDescription: (desc: string) => void;
 }
 
+// Manual time entry modal for creating time entries with custom date/time ranges
+// Uses ReactQuery for data fetching and mutations instead of context-based approach
+// Validates input data and creates complete time entries with performed tasks
+// Used by: EntriesScreen floating action button to add manual time entries
 const ManualEntryModal: React.FC<ManualEntryModalProps> = ({
   visible,
   onClose,
@@ -41,27 +42,35 @@ const ManualEntryModal: React.FC<ManualEntryModalProps> = ({
   description,
   setDescription,
 }) => {
+  // Form state management
   const [selectedDate, setSelectedDate] = useState(new Date());
   const [clockInTime, setClockInTime] = useState(new Date());
   const [clockOutTime, setClockOutTime] = useState(new Date());
   const [error, setError] = useState<string>('');
-  const [isLoading, setIsLoading] = useState<boolean>(false);
   const [showCalendar, setShowCalendar] = useState<boolean>(false);
   const [selectedTasks, setSelectedTasks] = useState<string[]>([]);
   const [activePicker, setActivePicker] = useState<'in' | 'out' | null>(null);
 
+  // Fetch available tasks using React Query
+  const { data: tasks = [], isLoading: tasksLoading, error: tasksError } = useTasks();
 
-  const { tasks, loading: tasksLoading, error: tasksError } = useTasks();
-  const { createManualEntry } = useTimeManagement(userId);
+  // Create manual entry mutation using React Query
+  const createManualEntryMutation = useCreateManualEntry();
 
+  // Reset form when modal becomes visible
   useEffect(() => {
-    if (visible) resetForm();
+    if (visible) {
+      console.log('[ManualEntryModal] Modal opened, resetting form to initial state');
+      resetForm();
+    }
   }, [visible]);
 
+  // Reset all form fields and error state to initial values
   const resetForm = () => {
-    //Reset Time Picker
+    console.log('[ManualEntryModal] Form reset to default values');
+    
+    // Reset time picker state
     setActivePicker(null);
-
 
     // Set date to today
     setSelectedDate(new Date());
@@ -77,40 +86,48 @@ const ManualEntryModal: React.FC<ManualEntryModalProps> = ({
     defaultOut.setHours(12, 0, 0, 0);
     setClockOutTime(defaultOut);
    
-    // Clear other fields
+    // Clear other form fields
     setSelectedTasks([]);
     setDescription('');
     setError('');
     setShowCalendar(false);
   };
 
-
+  // Combine date and time into a single DateTime object
   const combineDateTime = (date: Date, time: Date): Date => {
     const combined = new Date(date);
     combined.setHours(time.getHours(), time.getMinutes());
     return combined;
   };
 
-  const formatDate = (date: Date) => date.toLocaleDateString('en-US', {month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC'}); // UTC to ensure proper calendar function
-  const formatTime = (date: Date) => date.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', hour12: true });
+  // Format date for display in date picker button
+  const formatDate = (date: Date) => date.toLocaleDateString('en-US', {
+    month: 'short', 
+    day: 'numeric', 
+    year: 'numeric', 
+    timeZone: 'UTC'
+  });
 
+  // Format time for display in time picker buttons
+  const formatTime = (date: Date) => date.toLocaleTimeString([], { 
+    hour: 'numeric', 
+    minute: '2-digit', 
+    hour12: true 
+  });
 
+  // Calculate duration in seconds between clock in and clock out times
   const calculateDuration = (): number => {
     const inDT = combineDateTime(selectedDate, clockInTime);
     const outDT = combineDateTime(selectedDate, clockOutTime);
     return Math.max(0, Math.floor((outDT.getTime() - inDT.getTime()) / 1000));
   };
 
-
-  // Remove whitespace
+  // Remove leading/trailing whitespace from description
   const trimDescription = (description: string): string => {
-  return description.trim();
-};
+    return description.trim();
+  };
 
-
-
-
-// Convert calendar's UTC timestamp to local date without shifting the day.
+  // Convert calendar's UTC timestamp to local date without shifting the day
   const fixCalendarDate = (timestamp: number): Date => {
     const utcDate = new Date(timestamp);
     return new Date(
@@ -120,86 +137,115 @@ const ManualEntryModal: React.FC<ManualEntryModalProps> = ({
     );
   };
 
+  // Validate form inputs and create manual time entry
   const validateAndSave = async () => {
+    console.log('[ManualEntryModal] Starting validation and save process');
     setError('');
+    
     const inDT = combineDateTime(selectedDate, clockInTime);
     const outDT = combineDateTime(selectedDate, clockOutTime);
 
-
     // Prevent selecting a date in the future
     const currentDate = new Date();
-    if (inDT > currentDate) return setError('Future date selected.');
+    if (inDT > currentDate) {
+      console.error('[ManualEntryModal] Validation failed: Future date selected');
+      return setError('Future date selected.');
+    }
    
-    // Validate required fields
-    if (outDT <= inDT) return setError('Clock-out must be after clock-in.');
-    if (selectedTasks.length === 0) return setError('Please select at least one task.');
+    // Validate clock out is after clock in
+    if (outDT <= inDT) {
+      console.error('[ManualEntryModal] Validation failed: Clock-out must be after clock-in');
+      return setError('Clock-out must be after clock-in.');
+    }
 
-    setIsLoading(true);
+    // Validate at least one task is selected
+    if (selectedTasks.length === 0) {
+      console.error('[ManualEntryModal] Validation failed: No tasks selected');
+      return setError('Please select at least one task.');
+    }
+
     try {
-      // Calculate duration first
+      // Calculate duration and hours worked
       const duration = calculateDuration();
-      const hoursWorked = Number((duration / 3600).toFixed(2)); // Convert seconds to hours, rounded to 2 decimal places
-
+      const hoursWorked = Number((duration / 3600).toFixed(2));
       const trimmedDesc = trimDescription(description);
 
+      console.log(`[ManualEntryModal] Creating manual entry: ${inDT.toISOString()} to ${outDT.toISOString()}, duration: ${duration}s`);
 
-      // Create the complete time entry in one go
-      const timeEntry = {
+      // Create the manual time entry using ReactQuery mutation
+      await createManualEntryMutation.mutateAsync({
         userId,
         clockIn: inDT.toISOString(),
         clockOut: outDT.toISOString(),
-        isClockedIn: 0,
-        duration: duration,
-        hours_worked: hoursWorked,
+        selectedTasks,
         description: trimmedDesc,
-        approvalStatus: 'pending' as const,
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
-        selectedTasks, // Send the tasks to the backend for time_entry_performed_tasks population
-      };
+      });
 
-
-      console.log('Sending time entry:', timeEntry);
-      const savedEntry = await createManualEntry(timeEntry);
-      console.log('Saved entry:', savedEntry);
-
-
-      // Call onSave with the saved entry
-      onSave(savedEntry);
+      console.log('[ManualEntryModal] Manual entry created successfully');
+      
+      // Reset form and close modal on success
+      resetForm();
+      onSave();
      
     } catch (e: any) {
-      console.error('Error in validateAndSave:', e);
+      console.error('[ManualEntryModal] Error creating manual entry:', e);
       setError(e.message || 'Failed to create time entry');
-    } finally {
-      setIsLoading(false);
     }
   };
 
-
   return (
     <Modal visible={visible} transparent animationType="slide">
-      <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <KeyboardAvoidingView 
+        style={styles.container} 
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      >
         <View style={styles.modal}>
+          {/* Modal Header */}
           <View style={styles.header}>
-            <Text style={styles.title}>Clock Out & Task</Text>
-            <TouchableOpacity onPress={onClose}><FontAwesome5 name="times" size={20} /></TouchableOpacity>
+            <Text style={styles.title}>Manual Time Entry</Text>
+            <TouchableOpacity onPress={onClose}>
+              <FontAwesome5 name="times" size={20} />
+            </TouchableOpacity>
           </View>
+
+          {/* Modal Body */}
           <ScrollView style={styles.body}>
-            {/* Date */}
-            <TouchableOpacity style={styles.input} onPress={() => setShowCalendar(!showCalendar)}>
+            {/* Date Selection */}
+            <TouchableOpacity 
+              style={styles.input} 
+              onPress={() => setShowCalendar(!showCalendar)}
+            >
               <Text style={styles.inputText}>{formatDate(selectedDate)}</Text>
               <FontAwesome5 name="calendar-alt" />
             </TouchableOpacity>
+            
+            {/* Calendar Display */}
             {showCalendar && (
-              <Calendar onDayPress={(d: { timestamp: number  }) => { setSelectedDate(fixCalendarDate(d.timestamp)); setShowCalendar(false);}} markedDates={{ [selectedDate.toISOString().split('T')[0]]: { selected: true } }} />)}
-            {/* Clock In */}
-            <TouchableOpacity style={styles.input} onPress={() => setActivePicker('in')}>
+              <Calendar 
+                onDayPress={(d: { timestamp: number }) => { 
+                  setSelectedDate(fixCalendarDate(d.timestamp)); 
+                  setShowCalendar(false);
+                }} 
+                markedDates={{ 
+                  [selectedDate.toISOString().split('T')[0]]: { selected: true } 
+                }} 
+              />
+            )}
+
+            {/* Clock In Time Selection */}
+            <TouchableOpacity 
+              style={styles.input} 
+              onPress={() => setActivePicker('in')}
+            >
               <Text style={styles.inputText}>In: {formatTime(clockInTime)}</Text>
               <FontAwesome5 name="clock" />
             </TouchableOpacity>
            
-            {/* Clock Out */}
-            <TouchableOpacity style={styles.input} onPress={() => setActivePicker('out')}>
+            {/* Clock Out Time Selection */}
+            <TouchableOpacity 
+              style={styles.input} 
+              onPress={() => setActivePicker('out')}
+            >
               <Text style={styles.inputText}>Out: {formatTime(clockOutTime)}</Text>
               <FontAwesome5 name="clock" />
             </TouchableOpacity>
@@ -207,6 +253,8 @@ const ManualEntryModal: React.FC<ManualEntryModalProps> = ({
             {/* Task Multi Selection */}
             <View style={styles.input}>
               <Text style={styles.label}>Task(s):</Text>
+              
+              {/* Loading state for tasks */}
               {tasksLoading ? (
                 <View style={styles.loadingContainer}>
                   <ActivityIndicator size="small" color="#3b82f6" />
@@ -214,38 +262,60 @@ const ManualEntryModal: React.FC<ManualEntryModalProps> = ({
                 </View>
               ) : tasksError ? (
                 <View style={styles.errorContainer}>
-                  <Text style={styles.errorText}>{tasksError}</Text>
-                  <TouchableOpacity onPress={() => useTasks().refreshTasks()} style={styles.retryButton}>
-                    <Text style={styles.retryButtonText}>Retry</Text>
-                  </TouchableOpacity>
+                  <Text style={styles.errorText}>Failed to load tasks</Text>
                 </View>
-              ) : tasks.length === 0 ? (
+              ) : (tasks as Task[]).length === 0 ? (
                 <Text style={styles.noTasksText}>No tasks available</Text>
               ) : (
-                <MultiSelector
+                <MultiSelector<Task>
                   items={tasks}
                   selectedIds={selectedTasks}
                   setSelectedIds={setSelectedTasks}
-                  getId={(task) => task.id}
-                  getLabel={(task) => task.name}
+                  getId={(task: Task) => task.id}
+                  getLabel={(task: Task) => task.name}
                 />
-                  )}
+              )}
             </View>
 
+            {/* Description Input */}
+            <TextInput 
+              style={[styles.input, styles.textArea]} 
+              placeholder="Shift Comments..." 
+              value={description} 
+              onChangeText={setDescription} 
+              multiline 
+              numberOfLines={3} 
+            />
 
-            {/* Description */}
-            <TextInput style={[styles.input, styles.textArea]} placeholder="Shift Comments..." value={description} onChangeText={setDescription} multiline numberOfLines={3} />
-            {/* Error */}
+            {/* Error Display */}
             {error ? <Text style={styles.error}>{error}</Text> : null}
           </ScrollView>
+
+          {/* Modal Footer */}
           <View style={styles.footer}>
-            <Button title="Cancel" onPress={onClose} color="#6b7280" width="45%" />
-            <Button title={isLoading ? 'Saving...' : 'Save'} onPress={validateAndSave} color="#3b82f6" width="45%" />
+            <Button 
+              title="Cancel" 
+              onPress={() => {
+                console.log('[ManualEntryModal] Manual entry cancelled by user');
+                resetForm();
+                onClose();
+              }} 
+              color="#6b7280" 
+              width="45%" 
+            />
+            <Button 
+              title={createManualEntryMutation.isPending ? 'Saving...' : 'Save'} 
+              onPress={validateAndSave} 
+              color="#3b82f6" 
+              width="45%" 
+              disabled={createManualEntryMutation.isPending}
+            />
           </View>
         </View>
       </KeyboardAvoidingView>
       
-      {activePicker !==null && (
+      {/* Time Picker Modal */}
+      {activePicker !== null && (
         <TimePicker
           visible={activePicker !== null}
           value={activePicker === 'in' ? clockInTime : clockOutTime}
@@ -256,25 +326,66 @@ const ManualEntryModal: React.FC<ManualEntryModalProps> = ({
           onClose={() => setActivePicker(null)}
         />
       )}
-
-   
     </Modal>
   );
 };
 
-
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', alignItems: 'center', padding: 16 },
-  modal: { width: '100%', backgroundColor: '#fff', borderRadius: 12, overflow: 'hidden' },
-  header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 12, backgroundColor: '#f3f4f6' },
-  title: { fontSize: 16, fontWeight: '600' },
-  body: { padding: 16 },
-  input: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderWidth: 1, borderColor: '#d1d5db', borderRadius: 8, padding: 10, marginBottom: 12, backgroundColor: '#f9fafb' },
-  inputText: { fontSize: 14 },
-  textArea: { height: 80, textAlignVertical: 'top' },
-  picker: { width: '100%' },
-  footer: { flexDirection: 'row', justifyContent: 'space-between', padding: 16, backgroundColor: '#f9fafb' },
-  error: { color: '#ef4444', marginBottom: 12 },
+  container: { 
+    flex: 1, 
+    backgroundColor: 'rgba(0,0,0,0.5)', 
+    justifyContent: 'center', 
+    alignItems: 'center', 
+    padding: 16 
+  },
+  modal: { 
+    width: '100%', 
+    backgroundColor: '#fff', 
+    borderRadius: 12, 
+    overflow: 'hidden' 
+  },
+  header: { 
+    flexDirection: 'row', 
+    justifyContent: 'space-between', 
+    alignItems: 'center', 
+    padding: 12, 
+    backgroundColor: '#f3f4f6' 
+  },
+  title: { 
+    fontSize: 16, 
+    fontWeight: '600' 
+  },
+  body: { 
+    padding: 16 
+  },
+  input: { 
+    flexDirection: 'row', 
+    alignItems: 'center', 
+    justifyContent: 'space-between', 
+    borderWidth: 1, 
+    borderColor: '#d1d5db', 
+    borderRadius: 8, 
+    padding: 10, 
+    marginBottom: 12, 
+    backgroundColor: '#f9fafb' 
+  },
+  inputText: { 
+    fontSize: 14 
+  },
+  textArea: { 
+    height: 80, 
+    textAlignVertical: 'top' 
+  },
+  footer: { 
+    flexDirection: 'row', 
+    justifyContent: 'space-between', 
+    padding: 16, 
+    backgroundColor: '#f9fafb' 
+  },
+  error: { 
+    color: '#ef4444', 
+    marginBottom: 12 
+  },
   label: {
     fontSize: 14,
     fontWeight: '500',
@@ -297,24 +408,10 @@ const styles = StyleSheet.create({
     color: '#ef4444',
     marginBottom: 8,
   },
-  retryButton: {
-    backgroundColor: '#3b82f6',
-    padding: 8,
-    borderRadius: 4,
-    alignItems: 'center',
-  },
-  retryButtonText: {
-    color: 'white',
-    fontWeight: '500',
-  },
   noTasksText: {
     color: '#6b7280',
     padding: 8,
   },
 });
 
-
 export default ManualEntryModal;
-
-
-

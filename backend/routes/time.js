@@ -789,6 +789,251 @@ router.get('/entries/user/:userId/active', (req, res) => {
   });
 });
 
+router.get('/:entryId/performed-tasks', (req, res) => {
+  const { entryId } = req.params;
+  console.log(`[Time Route] Fetching performed tasks for entry ${entryId}`);
+
+  const sql = `
+    SELECT 
+      t.id,
+      t.name,
+      t.description
+    FROM tasks t
+    INNER JOIN time_entry_performed_tasks pt ON t.id = pt.taskId
+    WHERE pt.timeEntryId = ?
+    ORDER BY t.name ASC
+  `;
+
+  db.all(sql, [entryId], (err, rows) => {
+    if (err) {
+      console.error('[Time Route] Error fetching performed tasks:', err);
+      return res.status(500).json({ error: 'Server error retrieving performed tasks' });
+    }
+
+    console.log(`[Time Route] Found ${rows.length} performed tasks for entry ${entryId}`);
+    return res.json({ tasks: rows });
+  });
+});
+
+router.post('/performed-tasks/bulk', (req, res) => {
+  const { entryIds } = req.body;
+
+  if (!Array.isArray(entryIds) || entryIds.length === 0) {
+    return res.status(400).json({ error: 'entryIds must be a non-empty array' });
+  }
+
+  console.log(`[Time Route] Fetching performed tasks for ${entryIds.length} entries`);
+
+  // Create placeholders for the IN clause
+  const placeholders = entryIds.map(() => '?').join(',');
+
+  const sql = `
+    SELECT
+      pt.timeEntryId,
+      t.id,
+      t.name,
+      t.description
+    FROM tasks t
+    INNER JOIN time_entry_performed_tasks pt ON t.id = pt.taskId
+    WHERE pt.timeEntryId IN (${placeholders})
+    ORDER BY pt.timeEntryId, t.name ASC
+  `;
+
+  db.all(sql, entryIds, (err, rows) => {
+    if (err) {
+      console.error('[Time Route] Error fetching bulk performed tasks:', err);
+      return res.status(500).json({ error: 'Server error retrieving bulk performed tasks' });
+    }
+
+    const entryTasks = {};
+    entryIds.forEach(entryId => {
+      entryTasks[entryId] = [];
+    });
+
+    rows.forEach(row => {
+      const { timeEntryId, ...task } = row;
+      if (!entryTasks[timeEntryId]) {
+        entryTasks[timeEntryId] = [];
+      }
+      entryTasks[timeEntryId].push(task);
+    });
+
+    console.log(`[Time Route] Found performed tasks for ${Object.keys(entryTasks).filter(key => entryTasks[key].length > 0).length} entries`);
+    return res.json({ entryTasks });
+  });
+});
+
+router.put('/edit/:entryId', (req, res) => {
+  const { entryId } = req.params;
+  const {
+    clockIn,
+    clockOut,
+    description,
+    selectedTasks = []
+  } = req.body;
+
+  console.log(`[Time Route] Editing time entry: ${entryId}`);
+  console.log('Edit data:', JSON.stringify(req.body, null, 2));
+
+  // Validate required fields
+  if (!clockIn || !clockOut) {
+    return res.status(400).json({ error: 'Clock in and clock out times are required' });
+  }
+
+  if (!Array.isArray(selectedTasks) || selectedTasks.length === 0) {
+    return res.status(400).json({ error: 'At least one task must be selected' });
+  }
+
+  // Calculate duration and hours worked
+  const clockInTime = new Date(clockIn).getTime();
+  const clockOutTime = new Date(clockOut).getTime();
+  const duration = Math.floor((clockOutTime - clockInTime) / 1000); // Duration in seconds
+  const hours_worked = duration / 3600; // Convert to hours
+
+  // Validate duration is positive
+  if (duration <= 0) {
+    return res.status(400).json({ error: 'Clock out time must be after clock in time' });
+  }
+
+  console.log(`[Time Route] Calculated duration: ${duration}s (${hours_worked.toFixed(2)} hours)`);
+
+  // First, check if the entry exists and is pending (only pending entries can be edited)
+  const checkSql = `
+    SELECT * FROM time_entries
+    WHERE entryId = ? AND approvalStatus = 'pending'
+  `;
+
+  db.get(checkSql, [entryId], (err, existingEntry) => {
+    if (err) {
+      console.error('[Time Route] Error checking existing entry:', err);
+      return res.status(500).json({ error: 'Server error checking entry' });
+    }
+
+    if (!existingEntry) {
+      return res.status(404).json({ error: 'Entry not found or cannot be edited (only pending entries can be modified)' });
+    }
+
+    // Begin transaction to update entry and tasks atomically
+    db.serialize(() => {
+      db.run('BEGIN TRANSACTION');
+
+      // Update the time entry
+      const updateEntrySql = `
+        UPDATE time_entries 
+        SET clockIn = ?,
+            clockOut = ?,
+            duration = ?,
+            hours_worked = ?,
+            description = ?,
+            updatedAt = ?
+        WHERE entryId = ?
+      `;
+
+      const now = new Date().toISOString();
+      const cleanDescription = description && description.trim() !== '' ? description.trim() : null;
+
+      db.run(updateEntrySql, [
+        clockIn,
+        clockOut,
+        duration,
+        hours_worked,
+        cleanDescription,
+        now,
+        entryId
+      ], function(entryUpdateErr) {
+        if (entryUpdateErr) {
+          console.error('[Time Route] Error updating time entry:', entryUpdateErr);
+          db.run('ROLLBACK');
+          return res.status(500).json({ error: 'Failed to update time entry' });
+        }
+
+        if (this.changes === 0) {
+          db.run('ROLLBACK');
+          return res.status(404).json({ error: 'Time entry not found' });
+        }
+
+        console.log(`[Time Route] Time entry ${entryId} updated successfully`);
+
+        // Delete existing performed tasks
+        const deleteSql = `DELETE FROM time_entry_performed_tasks WHERE timeEntryId = ?`;
+
+        db.run(deleteSql, [entryId], function(deleteErr) {
+          if (deleteErr) {
+            console.error('[Time Route] Error deleting existing tasks:', deleteErr);
+            db.run('ROLLBACK');
+            return res.status(500).json({ error: 'Failed to update performed tasks' });
+          }
+
+          console.log(`[Time Route] Deleted ${this.changes} existing tasks for entry ${entryId}`);
+
+          // Insert new performed tasks
+          if (selectedTasks.length > 0) {
+            const insertSql = `
+              INSERT INTO time_entry_performed_tasks (timeEntryId, taskId)
+              VALUES ${selectedTasks.map(() => '(?, ?)').join(',')}
+            `;
+            const values = selectedTasks.flatMap(taskId => [entryId, taskId]);
+
+            db.run(insertSql, values, function(insertErr) {
+              if (insertErr) {
+                console.error('[Time Route] Error inserting new tasks:', insertErr);
+                db.run('ROLLBACK');
+                return res.status(500).json({ error: 'Failed to update performed tasks' });
+              }
+
+              console.log(`[Time Route] Inserted ${selectedTasks.length} new tasks for entry ${entryId}`);
+
+              // Commit transaction
+              db.run('COMMIT', (commitErr) => {
+                if (commitErr) {
+                  console.error('[Time Route] Error committing transaction:', commitErr);
+                  return res.status(500).json({ error: 'Failed to commit changes' });
+                }
+
+                // Fetch and return the updated entry
+                db.get('SELECT * FROM time_entries WHERE entryId = ?', [entryId], (err, updatedRow) => {
+                  if (err) {
+                    console.error('[Time Route] Error fetching updated entry:', err);
+                    return res.status(500).json({ error: 'Entry updated but failed to retrieve updated data' });
+                  }
+
+                  console.log(`[Time Route] Entry ${entryId} edit completed successfully`);
+                  return res.json({
+                    message: 'Time entry updated successfully',
+                    entry: updatedRow
+                  });
+                });
+              });
+            });
+          } else {
+            // No tasks to insert, just commit
+            db.run('COMMIT', (commitErr) => {
+              if (commitErr) {
+                console.error('[Time Route] Error committing transaction:', commitErr);
+                return res.status(500).json({ error: 'Failed to commit changes' });
+              }
+
+              // Fetch and return the updated entry
+              db.get('SELECT * FROM time_entries WHERE entryId = ?', [entryId], (err, updatedRow) => {
+                if (err) {
+                  console.error('[Time Route] Error fetching updated entry:', err);
+                  return res.status(500).json({ error: 'Entry updated but failed to retrieve updated data' });
+                }
+
+                console.log(`[Time Route] Entry ${entryId} edit completed successfully`);
+                return res.json({
+                  message: 'Time entry updated successfully',
+                  entry: updatedRow
+                });
+              });
+            });
+          }
+        });
+      });
+    });
+  });
+});
+
 
 
 

@@ -1,16 +1,17 @@
 import express from 'express';
 import { v4 as uuidv4 } from 'uuid';
 import { db } from '../db.js';
+import { sequelize, User, Task } from '../models/index.js';
+
+
 
 
 const router = express.Router();
+await sequelize.sync();
 
-
-router.get('/', (req, res) => {
-    res.json({
-        message: 'Time route is active.',
-        tip: 'Use /time/createtime to log time and /time/entries to view all logs.',
-    });
+router.get('/', async (req, res) => {
+  const timeEntries = await Time.findAll();
+  res.json(timeEntries);
 });
 
 

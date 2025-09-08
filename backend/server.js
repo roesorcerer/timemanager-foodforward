@@ -11,11 +11,21 @@ import usersRoute from './routes/users.js';
 import timesRoute from './routes/time.js';
 import tasksRouter from './routes/tasks.js';
 import managerRouter from './routes/manager.js';
-
+import AdminJS from 'adminjs';
+import AdminJSExpress from '@adminjs/express';
+import expressFormidable from 'express-formidable';
+import { sequelize, User, Task, Time } from './models/index.js';
+import AdminJSSequelize from '@adminjs/sequelize';
+AdminJS.registerAdapter({ Database: AdminJSSequelize.Database, Resource: AdminJSSequelize.Resource });
 // Get the directory name of the current module
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 
+// Wait for database initialization
+await sequelize.sync();
+
+// Add a small delay to ensure the db.js initialization completes
+await new Promise(resolve => setTimeout(resolve, 1000));
 // Load environment variables from the root .env file
 config({ path: resolve(__dirname, '../.env') });
 
@@ -34,8 +44,9 @@ app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerSpecs));
 // Health check endpoint
 
 app.get('/', (req, res) => {
-    res.send('API server is running');
-  });
+    console.log('Main Endpoint');
+    res.send('Time Manager API is running');
+});
 
 
 // Mount routes
@@ -53,6 +64,108 @@ app.use((err, req, res, next) => {
 // Start server
 app.listen(port, '0.0.0.0', () => {
     console.log(`Server running on port ${port}`);
-    console.log(`Swagger docs: http://localhost:${port}/api-docs`);
-    console.log('Database initialized and ready');
 });
+
+
+const adminJs = new AdminJS({
+  resources: [
+    {
+      resource: User,
+      options: {
+        navigation: 'Database',
+        properties: {
+          id: { isVisible: { list: true, edit: false, filter: true, show: true } },
+          name: { isTitle: true },
+          email: {},
+          password: { type: 'password' },
+          profilePic: {},
+          role: {},
+          max_hours: {},
+          createdAt: { 
+            isVisible: { list: true, edit: false, create: false, show: true, filter: true },
+            isRequired: false
+          },
+          updatedAt: { 
+            isVisible: { list: true, edit: false, create: false, show: true, filter: true },
+            isRequired: false
+          },
+        },
+        actions: {
+          new: {
+            before: async (request) => {
+              const now = new Date().toISOString();
+              request.payload.createdAt = now;
+              request.payload.updatedAt = now;
+              return request;
+            }
+          },
+          edit: {
+            before: async (request) => {
+              request.payload.updatedAt = new Date().toISOString();
+              return request;
+            }
+          }
+        }
+      },},
+    {
+      resource: Task,
+      options: {
+        navigation: 'Database',
+        properties: {
+          id: { isVisible: { list: true, edit: false, filter: true, show: true } },
+          name: { isTitle: true },
+          description: { type: 'richtext' },
+        }
+      },
+      rootPath: '/admin',
+      branding: {
+        companyName: 'FoodForWard Admin',
+        softwareBrothers: false,
+      },
+    },
+
+    { resource: Time,
+      options: {
+        navigation: 'Database',
+        properties: {
+          id: { isVisible: { list: true, edit: false, filter: true, show: true } },
+          userId: { reference: 'User' },
+          taskId: { reference: 'Task' },
+          date: { type: 'date' },
+          hours: { type: 'number' },
+          notes: { type: 'richtext' },
+          createdAt: {
+            isVisible: { list: true, edit: false, create: false, show: true, filter: true },
+            isRequired: false
+          },
+          updatedAt: {
+            isVisible: { list: true, edit: false, create: false, show: true, filter: true },  
+            isRequired: false
+          },
+        },
+        actions: {
+          new: {
+            before: async (request) => {
+              const now = new Date().toISOString();
+              request.payload.createdAt = now;
+              request.payload.updatedAt = now;
+              return request;
+            } 
+          },
+          edit: {
+            before: async (request) => {
+              request.payload.updatedAt = new Date().toISOString();
+              return request;
+            } 
+          }
+        }
+      },
+    }
+  ],
+});
+
+const adminRouter = AdminJSExpress.buildRouter(adminJs, undefined, undefined, {
+  formidable: expressFormidable(),
+});
+
+app.use(adminJs.options.rootPath, adminRouter);

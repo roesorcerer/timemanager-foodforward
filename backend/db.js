@@ -22,20 +22,28 @@ const db = new sqlite3.Database(dbPath, err => {
   }
 });
 
-// Create tables if they don't exist
+// Drop all tables to start from scratch
 db.serialize(() => {
+
+  db.run("DROP TABLE IF EXISTS time_entries");
+  db.run("DROP TABLE IF EXISTS users");
+  db.run("DROP TABLE IF EXISTS tasks");
+
+  // Now create tables as before
   console.log('Creating tables if they don\'t exist...');
-  
-  db.run(`
+  console.log('Creating tables if they don\'t exist...');
+  // Creating the user table with attributes. 
+  db.run(` 
     CREATE TABLE IF NOT EXISTS users (
       id TEXT PRIMARY KEY,
       name TEXT NOT NULL,
       email TEXT NOT NULL UNIQUE,
+      password TEXT NOT NULL,
       profilePic TEXT DEFAULT '',
       role TEXT DEFAULT 'user',
       max_hours INTEGER DEFAULT 10,
-      createdAt TEXT NOT NULL,
-      updatedAt TEXT NOT NULL,
+      createdAt TEXT DEFAULT (datetime('now')),
+      updatedAt TEXT DEFAULT (datetime('now')),
       UNIQUE(email) ON CONFLICT REPLACE
     );
   `, (err) => {
@@ -54,8 +62,8 @@ db.serialize(() => {
       duration INTEGER,
       description TEXT,
       approvalStatus TEXT DEFAULT 'pending',
-      createdAt TEXT NOT NULL,
-      updatedAt TEXT NOT NULL,
+      createdAt TEXT DEFAULT (datetime('now')),
+      updatedAt TEXT DEFAULT (datetime('now')),
       FOREIGN KEY(userId) REFERENCES users(id)
     );
   `, (err) => {
@@ -106,6 +114,38 @@ db.serialize(() => {
         }
       });
 
+      // Insert one test user
+      const testUser = {
+        id: 'b7e23ec2-9af2-4b0b-8e41-da31e868d572', // valid UUID
+        name: 'Test User',
+        email: 'testuser@example.com',
+        password: 'password123',
+        profilePic: '',
+        role: 'user',
+        max_hours: 10,
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString()
+      };
+      db.run(
+        `INSERT INTO users (id, name, email, password, profilePic, role, max_hours, createdAt, updatedAt)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [
+          testUser.id,
+          testUser.name,
+          testUser.email,
+          testUser.password,
+          testUser.profilePic,
+          testUser.role,
+          testUser.max_hours,
+          testUser.createdAt,
+          testUser.updatedAt
+        ],
+        (err) => {
+          if (err) console.error('Error inserting test user:', err);
+          else console.log('Test user inserted successfully');
+        }
+      );
+
       // Show contents of time_entries table
       db.all("SELECT * FROM time_entries", (err, rows) => {
         if (err) console.error('Error checking time_entries:', err);
@@ -115,152 +155,9 @@ db.serialize(() => {
   });
 });
 
-//your data
-const now   = new Date().toISOString();
-const users = [
-  ['JehM07AQAiNYk3aeEFjZGSqUVPy2', 'Rowan Stratton', 'astratt89@gmail.com', '', 10, 'admin', now, now],
-  ['PHMOiH5MHhg74lWouJKfCi1IaKA2', 'Rowan Stratton', 'strat238@d.umn.edu', '', 10, 'user', now, now],
-
-  ['bYeEQVXTRwbnKKyn4P1yAsYwJZN2', 'Pavel Novikau', 'novik011@d.umn.edu', '', 10, 'admin', now, now],
-  ['bYPEQVZTRwb34KKyn4P1yAsYwJZ2', 'Pavlo Nazaranko', 'novikovpavel031@gmail.com', '', 15, 'user', now, now],
-
-  ['u4plnAEc2VP3L2gzKQhIBlmgIvv1', 'Test User', 'test@example.com', '', 10, 'user', now, now],
-  
-];
-
-const tasks = [
-  ['1w34few', 'Cooking', 'Cooking Various Stuff'],
-  ['3rurseu', 'Dishes', 'Dish Pit'],
-  ['145hell', 'Organizing Boxes', 'Boxonian Org']
-];
-
-// UPSERT statements
-const insertSql = `
-  INSERT INTO users (id, name, email, profilePic, max_hours, role, createdAt, updatedAt)
-  VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-  ON CONFLICT(id) DO UPDATE SET
-    name       = excluded.name,
-    email      = excluded.email,
-    profilePic = excluded.profilePic,
-    role       = excluded.role,
-    max_hours  = excluded.max_hours,
-    updatedAt  = excluded.updatedAt;
-`;
-
-const insertSqlTasks = `
-  INSERT INTO tasks (id, name, description)
-  VALUES (?, ?, ?)
-  ON CONFLICT(id) DO UPDATE SET
-    name = excluded.name;
-`;
-
-const insertSqlEntryTasks = `
-  INSERT INTO time_entry_performed_tasks (timeEntryId, taskId)
-  VALUES (?, ?)
-`;
-
-// map & run
-users.forEach(userRow => {
-  db.run(insertSql, userRow, err => {
-    if (err) console.error("User insert error:", err.message);
-    else     console.log(`Upserted user ${userRow[1]}`);
-  });
-});
-
-tasks.forEach(([id, name, description]) => {
-  db.run(insertSqlTasks, [id, name, description], err => {
-    if (err) console.error("Task insert error:", err.message);
-    else     console.log(`Upserted task "${name}"`);
-  });
-});
-
-// Add more test entries with different times
-const testEntries = [
-  {
-    entryId: '1',
-    userId: 'JehM07AQAiNYk3aeEFjZGSqUVPy2',
-    clockIn: new Date(Date.now() - 3600000).toISOString(), // 1 hour ago
-    clockOut: new Date().toISOString(),
-    isClockedIn: 0,
-    description: 'Latest entry',
-    createdAt: new Date().toISOString(),
-    updatedAt: new Date().toISOString()
-  },
-  {
-    entryId: '2',
-    userId: 'u4plnAEc2VP3L2gzKQhIBlmgIvv1',
-    clockIn: new Date(Date.now() - 7200000).toISOString(), // 2 hours ago
-    clockOut: new Date(Date.now() - 3600000).toISOString(),
-    isClockedIn: 0,
-    description: 'Previous entry',
-    createdAt: new Date(Date.now() - 7200000).toISOString(),
-    updatedAt: new Date(Date.now() - 3600000).toISOString()
-  },
-  {
-    entryId: '3',
-    userId: 'PHMOiH5MHhg74lWouJKfCi1IaKA2',
-    clockIn: new Date(Date.now() - 10800000).toISOString(), // 3 hours ago
-    clockOut: new Date(Date.now() - 7200000).toISOString(),
-    isClockedIn: 0,
-    description: 'Earlier entry',
-    createdAt: new Date(Date.now() - 10800000).toISOString(),
-    updatedAt: new Date(Date.now() - 7200000).toISOString()
-  }
-];
-
-
-const testTaskEntry = [
-  {
-    timeEntryId: 1, 
-    taskId: '1w34few',
-  },
-  {
-    timeEntryId: 2, 
-    taskId: '3rurseu'
-  },
-  {
-    timeEntryId: 3, 
-    taskId: '145hell'
-  }
-];
-
-// Update the insert statement to handle conflicts properly
-const insertTimeEntry = `
-  INSERT INTO time_entries (
-    entryId, userId, clockIn, clockOut, isClockedIn,
-    description, createdAt, updatedAt
-  ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-`;
-
-// Insert test entries
-testEntries.forEach(entry => {
-  db.run(insertTimeEntry, [
-    entry.entryId,
-    entry.userId,
-    entry.clockIn,
-    entry.clockOut,
-    entry.isClockedIn,
-    entry.description,
-    entry.createdAt,
-    entry.updatedAt
-  ], (err) => {
-    if (err) console.error('Error inserting test time entry:', err);
-    else console.log('Inserted test time entry');
-  });
-});
-
-testTaskEntry.forEach(entry => {
-  db.run(insertSqlEntryTasks, [
-    entry.timeEntryId,
-    entry.taskId,
-  ], (err) => {
-    if (err) console.error('Error inserting test time entry task:', err);
-    else console.log('Inserted test time entry task');
-  });
-});
 
 
 
-
+// Remove all test data and sample inserts so you can build tables step by step
 
 export { app, db };

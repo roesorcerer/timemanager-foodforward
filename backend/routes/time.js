@@ -1,51 +1,79 @@
+/**
+ * @swagger
+ * components:
+ *   schemas:
+ *     TimeEntry:
+ *       type: object
+ *       properties:
+  *         id:
+ *           type: string
+ *         userId:
+ *           type: string
+ *         clockIn:
+ *           type: string
+ *           format: date-time
+ *         clockOut:
+ *           type: string
+ *           format: date-time
+ *         duration:
+ *           type: integer
+ *         hours_worked:
+ *           type: integer
+ *         description:
+ *           type: string
+ *         approvalStatus:
+ *           type: string
+ *           enum: [pending, approved, rejected]
+ *         createdAt:
+ *           type: string
+ *           format: date-time
+ *         updatedAt:
+ *           type: string
+ *           format: date-time
+ *
+ */
+
+
+
 import express from 'express';
 import { v4 as uuidv4 } from 'uuid';
 import { db } from '../db.js';
-import { sequelize, User, Task } from '../models/index.js';
-
-
+import { sequelize, User, Task, Time } from '../models/index.js';
 
 
 const router = express.Router();
 await sequelize.sync();
 
+
+
+// Get all time entries
+/**
+ * @swagger
+ * /api/time-entries:
+ *   get:
+ *     tags:
+ *       - Time Entries
+ *     summary: Get all time entries
+ *     responses:
+ *       200:
+ *         description: A list of time entries
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: array
+ *               items:
+ *                 $ref: '#/components/schemas/TimeEntry'
+ *       500:
+ *         description: Server error
+ */
 router.get('/', async (req, res) => {
   const timeEntries = await Time.findAll();
   res.json(timeEntries);
 });
 
 
-router.get('/entries', (req, res) => {
-    console.log('Fetching all time entries...');
-    const sql = `
-        SELECT 
-            t.entryId,
-            t.userId,
-            COALESCE(u.name, 'Unknown Employee') as userName,
-            t.clockIn,
-            t.clockOut,
-            COALESCE(t.isClockedIn, 0) as isClockedIn,
-            t.duration,
-            COALESCE(t.hours_worked, 0) as hours_worked,
-            t.taskId,
-            COALESCE(t.description, '') as description,
-            COALESCE(t.approvalStatus, 'pending') as approvalStatus,
-            COALESCE(t.createdAt, CURRENT_TIMESTAMP) as createdAt,
-            COALESCE(t.updatedAt, CURRENT_TIMESTAMP) as updatedAt
-        FROM time_entries t
-        LEFT JOIN users u ON t.userId = u.id
-        ORDER BY t.updatedAt DESC
-    `;
 
-    db.all(sql, [], (err, rows) => {
-        if (err) {
-            console.error('Error fetching time entries:', err);
-            return res.status(500).json({ error: 'Server error retrieving time entries' });
-        }
-        console.log(`Found ${rows.length} total entries`);
-        return res.json(rows);
-    });
-});
+
 
 
 

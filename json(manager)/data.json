@@ -1,0 +1,67 @@
+{
+    "tasks": [
+        { 
+          "id": 1, 
+          "name": "Meal Prep" ,
+          "description" : "Description for Meal Prep"
+        },
+        { 
+          "id": 2, 
+          "name": "Delivery" ,
+          "description" : "Description for Delivery"
+        }
+      ],
+
+    "employees": [
+      {
+        "id": 1,
+        "name": "Sarah Smith",
+        "max_hours_per_week": 10,
+        "hours_worked_this_week": 6
+      },
+      {
+        "id": 2,
+        "name": "Courtney Collins",
+        "max_hours_per_week": 10,
+        "hours_worked_this_week": 4
+      },
+      {
+        "id": 3,
+        "name": "Timmy Kim",
+        "max_hours_per_week": 10,
+        "hours_worked_this_week": 4
+      }
+    ],
+    
+    "shifts": [
+      {
+        "id": 101,
+        "employee_id": 2,
+        "clock_in_time": "2025-03-26T08:00:00Z",
+        "clock_out_time": "2025-03-26T12:00:00Z",
+        "tasks": [1],
+        "description": "Prepared X amount of Y meals.",
+        "status": "pending"
+      },
+      {
+        "id": 102,
+        "employee_id": 1,
+        "clock_in_time": "2025-03-28T07:00:00Z",
+        "clock_out_time": "2025-03-28T10:00:00Z",
+        "tasks": [1, 2],
+        "description": "Prepared Y meal, delivered Y meal.",
+        "status": "pending"
+      },
+      {
+        "id": 103,
+        "employee_id": 3,
+        "clock_in_time": "2025-03-30T07:00:00Z",
+        "clock_out_time": "2025-03-30T08:00:00Z",
+        "tasks": [1],
+        "description": "",
+        "status": "pending"
+      }
+    ]
+
+  }
+  

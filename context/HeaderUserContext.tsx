@@ -6,12 +6,14 @@ interface HeaderUserContextType {
   user: User | null;
   loading: boolean;
   refreshUser: () => Promise<void>;
+  logout: () => Promise<void>;
 }
 
 const HeaderUserContext = createContext<HeaderUserContextType>({
   user: null,
   loading: true,
   refreshUser: async () => {},
+  logout: async () => {},
 });
 
 export const useHeaderUser = () => useContext(HeaderUserContext);
@@ -60,6 +62,21 @@ const HeaderUserProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   };
 
+  const logout = async () => {
+    try {
+      console.log('[HeaderUser] Logging out user');
+      await Promise.all([
+        AsyncStorage.removeItem('user_data'),
+        AsyncStorage.removeItem('user_role')
+      ]);
+      setUser(null);
+      console.log('[HeaderUser] User logged out successfully');
+    } catch (err) {
+      console.error('[HeaderUser] Failed to logout:', err);
+      throw err;
+    }
+  };
+
   // Initial load of user data
   useEffect(() => {
     refreshUser();
@@ -75,7 +92,8 @@ const HeaderUserProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     loading,
     refreshUser: async () => {
       setRefreshTrigger(prev => prev + 1);
-    }
+    },
+    logout
   };
 
   return (

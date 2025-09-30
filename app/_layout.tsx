@@ -8,6 +8,12 @@ import { Colors } from '@/constants/Theme';
 import { User } from '@/models/User';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { QueryProvider } from '@/providers/QueryProvider';
+import HeaderUserProvider from '@/context/HeaderUserContext';
+
+// Import CSS for web (commented out to avoid build issues)
+// if (Platform.OS === 'web') {
+//   require('../web/admin-styles.css');
+// }
 
 // Keep the splash screen visible while we fetch resources
 SplashScreen.preventAutoHideAsync();
@@ -118,16 +124,18 @@ export default function RootLayout() {
 
   return (
     <QueryProvider>
-      <View style={styles.container}>
-        {shouldShowHeader() && (
-          <Header
-            isVisible={menuOpen}
-            onClose={() => setMenuOpen(false)}
-            onOpen={() => setMenuOpen(true)}
-          />
-        )}
-        <Slot />
-      </View>
+      <HeaderUserProvider>
+        <View style={styles.container}>
+          {shouldShowHeader() && (
+            <Header
+              isVisible={menuOpen}
+              onClose={() => setMenuOpen(false)}
+              onOpen={() => setMenuOpen(true)}
+            />
+          )}
+          <Slot />
+        </View>
+      </HeaderUserProvider>
     </QueryProvider>
   );
 }

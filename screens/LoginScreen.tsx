@@ -149,11 +149,11 @@ const LoginScreen = (): JSX.Element => {
           
           // Redirect based on role
           if (verification.role === 'admin') {
-            console.log('[LoginScreen] Redirecting to admin dashboard');
+            console.log('[LoginScreen] Admin detected - Redirecting to admin dashboard');
             router.replace('/(admin)/manager');
           } else {
-            console.log('[LoginScreen] Redirecting to user dashboard');
-            router.replace('/home');
+            console.log('[LoginScreen] User detected - Redirecting to user home');
+            router.replace('/(tabs)/home');
           }
         } catch (error) {
           console.error('[LoginScreen] Error storing user data:', error);

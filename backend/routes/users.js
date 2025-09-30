@@ -25,11 +25,9 @@
  *           format: date-time
  */
 import express from 'express';
-import { db } from '../db.js';
 import { v4 as uuidv4 } from 'uuid';
 import { sequelize, User } from '../models/index.js';
 const router = express.Router();
-await sequelize.sync();
 
 
 /**
@@ -173,7 +171,7 @@ router.post('/', async (req, res) => {
 /**
  * @swagger
  * /api/users/{id}:
- *   put:
+ *   patch:
  *     tags:
  *       - Users
  *     summary: Update a user
@@ -217,7 +215,7 @@ router.post('/', async (req, res) => {
  *       500:
  *         description: Server error
  */
-router.put('/:id', async (req, res) => {
+router.patch('/:id', async (req, res) => {
   try {
     const { name, email, password, profilePic, role, max_hours } = req.body;
     const [updatedCount] = await User.update(
@@ -261,6 +259,87 @@ router.delete('/:id', async (req, res) => {
     if (deletedCount === 0) return res.status(404).json({ error: 'User not found' });
     res.json({ message: 'User deleted' });
   } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// User verification endpoint (for login)
+/**
+ * @swagger
+ * /api/users/verify:
+ *   post:
+ *     tags:
+ *       - Users
+ *     summary: Verify user credentials
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             properties:
+ *               email:
+ *                 type: string
+ *               password:
+ *                 type: string
+ *             required:
+ *               - email
+ *               - password
+ *     responses:
+ *       200:
+ *         description: User verified successfully
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 allowed:
+ *                   type: boolean
+ *                 role:
+ *                   type: string
+ *                 user:
+ *                   $ref: '#/components/schemas/User'
+ *       401:
+ *         description: Invalid credentials
+ *       500:
+ *         description: Server error
+ */
+router.post('/verify', async (req, res) => {
+  try {
+    const { email, password } = req.body;
+    
+    if (!email || !password) {
+      return res.status(400).json({ error: 'Email and password are required' });
+    }
+
+    // Find user by email
+    const user = await User.findOne({ where: { email: email.toLowerCase() } });
+    
+    if (!user) {
+      return res.status(401).json({ error: 'Invalid email or password' });
+    }
+
+    // Simple password check (in production, use bcrypt)
+    if (user.password !== password) {
+      return res.status(401).json({ error: 'Invalid email or password' });
+    }
+
+    // Return success with user data
+    res.json({
+      allowed: true,
+      role: user.role,
+      user: {
+        id: user.id,
+        name: user.name,
+        email: user.email,
+        role: user.role,
+        max_hours: user.max_hours,
+        createdAt: user.createdAt,
+        updatedAt: user.updatedAt
+      }
+    });
+  } catch (err) {
+    console.error('Login verification error:', err);
     res.status(500).json({ error: err.message });
   }
 });

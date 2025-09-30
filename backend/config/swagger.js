@@ -9,10 +9,10 @@ const options = {
             description: 'API documentation for the Time Manager application',
         },
         servers: [
-            { 
-                url: 'https://ff-time-backend-weathered-glitter-4884.fly.dev/',
-                description: 'Production server',
-            },
+                {
+                    url: 'https://backend-latest-of9o.onrender.com',
+                    description: 'Production server',
+                },
             {
                 url: 'http://localhost:3000',
                 description: 'Development server',

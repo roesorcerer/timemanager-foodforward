@@ -1,6 +1,6 @@
 import React from 'react';
 import { View, Text, Platform } from 'react-native';
-import WebAdminLayout from './components/admin/WebAdminLayout';
+import WebAdminLayout from '../components/admin/WebAdminLayout';
 
 const TestAdmin = () => {
   if (Platform.OS !== 'web') {

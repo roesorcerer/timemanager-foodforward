@@ -4,7 +4,7 @@ import Constants from 'expo-constants';
 // Use your computer's local IP address for development
 const LOCAL_IP = '10.140.7.138'; // Updated by set-api-url.js
 
-const isDev = false; // Use production mode
+const isDev = true; // Use development mode
 const isWeb = Platform.OS === 'web';
 
 // the URL of your Fly deployment:

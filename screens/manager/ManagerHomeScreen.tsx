@@ -17,6 +17,14 @@ import WebAdminLayout from '../../components/admin/WebAdminLayout';
 import { useAdminDashboard } from '../../hooks/useAdminDashboard';
 import { useHeaderUser } from '../../context/HeaderUserContext';
 import { useTaskList } from '../../hooks/useTasks';
+import { Task } from '../../models/Task';
+import { TimeEntry } from '../../models/TimeEntry';
+
+// Interface for TimeEntry with additional properties added by useAdminDashboard
+interface EnhancedTimeEntry extends TimeEntry {
+  userName?: string;
+  taskName?: string;
+}
 
 
 // FIX: USER TIME ENTRIES BEING APPROVED
@@ -81,8 +89,15 @@ const ManagerHomeScreen = () => {
     });
   }, [user, userLoading, isInitialized, dataLoading, tasksLoading]);
 
-  const getTaskName = (taskId: string | undefined) => {
+  const getTaskName = (taskId: string | Task | undefined) => {
     if (!taskId) return 'No task specified';
+    
+    // If taskId is already a Task object, return its name
+    if (typeof taskId === 'object' && 'name' in taskId) {
+      return taskId.name;
+    }
+    
+    // If taskId is a string, find the task by ID
     const task = tasks.find(t => t.id.toString() === taskId.toString());
     return task ? task.name : 'Task not found';
   };
@@ -251,9 +266,9 @@ const ManagerHomeScreen = () => {
             <View style={styles.activityItem}>
               <FontAwesome5 name="user-circle" size={40} color="#4b5563" />
               <View style={styles.activityInfo}>
-                <Text style={styles.activityName}>{userTimeEntries[0].userName}</Text>
+                <Text style={styles.activityName}>{(userTimeEntries[0] as EnhancedTimeEntry).userName}</Text>
                 <Text style={styles.activityTask}>
-                  {getTaskName(userTimeEntries[0].taskId)}
+                  {(userTimeEntries[0] as EnhancedTimeEntry).taskName || getTaskName(userTimeEntries[0].taskIds)}
                 </Text>
                 <Text style={styles.activityTime}>
                   {formatTime(userTimeEntries[0].clockIn)} - {formatTime(userTimeEntries[0].clockOut!)}
@@ -324,8 +339,8 @@ const ManagerHomeScreen = () => {
               .slice(0, 5)
               .map((shift, i) => (
                 <View key={i} style={styles.tableRow}>
-                  <Text style={styles.tableCell}>{shift.userName}</Text>
-                  <Text style={styles.tableCell}>{getTaskName(shift.taskId)}</Text>
+                  <Text style={styles.tableCell}>{(shift as EnhancedTimeEntry).userName}</Text>
+                  <Text style={styles.tableCell}>{(shift as EnhancedTimeEntry).taskName || getTaskName(shift.taskIds)}</Text>
                   <Text style={styles.tableCell}>
                     {formatDuration(shift.hours_worked || 
                       calculateDuration(shift.clockIn, shift.clockOut!))}

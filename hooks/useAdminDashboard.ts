@@ -35,7 +35,7 @@ export const useAdminDashboard = (userId: string) => {
       // Fetch all data in parallel - for admin, we fetch all entries
       const [usersResponse, entriesResponse] = await Promise.all([
         fetch(`${API_URL}/api/manager/employees`),
-        fetch(`${API_URL}/api/time/entries`) // Fetch all entries for admin
+        fetch(`${API_URL}/api/time/`) // Fetch all entries for admin - corrected endpoint
       ]);
 
       if (!usersResponse.ok) throw new Error('Failed to fetch users');
@@ -67,9 +67,10 @@ export const useAdminDashboard = (userId: string) => {
           duration = (clockOut.getTime() - clockIn.getTime()) / (1000 * 60 * 60); // Convert to hours
         }
 
-        // Find task name from tasks array
-        const task = tasks.find(t => t.id === entry.taskId);
-        const taskName = task ? task.name : 'Unknown Task';
+        // Find task name from tasks array - handle cases where taskId might not exist
+        const taskId = entry.taskId || entry.taskIds?.id || entry.taskIds?.name;
+        const task = taskId ? tasks.find(t => t.id === taskId || t.id.toString() === taskId.toString()) : null;
+        const taskName = task ? task.name : (entry.taskIds?.name || 'No task specified');
 
         return {
           ...entry,

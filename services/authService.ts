@@ -1,62 +1,58 @@
 import api from './api';
 import { User } from '../models/User';
 
+
+
+
+
 class AuthService {
   async login(email: string, password: string): Promise<{ user: User; token: string }> {
-    try {
-      const response = await api.post('/api/auth/login', { email, password });
-      return response.data;
-    } catch (error) {
-      console.error('Error logging in:', error);
-      throw error;
-    }
+    
+
+      const users = await api.get<User[]>('/api/users');
+      
+  
+      
+      // Find user by email and password
+      const user = users.find(u => 
+        u.email.toLowerCase() === email.toLowerCase() && 
+        u.password === password
+      );
+      
+      if (!user) {
+        throw new Error('Invalid email or password');
+      }
+      
+      console.log('[AuthService] Login successful:', user.email);
+      return {
+        user: user,
+        token: 'production-session-token' // Backend doesn't use JWT tokens yet
+      };
+   
   }
 
-  async register(userData: Omit<User, 'id'>): Promise<{ user: User; token: string }> {
-    try {
-      const response = await api.post('/api/auth/register', userData);
-      return response.data;
-    } catch (error) {
-      console.error('Error registering:', error);
-      throw error;
-    }
+  async register(userData: Omit<User, 'id'>): Promise<{ user: User; id: string }> {
+      const response = await api.post<User>('/api/auth/register', userData);
+      return { user: response, id: response.id };
   }
 
   async logout(): Promise<void> {
-    try {
-      await api.post('/api/auth/logout');
-    } catch (error) {
-      console.error('Error logging out:', error);
-      throw error;
-    }
+  
+      await api.post<void>('/api/auth/logout');
+   
   }
 
   async forgotPassword(email: string): Promise<void> {
-    try {
-      await api.post('/api/auth/forgot-password', { email });
-    } catch (error) {
-      console.error('Error requesting password reset:', error);
-      throw error;
-    }
+   await api.post<void>('/api/auth/forgot-password', { email });
   }
 
   async resetPassword(token: string, newPassword: string): Promise<void> {
-    try {
-      await api.post('/api/auth/reset-password', { token, newPassword });
-    } catch (error) {
-      console.error('Error resetting password:', error);
-      throw error;
-    }
+    await api.post<void>('/api/auth/reset-password', { token, newPassword });
   }
 
   async getCurrentUser(): Promise<User> {
-    try {
-      const response = await api.get('/api/auth/me');
-      return response.data;
-    } catch (error) {
-      console.error('Error getting current user:', error);
-      throw error;
-    }
+    const response = await api.get<User>('/api/auth/me');
+    return response;
   }
 }
 

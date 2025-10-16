@@ -3,6 +3,7 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { timeEntryService } from '@/services/timeEntryService';
 import { userStorageService } from '@/services/userStorageService';
+import taskService from '@/services/taskService';
 import { useMemo } from 'react';
 
 // Query keys for React Query cache management
@@ -10,6 +11,8 @@ import { useMemo } from 'react';
 export const queryKeys = {
   user: (userId: string) => ['user', userId],
   timeEntries: (userId: string) => ['timeEntries', userId],
+  activeShift: (userId: string) => ['activeShift', userId],
+  weeklyData: (userId: string) => ['weeklyData', userId],
   tasks: () => ['tasks'],
   authenticatedUser: () => ['authenticatedUser'],
 } as const;
@@ -78,7 +81,7 @@ export const useActiveShift = (userId: string | null) => {
 export const useTasks = () => {
   return useQuery({
     queryKey: queryKeys.tasks(),
-    queryFn: () => timeEntryService.fetchTasks(),
+    queryFn: () => taskService.getTasks(),
     staleTime: 15 * 60 * 1000, // Tasks don't change often
     gcTime: 30 * 60 * 1000,
   });
@@ -114,13 +117,22 @@ export const useClockIn = () => {
   return useMutation({
     mutationFn: (userId: string) => timeEntryService.clockIn(userId),
     onSuccess: (data, userId) => {
-      console.log('[useClockIn] Clock in successful:', data.entryId);
+      console.log('[useClockIn] Clock in successful for entry:', data.entryId);
       
-      // Invalidate and refetch relevant queries to update UI
+      // Invalidate related queries to trigger fresh data fetch and update UI
+      // This ensures all components get the latest state after clock-in
       queryClient.invalidateQueries({ queryKey: queryKeys.timeEntries(userId) });
+      
+      // Force refresh of active shift to update timer and button state
+      queryClient.invalidateQueries({ 
+        predicate: (query) => {
+          const key = query.queryKey;
+          return Array.isArray(key) && key.includes('activeShift') && key.includes(userId);
+        }
+      });
     },
-    onError: (error) => {
-      console.error('[useClockIn] Clock in failed:', error);
+    onError: (error, userId) => {
+      console.error('[useClockIn] Clock in failed for user:', userId, error);
     },
   });
 };

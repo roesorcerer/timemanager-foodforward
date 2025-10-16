@@ -73,6 +73,12 @@ export default function RootLayout() {
   // Called by: useEffect when initialized state changes
   const checkAuth = async () => {
     try {
+      // Allow direct access to test-admin page
+      if (segments[0] === 'test-admin') {
+        console.log('[RootLayout] Allowing access to test-admin page');
+        return;
+      }
+
       const hasUserData = await loadUserData();
       
       if (!hasUserData) {

@@ -1,3 +1,5 @@
+import {Task} from './Task';
+
 export interface TimeEntry {
   entryId: string;
   userId: string;
@@ -7,6 +9,7 @@ export interface TimeEntry {
   description: string;
   approvalStatus: 'pending' | 'approved' | 'rejected';
   duration: number;
+  taskIds: Task; // Array of associated task IDs
   hours_worked: number;
   createdAt: string;
   updatedAt: string;

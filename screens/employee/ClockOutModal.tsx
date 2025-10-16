@@ -128,7 +128,7 @@ const ClockOutModal: React.FC<ClockOutModalProps> = ({
                 <Text style={styles.retryButtonText}>Retry</Text>
               </TouchableOpacity>
             </View>
-          ) : (tasks as Task[]).length === 0 ? (
+          ) : tasks.length === 0 ? (
             <Text style={styles.noTasksText}>No tasks available</Text>
           ) : (
             <MultiSelector<Task>

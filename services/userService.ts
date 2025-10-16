@@ -2,95 +2,54 @@ import api from './api';
 import { User } from '../models/User';
 
 class UserService {
-  async getCurrentUser(): Promise<User> {
-    try {
-      const response = await api.get('/api/users/me');
-      return response.data;
-    } catch (error) {
-      console.error('Error fetching current user:', error);
-      throw error;
-    }
+  async getCurrentUser(): Promise<User> {  
+      const response = await api.get<User>('/api/users/me');
+      return response;
   }
 
   async updateUser(userId: string, userData: Partial<User>): Promise<User> {
-    try {
-      const response = await api.put(`/api/users/${userId}`, userData);
-      return response.data;
-    } catch (error) {
-      console.error('Error updating user:', error);
-      throw error;
-    }
+    const response = await api.put<User>(`/api/users/${userId}`, userData);
+    return response;
   }
 
   async updatePassword(currentPassword: string, newPassword: string): Promise<void> {
-    try {
-      await api.put('/api/users/password', { currentPassword, newPassword });
-    } catch (error) {
-      console.error('Error updating password:', error);
-      throw error;
-    }
+      await api.put<void>('/api/users/password', { currentPassword, newPassword });
   }
 
   async getUsers(): Promise<User[]> {
-    try {
-      const response = await api.get('/api/users');
-      return response.data;
-    } catch (error) {
-      console.error('Error fetching users:', error);
-      throw error;
-    }
+
+      const response = await api.get<User[]>('/api/users');
+      return response;
   }
 
   async getUserById(userId: string): Promise<User> {
-    try {
-      const response = await api.get(`/api/users/${userId}`);
-      return response.data;
-    } catch (error) {
-      console.error('Error fetching user:', error);
-      throw error;
-    }
+    const response = await api.get<User>(`/api/users/${userId}`);
+    return response;
   }
 
   async deleteUser(id: string): Promise<void> {
-    try {
-      await api.delete(`/api/users/${id}`);
-    } catch (error) {
-      console.error('Error deleting user:', error);
-      throw error;
-    }
+    await api.delete<void>(`/api/users/${id}`);
   }
 
+  
+
   async createUser(user: Omit<User, 'id'>): Promise<User> {
-    try {
-      const response = await api.post('/api/users', user);
-      return response.data;
-    } catch (error) {
-      console.error('Error creating user:', error);
-      throw error;
-    }
+    const response = await api.post<User>('/api/users', user);
+    return response;
   }
 
   async getUsersByRole(role: string): Promise<User[]> {
-    try {
-      const response = await api.get(`/api/users/role/${role}`);
-      return response.data;
-    } catch (error) {
-      console.error('Error fetching users by role:', error);
-      throw error;
-    }
+    const response = await api.get<User[]>(`/api/users/role/${role}`);
+    return response;
   }
 
 
   async updateUserName(userId: string, name: string): Promise<User> {
-    try {
+   
       const response = await this.updateUser(userId, { name });
       return response;
-    } catch (error) {
-      console.error('Error updating user name:', error);
-      throw error;
-    }
-  }
 
+  }
 }
 
 export default new UserService(); 

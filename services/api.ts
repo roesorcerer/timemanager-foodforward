@@ -75,6 +75,14 @@ class ApiService {
     return response.data;
   };
 
+  // Generic PATCH request method
+  // Used by: Partially updating resources (future feature)
+  patch = async <T>(endpoint: string, data?: any): Promise<T> => {
+    this.ensureInitialized();
+    const response = await this.client.patch<T>(endpoint, data);
+    return response.data;
+  };
+
   // Generic DELETE request method
   // Used by: Deleting time entries (future feature)
   delete = async <T>(endpoint: string): Promise<T> => {
@@ -87,6 +95,6 @@ class ApiService {
 const apiService = new ApiService();
 
 // Export the fully initialized instance
-export { apiService };
+export default apiService;
 
 console.log('[ApiService] Export completed: apiService available:', typeof apiService);

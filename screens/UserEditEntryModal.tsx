@@ -21,7 +21,7 @@ import { Calendar } from 'react-native-calendars';
 import { FontAwesome5 } from '@expo/vector-icons';
 import { TimeEntry } from '../models/TimeEntry';
 import axios from 'axios';
-
+import { v4 as uuidv4 } from 'uuid';
 // Define available tasks
 const AVAILABLE_TASKS = [
   { id: 'food-prep', label: 'Food Preparation' },
@@ -193,14 +193,18 @@ const EditEntryModal: React.FC<EditEntryModalProps> = ({
       const now = (new Date()).toISOString();
 
       const timeEntry: TimeEntry = {
-        id: -1,
+        entryId: uuidv4(),
         clockIn: fullClockIn.toISOString(),
         clockOut: fullClockOut.toISOString(),
         isClockedIn: 0,
-        taskId: selectedTaskId, 
+        taskIds: {
+          id: selectedTaskId,
+          name: getTaskLabel(selectedTaskId)
+        },
         description: description.trim(),
         userId: "2", // From props
         duration: durationSeconds,
+        hours_worked: durationSeconds / 3600, // Convert seconds to hours
         approvalStatus: 'pending',
         createdAt: now,
         updatedAt: now

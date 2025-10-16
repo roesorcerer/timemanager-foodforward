@@ -1,0 +1,178 @@
+/* Web-specific styles for admin dashboard */
+@media (max-width: 767px) {
+  /* Mobile styles */
+  .stats-row {
+    flex-direction: column !important;
+    gap: 12px !important;
+  }
+  
+  .content-grid {
+    flex-direction: column !important;
+    gap: 16px !important;
+  }
+  
+  .table-cell {
+    font-size: 12px !important;
+    padding: 8px !important;
+  }
+  
+  .sidebar {
+    transform: translateX(-100%) !important;
+  }
+  
+  .sidebar.open {
+    transform: translateX(0) !important;
+  }
+  
+  .main-content {
+    margin-left: 0 !important;
+  }
+}
+
+@media (min-width: 768px) and (max-width: 1023px) {
+  /* Tablet styles */
+  .stats-row {
+    flex-wrap: wrap !important;
+    gap: 16px !important;
+  }
+  
+  .stat-card {
+    min-width: 200px !important;
+    flex: 1 1 45% !important;
+  }
+  
+  .content-grid {
+    gap: 20px !important;
+  }
+  
+  .main-content {
+    margin-left: 0 !important;
+  }
+  
+  .sidebar {
+    transform: translateX(-100%) !important;
+  }
+  
+  .sidebar.open {
+    transform: translateX(0) !important;
+  }
+}
+
+@media (min-width: 1024px) {
+  /* Desktop styles */
+  .sidebar {
+    transform: translateX(0) !important;
+  }
+  
+  .main-content {
+    margin-left: 280px !important;
+  }
+  
+  .stats-row {
+    gap: 24px !important;
+  }
+  
+  .content-grid {
+    gap: 24px !important;
+  }
+  
+  .stat-card {
+    flex: 1 !important;
+    min-width: 200px !important;
+  }
+}
+
+/* Hover effects for web */
+@media (hover: hover) {
+  .action-button:hover {
+    background-color: #f1f5f9 !important;
+    transform: translateY(-1px);
+    transition: all 0.2s ease;
+  }
+  
+  .nav-item:hover {
+    background-color: rgba(59, 130, 246, 0.1) !important;
+  }
+  
+  .table-row:hover {
+    background-color: #f8fafc !important;
+  }
+  
+  .stat-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04) !important;
+    transition: all 0.3s ease;
+  }
+  
+  .card:hover {
+    box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04) !important;
+    transition: all 0.3s ease;
+  }
+}
+
+/* Smooth transitions */
+.sidebar {
+  transition: transform 0.3s ease;
+}
+
+.main-content {
+  transition: margin-left 0.3s ease;
+}
+
+/* Custom scrollbar for web */
+::-webkit-scrollbar {
+  width: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: #f1f1f1;
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #c1c1c1;
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #a8a8a8;
+}
+
+/* Focus styles for accessibility */
+.action-button:focus,
+.nav-item:focus,
+button:focus {
+  outline: 2px solid #3b82f6;
+  outline-offset: 2px;
+}
+
+/* Loading animation */
+@keyframes pulse {
+  0%, 100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.5;
+  }
+}
+
+.loading {
+  animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+}
+
+/* Print styles */
+@media print {
+  .sidebar,
+  .top-bar {
+    display: none !important;
+  }
+  
+  .main-content {
+    margin-left: 0 !important;
+  }
+  
+  .card {
+    box-shadow: none !important;
+    border: 1px solid #e5e7eb !important;
+  }
+}

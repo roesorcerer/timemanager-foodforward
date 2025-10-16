@@ -4,11 +4,11 @@ import Constants from 'expo-constants';
 // Use your computer's local IP address for development
 const LOCAL_IP = '10.140.7.138'; // Updated by set-api-url.js
 
-const isDev = __DEV__;
+const isDev = false; // Use production mode
 const isWeb = Platform.OS === 'web';
 
 // the URL of your Fly deployment:
-const PROD_URL = 'https://your-production-url.com'; //will handle later
+const PROD_URL = 'https://backend-latest-of9o.onrender.com'; // Remove trailing slash
 
 export const API_URL = isDev
   ? isWeb

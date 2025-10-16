@@ -60,19 +60,25 @@ const UserHomeScreen = () => {
 
   // Handle clock button press (clock in or show clock out modal)
   const handleClockButtonPress = async () => {
+    // Early validation - user must be authenticated
+    if (!userId) {
+      Alert.alert('Authentication Error', 'Please log in again to continue.');
+      return;
+    }
+
     if (isClockedIn) {
+      // User is already clocked in - show clock out modal
       setIsClockOutModalVisible(true);
     } else {
-      if (!userId) {
-        Alert.alert('Error', 'User not found. Please log in again.');
-        return;
-      }
-
+      // User wants to clock in - create new time entry
       try {
+        console.log(`[UserHomeScreen] Starting clock in for user: ${userId}`);
         await clockInMutation.mutateAsync(userId);
+        console.log('[UserHomeScreen] Clock in completed successfully');
       } catch (error) {
-        console.error('[UserHomeScreen] Clock in error:', error);
-        Alert.alert('Error', 'Failed to clock in. Please try again.');
+        console.error('[UserHomeScreen] Clock in failed:', error);
+        const errorMessage = error instanceof Error ? error.message : 'Unknown error occurred';
+        Alert.alert('Clock In Failed', `Unable to clock in: ${errorMessage}`);
       }
     }
   };

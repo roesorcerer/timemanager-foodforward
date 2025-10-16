@@ -7,23 +7,17 @@ import { Colors } from '../constants/Theme';
 import { API_URL } from '../config/env';
 import { User } from '../models/User';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import authService from '../services/authService';
+import { VerificationResponse } from '../models/VerificationResponse';
 
-// Define interface for verification response
-interface VerificationResponse {
-  allowed: boolean;
-  role: string;
-  user: User;
-  message?: string;
-}
-
-const LoginScreen = (): JSX.Element => {
+const LoginScreen = () => {
   const [error, setError] = useState<string>('');
   const [loading, setLoading] = useState<boolean>(false);
   const [email, setEmail] = useState<string>('');
   const [password, setPassword] = useState<string>('');
   const authInProgressRef = useRef<boolean>(false);
   
-  // Function to verify user against the SQLite database
+  // Function to verify user using AuthService
   const verifyUser = async (email: string, password: string): Promise<VerificationResponse> => {
     const maxRetries = 3;
     let retryCount = 0;
@@ -31,41 +25,33 @@ const LoginScreen = (): JSX.Element => {
     while (retryCount < maxRetries) {
       try {
         console.log(`[LoginScreen] Verifying user with email: ${email} (Attempt ${retryCount + 1}/${maxRetries})`);
-        console.log(`[LoginScreen] API URL: ${API_URL}`);
-        
+
         // Normalize the email (trim and lowercase)
         const normalizedEmail = email.trim().toLowerCase();
         console.log(`[LoginScreen] Normalized email for verification: ${normalizedEmail}`);
         
-        const response = await fetch(`${API_URL}/api/users/verify`, {
-          method: 'POST',
-          headers: {
-            'Accept': 'application/json',
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify({ 
-            email: normalizedEmail,
-            password: password
-          })
-        });
+        // Use AuthService instead of direct fetch
+        console.log('[LoginScreen] USING NEW AUTH SERVICE - calling authService.login');
+        const loginResponse = await authService.login(normalizedEmail, password);
         
-        console.log('[LoginScreen] Verification response status:', response.status);
+        console.log('[LoginScreen] Login successful with user:', loginResponse.user);
         
-        if (!response.ok) {
-          const errorData = await response.json();
-          console.error('[LoginScreen] Verification failed:', errorData);
-          throw new Error(errorData.message || 'Invalid email or password');
-        }
-        
-        const data = await response.json() as VerificationResponse;
-        console.log('[LoginScreen] Verification successful with role:', data.role);
-        
-        if (!data.role) {
-          console.error('[LoginScreen] No role returned from verification');
+        if (!loginResponse.user || !loginResponse.user.role) {
+          console.error('[LoginScreen] No user or role returned from login');
           throw new Error('No role assigned to user');
         }
+
+        // Convert to VerificationResponse format
+        const verificationResponse: VerificationResponse = {
+          id: loginResponse.user.id,
+          name: loginResponse.user.name,
+          email: loginResponse.user.email,
+          role: loginResponse.user.role,
+          token: loginResponse.token
+        };
         
-        return data;
+        console.log('[LoginScreen] Verification successful with role:', verificationResponse.role);
+        return verificationResponse;
       } catch (error) {
         console.error(`[LoginScreen] Error verifying user (Attempt ${retryCount + 1}/${maxRetries}):`, error);
         
@@ -105,16 +91,16 @@ const LoginScreen = (): JSX.Element => {
       const verification = await verifyUser(email, password);
       console.log('[LoginScreen] Verification response:', verification);
       
-      if (verification.allowed) {
+      if (verification.id) { // Check if we have a valid user ID
         // Create a proper User object
         const userData: User = {
-          id: verification.user.id,
-          email: verification.user.email,
-          name: verification.user.name,
+          id: verification.id,
+          email: verification.email,
+          name: verification.name,
           role: verification.role as 'user' | 'admin',
           password: '', // Not storing password
-          createdAt: verification.user.createdAt || new Date().toISOString(),
-          updatedAt: verification.user.updatedAt || new Date().toISOString()
+          createdAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString()
         };
         
         console.log('[LoginScreen] Storing user data:', userData);

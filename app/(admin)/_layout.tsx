@@ -1,5 +1,5 @@
 import { Stack } from 'expo-router';
-import { StyleSheet, View, Platform } from 'react-native';
+import { StyleSheet, View, Platform, ViewStyle } from 'react-native';
 import { Colors } from '../../constants/Theme';
 import Header from '@/components/Header';
 import { useState } from 'react';
@@ -57,18 +57,16 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: Colors.light.background,
-  },
+  } as ViewStyle,
   webContainer: {
     flex: 1,
     backgroundColor: '#f8fafc',
-    ...Platform.select({
-      web: {
-        minHeight: '100vh',
-      }
+    ...(Platform.OS === 'web' && {
+      minHeight: '100vh' as any,
     })
-  },
+  } as ViewStyle,
   content: {
     flex: 1,
     marginTop: 16, // Adjust this value based on your header height
-  }
+  } as ViewStyle
 });

@@ -4,8 +4,10 @@
 import express from 'express';
 import { db } from '../db.js';
 import { v4 as uuidv4 } from 'uuid';
+import { requireAuth } from '../middleware/auth.js';
 
 const router = express.Router();
+router.use(requireAuth);
 
 /**
  * @swagger

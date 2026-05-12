@@ -26,7 +26,10 @@
  */
 import express from 'express';
 import { v4 as uuidv4 } from 'uuid';
+import bcrypt from 'bcrypt';
+import jwt from 'jsonwebtoken';
 import { sequelize, User } from '../models/index.js';
+import { requireAuth } from '../middleware/auth.js';
 const router = express.Router();
 
 
@@ -50,20 +53,12 @@ const router = express.Router();
  *         description: Server error
  */
 // Get all users
-router.get('/', async (req, res) => {
-  const users = await User.findAll();
-  res.json(users);
-  });
-
-// Debug route to log Sequelize errors
-router.get('/debug', async (req, res) => {
+router.get('/', requireAuth, async (req, res) => {
   try {
-    const users = await User.findAll();
-    console.log('Sequelize users:', users);
+    const users = await User.findAll({ attributes: { exclude: ['password'] } });
     res.json(users);
   } catch (err) {
-    console.error('Sequelize error:', err);
-    res.status(500).json({ error: err.message, stack: err.stack });
+    res.status(500).json({ error: err.message });
   }
 });
 // Get user by ID
@@ -93,9 +88,9 @@ router.get('/debug', async (req, res) => {
  *       500:
  *         description: Server error
  */
-router.get('/:id', async (req, res) => {
+router.get('/:id', requireAuth, async (req, res) => {
   try {
-    const user = await User.findByPk(req.params.id);
+    const user = await User.findByPk(req.params.id, { attributes: { exclude: ['password'] } });
     if (!user) return res.status(404).json({ error: 'User not found' });
     res.json(user);
   } catch (err) {
@@ -146,21 +141,22 @@ router.get('/:id', async (req, res) => {
  *       500:
  *         description: Server error
  */
-router.post('/', async (req, res) => {
+router.post('/', requireAuth, async (req, res) => {
   try {
     const { name, email, password, profilePic, role, max_hours } = req.body;
     if (!name || !email || !password) return res.status(400).json({ error: 'Missing required fields' });
-    
+
+    const hashed = await bcrypt.hash(password, 10);
     const user = await User.create({
       id: uuidv4(),
       name,
       email,
-      password,
+      password: hashed,
       profilePic: profilePic || '',
       role: role || 'user',
       max_hours: max_hours || 10
     });
-    
+
     res.status(201).json({ id: user.id, name: user.name, email: user.email });
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -215,14 +211,15 @@ router.post('/', async (req, res) => {
  *       500:
  *         description: Server error
  */
-router.patch('/:id', async (req, res) => {
+router.patch('/:id', requireAuth, async (req, res) => {
   try {
     const { name, email, password, profilePic, role, max_hours } = req.body;
-    const [updatedCount] = await User.update(
-      { name, email, password, profilePic, role, max_hours },
-      { where: { id: req.params.id } }
-    );
-    
+    const updates = { name, email, profilePic, role, max_hours };
+    if (password) {
+      updates.password = await bcrypt.hash(password, 10);
+    }
+    const [updatedCount] = await User.update(updates, { where: { id: req.params.id } });
+
     if (updatedCount === 0) return res.status(404).json({ error: 'User not found' });
     res.json({ id: req.params.id, name, email });
   } catch (err) {
@@ -253,7 +250,7 @@ router.patch('/:id', async (req, res) => {
  *       500:
  *         description: Server error
  */
-router.delete('/:id', async (req, res) => {
+router.delete('/:id', requireAuth, async (req, res) => {
   try {
     const deletedCount = await User.destroy({ where: { id: req.params.id } });
     if (deletedCount === 0) return res.status(404).json({ error: 'User not found' });
@@ -319,14 +316,21 @@ router.post('/verify', async (req, res) => {
       return res.status(401).json({ error: 'Invalid email or password' });
     }
 
-    // Simple password check (in production, use bcrypt)
-    if (user.password !== password) {
+    const passwordMatch = await bcrypt.compare(password, user.password);
+    if (!passwordMatch) {
       return res.status(401).json({ error: 'Invalid email or password' });
     }
 
-    // Return success with user data
+    const token = jwt.sign(
+      { id: user.id, email: user.email, role: user.role },
+      process.env.JWT_SECRET,
+      { expiresIn: '8h' }
+    );
+
+    // Return success with user data and JWT
     res.json({
       allowed: true,
+      token,
       role: user.role,
       user: {
         id: user.id,

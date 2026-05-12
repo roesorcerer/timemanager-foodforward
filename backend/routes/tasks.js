@@ -18,9 +18,11 @@ import express from 'express';
 import { db } from '../db.js';
 import { v4 as uuidv4 } from 'uuid';
 import { sequelize, Task } from '../models/index.js';
+import { requireAuth } from '../middleware/auth.js';
 await sequelize.sync();
 
 const router = express.Router();
+router.use(requireAuth);
 
 // Get all tasks
 /**

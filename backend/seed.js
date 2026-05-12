@@ -1,6 +1,11 @@
 import { sequelize, User, Task } from './models/index.js';
 import { v4 as uuidv4 } from 'uuid';
 
+if (process.env.NODE_ENV === 'production') {
+  console.error('ERROR: Seed script cannot run in production!');
+  process.exit(1);
+}
+
 // Seed the database with test data
 async function seedDatabase() {
   try {

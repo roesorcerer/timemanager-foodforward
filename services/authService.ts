@@ -1,4 +1,5 @@
 import api from './api';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { User } from '../models/User';
 
 
@@ -7,28 +8,12 @@ import { User } from '../models/User';
 
 class AuthService {
   async login(email: string, password: string): Promise<{ user: User; token: string }> {
-    
-
-      const users = await api.get<User[]>('/api/users');
-      
-  
-      
-      // Find user by email and password
-      const user = users.find(u => 
-        u.email.toLowerCase() === email.toLowerCase() && 
-        u.password === password
-      );
-      
-      if (!user) {
-        throw new Error('Invalid email or password');
-      }
-      
-      console.log('[AuthService] Login successful:', user.email);
-      return {
-        user: user,
-        token: 'production-session-token' // Backend doesn't use JWT tokens yet
-      };
-   
+    const result = await api.post<{ allowed: boolean; role: string; user: User; token: string }>(
+      '/api/users/verify',
+      { email, password }
+    );
+    await AsyncStorage.setItem('auth_token', result.token);
+    return { user: result.user, token: result.token };
   }
 
   async register(userData: Omit<User, 'id'>): Promise<{ user: User; id: string }> {
@@ -37,9 +22,7 @@ class AuthService {
   }
 
   async logout(): Promise<void> {
-  
-      await api.post<void>('/api/auth/logout');
-   
+    await AsyncStorage.removeItem('auth_token');
   }
 
   async forgotPassword(email: string): Promise<void> {

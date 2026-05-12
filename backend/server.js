@@ -3,6 +3,8 @@ import { fileURLToPath } from 'url';
 import { dirname, resolve } from 'path';
 import express from 'express';
 import cors from 'cors';
+import helmet from 'helmet';
+import { rateLimit } from 'express-rate-limit';
 import swaggerUi from 'swagger-ui-express';
 import { swaggerSpecs } from './config/swagger.js';
 import usersRoute from './routes/users.js';
@@ -22,8 +24,17 @@ config({ path: resolve(__dirname, '../.env') });
 const app = express();
 const port = process.env.PORT || 3000;
 
-// Configure CORS - allow all origins
-app.use(cors());
+// Security headers
+app.use(helmet());
+
+// Configure CORS – restrict to allowed origins in production
+const allowedOrigins = process.env.ALLOWED_ORIGINS
+  ? process.env.ALLOWED_ORIGINS.split(',')
+  : ['http://localhost:3000', 'http://localhost:8081'];
+app.use(cors({ origin: allowedOrigins }));
+
+// Rate limit on the login endpoint (20 attempts per 15 min per IP)
+const loginLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 20, standardHeaders: true, legacyHeaders: false });
 
 // Increase body-parser limits
 app.use(express.json({ limit: '50mb' }));
@@ -38,8 +49,10 @@ try {
   process.exit(1);
 }
 
-// Swagger documentation
-app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerSpecs));
+// Swagger documentation – only expose in non-production
+if (process.env.NODE_ENV !== 'production') {
+  app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerSpecs));
+}
 
 // Health check endpoint
 app.get('/', (req, res) => {
@@ -58,6 +71,7 @@ app.get('/', (req, res) => {
 });
 
 // Mount API routes
+app.use('/api/users/verify', loginLimiter);
 app.use('/api/users', usersRoute);
 app.use('/api/time', timesRoute);
 app.use('/api/tasks', tasksRouter);
@@ -66,7 +80,7 @@ app.use('/api/manager', managerRouter);
 // Error handling middleware
 app.use((err, req, res, next) => {
   console.error('Error:', err.stack);
-  res.status(500).json({ error: 'Something broke!', message: err.message });
+  res.status(500).json({ error: 'Internal server error' });
 });
 
 // 404 handler

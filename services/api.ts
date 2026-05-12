@@ -1,6 +1,7 @@
 // API service layer - backend-agnostic HTTP client
 // This handles all HTTP requests
 import axios, { AxiosInstance, AxiosResponse } from 'axios';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { API_URL } from '../config/env';
 
 console.log('[ApiService] Initializing with API_URL:', API_URL);
@@ -19,9 +20,13 @@ class ApiService {
       },
     });
 
-    // Add request interceptor for debugging
+    // Attach JWT token to every request
     this.client.interceptors.request.use(
-      (config) => {
+      async (config) => {
+        const token = await AsyncStorage.getItem('auth_token');
+        if (token) {
+          config.headers.Authorization = `Bearer ${token}`;
+        }
         console.log(`[API] ${config.method?.toUpperCase()} ${config.url}`);
         return config;
       },

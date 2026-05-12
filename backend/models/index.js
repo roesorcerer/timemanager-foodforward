@@ -6,7 +6,6 @@ import { fileURLToPath } from 'url';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 const dbPath = process.env.DB_PATH || resolve(__dirname, '../data/db.sqlite');
-console.log('Sequelize using database file:', dbPath);
 const sequelize = new Sequelize({
   dialect: 'sqlite',
   storage: dbPath
@@ -125,12 +124,7 @@ const Time = sequelize.define('Time', {
   },
   duration: {
     type: DataTypes.FLOAT,
-    allowNull: true,
-    defaultValue: () => {
-      const clockedIn = new Date();
-      const clockedOut = new Date();
-      return (clockedIn - clockedOut) / 1000 / 60 / 60; // duration in hours
-    }
+    allowNull: true
   },
   description: {
     type: DataTypes.STRING,

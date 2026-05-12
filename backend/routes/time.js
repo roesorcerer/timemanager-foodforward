@@ -39,9 +39,11 @@ import express from 'express';
 import { v4 as uuidv4 } from 'uuid';
 import { db } from '../db.js';
 import { sequelize, User, Task, Time } from '../models/index.js';
+import { requireAuth } from '../middleware/auth.js';
 
 
 const router = express.Router();
+router.use(requireAuth);
 await sequelize.sync();
 
 

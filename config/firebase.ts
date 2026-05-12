@@ -10,15 +10,16 @@ import Constants from 'expo-constants';
 
 WebBrowser.maybeCompleteAuthSession();
 
-// Firebase configuration
+// Firebase configuration – values are loaded from .env (EXPO_PUBLIC_ prefix
+// makes them available in the Expo client bundle at build time)
 const firebaseConfig = {
-  apiKey: "AIzaSyBX3BWLZKtacinpS_3POwEAOxUod0LD3ts",
-  authDomain: "time-manager-a7c49.firebaseapp.com",
-  projectId: "time-manager-a7c49",
-  storageBucket: "time-manager-a7c49.appspot.com",
-  messagingSenderId: "939560089642",
-  appId: "1:939560089642:web:8e86ea38cbc5b2ff4bab53",
-  measurementId: "G-QB5T2RJQHD"
+  apiKey: process.env.EXPO_PUBLIC_FIREBASE_API_KEY,
+  authDomain: process.env.EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN,
+  projectId: process.env.EXPO_PUBLIC_FIREBASE_PROJECT_ID,
+  storageBucket: process.env.EXPO_PUBLIC_FIREBASE_STORAGE_BUCKET,
+  messagingSenderId: process.env.EXPO_PUBLIC_FIREBASE_MESSAGING_SENDER_ID,
+  appId: process.env.EXPO_PUBLIC_FIREBASE_APP_ID,
+  measurementId: process.env.EXPO_PUBLIC_FIREBASE_MEASUREMENT_ID,
 };
 
 // Initialize Firebase
@@ -31,12 +32,9 @@ const db = getFirestore(app);
 
 // Google OAuth client IDs
 export const GOOGLE_CLIENT_IDS = {
-  // Web client ID (from Firebase Console -> Project Settings -> Web SDK configuration)
-  webClientId: "683097027536-ntsbi26rl9729lbvah7g1krhk11977b9.apps.googleusercontent.com",
-  // iOS client ID (from Google Cloud Console -> OAuth 2.0 Client IDs)
-  iosClientId: "683097027536-ntsbi26rl9729lbvah7g1krhk11977b9.apps.googleusercontent.com",
-  // Android client ID (from Google Cloud Console -> OAuth 2.0 Client IDs)
-  androidClientId: "683097027536-ff8phgqhgume8ukh8koq49snpth41d3t.apps.googleusercontent.com"
+  webClientId: process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID,
+  iosClientId: process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID,
+  androidClientId: process.env.EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID,
 };
 
 console.log('Initializing Firebase with config:', {

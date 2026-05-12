@@ -13,7 +13,9 @@ yarn-error.log*
 .env.production
 .env.test
 
-
+# Firebase Admin / Service Account credentials – NEVER commit these
+serviceAccountKey.json
+*-firebase-adminsdk-*.json
 
 
 # Expo
